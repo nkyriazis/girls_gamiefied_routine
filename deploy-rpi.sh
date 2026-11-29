@@ -44,10 +44,11 @@ print_rollback() {
     echo "↩️  To roll back to the images that ran before this deploy:"
     echo -n "$ROLLBACK"
     echo "   $COMPOSE up -d"
-    echo "   (If this release changed the database, stop the backend and restore routine.db from $DEPLOY_BACKUP first.)"
+    echo "   (If this release changed the database, stop the backend and restore routine.db from $DEPLOY_BACKUP first:"
+    echo "    stars and history since the deploy go with it.)"
     echo "   (If it moved data.json to a new format, the old file is in backend/ as data.json.pre-v<N>-<stamp>: stop the"
-    echo "    backend and copy the newest one back over backend/data.json first, keeping the database; the older image"
-    echo "    refuses the new format.)"
+    echo "    backend and copy the newest one back over backend/data.json first, as the older image refuses the new"
+    echo "    format: config edits since the deploy go with it.)"
 }
 
 # Run by the EXIT trap once the backend is stopped. Before `up -d` the backend is still the old
