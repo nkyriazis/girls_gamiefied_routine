@@ -13,7 +13,7 @@ const emoji = (value: string) => ({ type: 'emoji' as const, value });
 
 // The dev data.json's routines, as piserve has them too: ids typed by hand, orders 1..n
 const base = (): DataConfig => ({
-    schemaVersion: 2,
+    schemaVersion: 3,
     users: [
         { id: 'u1', name: 'Ηλέκτρα', avatar: emoji('🦊'), color: 'var(--color-accent)' },
         { id: 'u2', name: 'Ιφιγένεια', avatar: emoji('🐱'), color: 'var(--color-secondary)' },
@@ -36,14 +36,14 @@ const base = (): DataConfig => ({
         { id: 'rt-6', routineId: 'r-evening', taskId: 't-brush', order: 2, durationSeconds: 100 },
         { id: 'rt-7', routineId: 'r-evening', taskId: 't-story', order: 3, durationSeconds: 600 },
     ],
-    routineAssignments: [
+    kidRoutines: [
         { id: 'u1-assign-morning', userId: 'u1', routineId: 'r-morning' },
         { id: 'u1-assign-evening', userId: 'u1', routineId: 'r-evening' },
         { id: 'u2-assign-morning', userId: 'u2', routineId: 'r-morning' },
     ],
     flows: [
         { id: 'morning-flow', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'u2-morning-flow' }] }] },
-        { id: 'u2-morning-flow', steps: [{ type: 'parallel', actions: [{ type: 'routine', userId: 'u2', routineId: 'u2-assign-morning' }] }] },
+        { id: 'u2-morning-flow', steps: [{ type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'u2-assign-morning' }] }] },
     ],
     schedules: [
         { id: 'sch-morning', cron: '0 7 * * 1-5', type: 'flow', targetId: 'morning-flow' },
@@ -53,9 +53,9 @@ const base = (): DataConfig => ({
     settings: { timezone: 'Europe/Athens' },
 });
 
-// A run on screen of a kid's routine (its id, as in config.routineAssignments)
+// A run on screen of a kid's routine (its id, as in config.kidRoutines)
 const run = (kidRoutineId: string, userId: string): RoutineRunOnScreen => ({
-    id: `run-${kidRoutineId}`, userId, routineId: base().routineAssignments.find(a => a.id === kidRoutineId)!.routineId, kidRoutineId,
+    id: `run-${kidRoutineId}`, userId, routineId: base().kidRoutines.find(a => a.id === kidRoutineId)!.routineId, kidRoutineId,
     startedAt: '2026-10-07T18:00:00Z', totalStars: 0, taskIndex: 1, taskStartedAt: '2026-10-07T18:00:00Z',
 });
 
@@ -101,9 +101,9 @@ test('routineDraft sorts by order, gaps and ties as hand-written data may have t
 test('an untouched routine saves exactly as it was: the same objects in the same places', () => {
     const c = base();
     const out = applyRoutine(c, routineDraft(c, 'r-evening'), false);
-    assert.deepEqual(out, { routines: c.routines, routineTasks: c.routineTasks, routineAssignments: c.routineAssignments });
+    assert.deepEqual(out, { routines: c.routines, routineTasks: c.routineTasks, kidRoutines: c.kidRoutines });
     out.routineTasks.forEach((rt, i) => assert.equal(rt, c.routineTasks[i]));
-    out.routineAssignments.forEach((a, i) => assert.equal(a, c.routineAssignments[i]));
+    out.kidRoutines.forEach((a, i) => assert.equal(a, c.kidRoutines[i]));
 });
 
 test('reordering renumbers only that routine\'s rows, in place; the other routine\'s rows are the same objects', () => {
@@ -173,33 +173,33 @@ test('rows written out of order or interleaved in the file: an untouched save le
     assert.deepEqual(moved.routineTasks.map(rt => `${rt.id}:${rt.order}`), ['rt-6:1', 'rt-1:1', 'rt-5:2', 'rt-2:2', 'rt-7:3']);
 });
 
-test('ticking a kid adds an assignment with a readable id; existing ones keep theirs', () => {
+test('ticking a kid adds a kid\'s routine with a readable id; existing ones keep theirs', () => {
     const c = base();
     const out = applyRoutine(c, { ...routineDraft(c, 'r-evening'), kids: ['u1', 'u2'] }, false);
-    assert.equal(out.routineAssignments[1], c.routineAssignments[1]);
-    assert.deepEqual(out.routineAssignments.at(-1), { id: 'u2-r-evening', userId: 'u2', routineId: 'r-evening' });
+    assert.equal(out.kidRoutines[1], c.kidRoutines[1]);
+    assert.deepEqual(out.kidRoutines.at(-1), { id: 'u2-r-evening', userId: 'u2', routineId: 'r-evening' });
 });
 
-test('a new assignment id never matches an assignment, a flow, a schedule\'s target, a flow\'s routine or "alarm"', () => {
+test('a new kid\'s routine id never matches a kid\'s routine, a flow, a schedule\'s target, a flow\'s routine or "alarm"', () => {
     const c = base();
     c.routines.push({ id: 'alarm', title: 'x', themeColor: 'red', icon: emoji('x') });
     c.flows.push({ id: 'u2-r-evening', steps: [] });
     c.schedules.push({ id: 's', cron: '0 1 * * *', type: 'routine', targetId: 'u2-r-evening-2' });
-    c.flows.push({ id: 'f', steps: [{ type: 'routine', routineId: 'u2-r-evening-3' }] });
-    c.routineAssignments.push({ id: 'u2-r-evening-4', userId: 'u1', routineId: 'r-morning' });
+    c.flows.push({ id: 'f', steps: [{ type: 'routine', kidRoutineId: 'u2-r-evening-3' }] });
+    c.kidRoutines.push({ id: 'u2-r-evening-4', userId: 'u1', routineId: 'r-morning' });
     const out = applyRoutine(c, { ...routineDraft(c, 'r-evening'), kids: ['u1', 'u2'] }, false);
-    assert.equal(out.routineAssignments.at(-1)!.id, 'u2-r-evening-5');
+    assert.equal(out.kidRoutines.at(-1)!.id, 'u2-r-evening-5');
     // a kid in a routine called "alarm"…, and two kids in one save, never clash either
     const two = applyRoutine(c, { ...routineDraft(c, 'alarm'), kids: ['u1', 'u2'] }, false);
-    const ids = two.routineAssignments.map(a => a.id);
+    const ids = two.kidRoutines.map(a => a.id);
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(!ids.includes('alarm'));
 });
 
-test('unticking a kid drops her assignment of that routine only', () => {
+test('unticking a kid drops her kid\'s routine of that routine only', () => {
     const c = base();
     const out = applyRoutine(c, { ...routineDraft(c, 'r-morning'), kids: ['u1'] }, false);
-    assert.deepEqual(out.routineAssignments.map(a => a.id), ['u1-assign-morning', 'u1-assign-evening']);
+    assert.deepEqual(out.kidRoutines.map(a => a.id), ['u1-assign-morning', 'u1-assign-evening']);
 });
 
 test('a new routine: its own id, its rows and its kids appended; nothing else touched', () => {
@@ -211,15 +211,15 @@ test('a new routine: its own id, its rows and its kids appended; nothing else to
     assert.deepEqual(out.routines.at(-1), { id: d.id, title: 'Απόγευμα', themeColor: d.themeColor, icon: d.icon });
     assert.deepEqual(out.routineTasks.slice(0, 5), c.routineTasks);
     assert.deepEqual(out.routineTasks.at(-1), { id: out.routineTasks.at(-1)!.id, routineId: d.id, taskId: 't-read', order: 1, durationSeconds: 300 });
-    assert.deepEqual(out.routineAssignments.at(-1), { id: `u2-${d.id}`, userId: 'u2', routineId: d.id });
+    assert.deepEqual(out.kidRoutines.at(-1), { id: `u2-${d.id}`, userId: 'u2', routineId: d.id });
 });
 
-test('removeRoutine drops the routine, its rows and its assignments', () => {
+test('removeRoutine drops the routine, its rows and its kids\' routines', () => {
     const c = base();
     const out = removeRoutine(c, 'r-evening');
     assert.deepEqual(out.routines.map(r => r.id), ['r-morning']);
     assert.deepEqual(out.routineTasks.map(rt => rt.id), ['rt-1', 'rt-2']);
-    assert.deepEqual(out.routineAssignments.map(a => a.id), ['u1-assign-morning', 'u2-assign-morning']);
+    assert.deepEqual(out.kidRoutines.map(a => a.id), ['u1-assign-morning', 'u2-assign-morning']);
 });
 
 // --- what the forms refuse ---

@@ -12,7 +12,7 @@ export function StartNow() {
     const { config, users, routineRuns, configWarnings } = useGame();
     const { run } = useFeedback();
     const targets = targetsOf(config, users);
-    const labelOf = (assignmentId: string) => targets.find(t => t.id === assignmentId)?.label ?? assignmentId;
+    const labelOf = (kidRoutineId: string) => targets.find(t => t.id === kidRoutineId)?.label ?? kidRoutineId;
     const said = (t: Target, result: TriggerResult) => {
         if ('skipped' in result) return `Ήδη σε ρουτίνα: ${labelOf(routineRuns.find(r => r.id === result.runningId)?.kidRoutineId ?? t.id)}`;
         if ('nothingStarted' in result) return `Η ροή «${t.label}» δεν ξεκίνησε τίποτα${result.cycle ? ' (κύκλος)' : ''}`;
@@ -32,7 +32,7 @@ export function StartNow() {
     );
 }
 
-// An assignment or a flow whose id is «alarm» isn't offered to start (#121): the server's warning says why.
+// A kid's routine or a flow whose id is «alarm» isn't offered to start (#121): the server's warning says why.
 export function ReservedIds({ warnings }: { warnings: ConfigWarning[] }) {
     return warnings.filter(w => w.kind === 'reserved-id').map(w => <p key={w.path} className="p-hint p-warning">⚠ {w.message}</p>);
 }

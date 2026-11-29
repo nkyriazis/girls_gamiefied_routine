@@ -4,6 +4,7 @@ import {
   RoutineRunTask, Gift, Purchase, StateSnapshot
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
+import { kidRoutineSteps } from './configMigrations';
 
 // ============================================================================
 // SQLite persistence for runtime state and history.
@@ -17,8 +18,9 @@ import type { LessonRun } from '../../shared/lessons';
 // ============================================================================
 
 // Schema migrations, applied in order and tracked with PRAGMA user_version.
-// Never edit a released entry — append a new one.
-const MIGRATIONS: string[] = [
+// Never edit a released entry — append a new one. An entry is SQL, or a function for a change SQL can't say
+// plainly (JSON rewritten in place), run in the same transaction.
+const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE user_stars (userId TEXT PRIMARY KEY, stars INTEGER NOT NULL);
@@ -190,7 +192,26 @@ const MIGRATIONS: string[] = [
     WHERE type IN ('TASK_COMPLETE', 'FLOW_ROUTINE_SKIPPED') AND instr(details, '"executionId":') > 0;
   UPDATE action_logs SET details = replace(details, '"existingExecutionId":', '"runId":')
     WHERE type = 'TRIGGER_ROUTINE_SKIPPED' AND instr(details, '"existingExecutionId":') > 0 AND instr(details, '"runId":') = 0;
-  `
+  `,
+  // A kid's routine by its glossary name (#146, GLOSSARY.md: Kid's routine), as data.json v3 names it
+  // (configMigrations.ts): the steps of a flow on screen (copied from data.json when it started) name a kid's
+  // routine `kidRoutineId`, without a routine action's unread `userId`, so a flow waiting at its alarm through
+  // the deploy starts her routine after it; the log's FLOW_ROUTINE_SKIPPED names it `kidRoutineId` where it
+  // said assignmentId, and the CONFIG_* entries' `changed` list says kidRoutines where it said routineAssignments.
+  db => {
+    const update = db.prepare('UPDATE flow_runs SET steps = ? WHERE id = ?');
+    for (const run of db.prepare('SELECT id, steps FROM flow_runs ORDER BY rowid').all() as { id: string; steps: string }[]) {
+      const steps = kidRoutineSteps(JSON.parse(run.steps));
+      const text = JSON.stringify(steps);
+      if (text !== run.steps) update.run(text, run.id);
+    }
+    db.exec(`
+      UPDATE action_logs SET details = replace(details, '"assignmentId":', '"kidRoutineId":')
+        WHERE type = 'FLOW_ROUTINE_SKIPPED' AND instr(details, '"assignmentId":') > 0;
+      UPDATE action_logs SET details = replace(details, '"routineAssignments"', '"kidRoutines"')
+        WHERE substr(type, 1, 7) = 'CONFIG_' AND instr(details, '"routineAssignments"') > 0;
+    `);
+  },
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -351,7 +372,9 @@ export class Store {
     const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
     for (let v = version; v < MIGRATIONS.length; v++) {
       this.transaction(() => {
-        this.db.exec(MIGRATIONS[v]);
+        const migration = MIGRATIONS[v];
+        if (typeof migration === 'string') this.db.exec(migration);
+        else migration(this.db);
         this.db.exec(`PRAGMA user_version = ${v + 1}`);
       });
     }

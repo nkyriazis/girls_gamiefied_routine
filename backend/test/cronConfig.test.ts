@@ -12,9 +12,9 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [],
   schedules: [
     { id: 'sch-morning', cron: '0 7 * * 1-5', type: 'flow', targetId: 'alarm' },
     { id: 'sch-evening', cron: '30 20 * * *', type: 'flow', targetId: 'alarm' },

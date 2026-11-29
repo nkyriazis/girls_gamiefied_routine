@@ -26,7 +26,35 @@ export const DATA_MIGRATIONS: DataMigration[] = [
       ? list.map(c => (isObject(c) ? renameKey(c, 'category', 'kind', v => (v === 'bonus' ? 'achievement' : v)) : c))
       : list))
     : data),
+  // v2 → v3 (#146, GLOSSARY.md: Kid's routine): the list `routineAssignments` is `kidRoutines`, its items as they
+  // were. A flow names a kid's routine `kidRoutineId` where it said `routineId`, in a routine step and in a
+  // parallel step's routine action; an action's `userId` goes (the kid's routine names the kid, and the engine
+  // never read it). The ids stay: schedules, pushes, «Ξεκίνα τώρα» and the database name the same things.
+  data => {
+    const moved = 'routineAssignments' in data ? renameKey(data, 'routineAssignments', 'kidRoutines', v => v) : data;
+    return 'flows' in moved && Array.isArray(moved.flows)
+      ? { ...moved, flows: moved.flows.map(f => (isObject(f) && Array.isArray(f.steps) ? { ...f, steps: kidRoutineSteps(f.steps) } : f)) }
+      : moved;
+  },
 ];
+
+/**
+ * A flow's steps with each kid's routine named `kidRoutineId` (data.json v3), from steps written before (v2:
+ * `routineId`, and a parallel action's unread `userId`). Steps already in v3's shape, and anything that isn't
+ * a routine step or action, come back as they were. Also used by store.ts for the steps of flows on screen.
+ */
+export function kidRoutineSteps(steps: unknown[]): unknown[] {
+  const named = (item: Record<string, unknown>, drop: string[]) => (item.type === 'routine' && 'routineId' in item && !('kidRoutineId' in item)
+    ? Object.fromEntries(Object.entries(item).filter(([k]) => !drop.includes(k)).map(([k, v]) => (k === 'routineId' ? ['kidRoutineId', v] : [k, v])))
+    : item);
+  return steps.map(step => {
+    if (!isObject(step)) return step;
+    if (step.type === 'parallel' && Array.isArray(step.actions)) {
+      return { ...step, actions: step.actions.map(a => (isObject(a) ? named(a, ['userId']) : a)) };
+    }
+    return named(step, []);
+  });
+}
 
 /** The version every file is migrated to, and the only one the schema accepts. */
 export const DATA_VERSION = DATA_MIGRATIONS.length + 1;

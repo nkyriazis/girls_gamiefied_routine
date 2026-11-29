@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "deeds": [
     {
       "id": "chore-dishes",
@@ -262,7 +262,7 @@
   "settings": {
     "timezone": "Europe/Athens"
   },
-  "routineAssignments": [
+  "kidRoutines": [
     {
       "id": "u1-assign-morning",
       "userId": "u1",
@@ -319,8 +319,7 @@
           "actions": [
             {
               "type": "routine",
-              "userId": "u1",
-              "routineId": "u1-assign-morning"
+              "kidRoutineId": "u1-assign-morning"
             }
           ]
         }
@@ -347,8 +346,7 @@
           "actions": [
             {
               "type": "routine",
-              "userId": "u2",
-              "routineId": "u2-assign-morning"
+              "kidRoutineId": "u2-assign-morning"
             }
           ]
         }

@@ -14,8 +14,8 @@ const dir = tempDir();
 const uploads = path.join(dir, 'uploads');
 mkdirSync(uploads);
 const cfg: DataConfig = {
-  schemaVersion: 2,
-  users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  schemaVersion: 3,
+  users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [],
   rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));

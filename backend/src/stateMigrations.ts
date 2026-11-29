@@ -49,15 +49,15 @@ const LOG_RENAMES: { type: string | RegExp; to?: (type: string) => string; field
   { type: /^SPENDING_/, to: t => `PURCHASE_${t.slice('SPENDING_'.length)}`, fields: [['spendingId', 'purchaseId']] },
   { type: 'TRANSFER_REQUEST', to: () => 'GIFT_MADE', fields: [['transferId', 'giftId']] },
   { type: /^TRANSFER_/, to: t => `GIFT_${t.slice('TRANSFER_'.length)}`, fields: [['transferId', 'giftId']] },
-  // A routine run is a run (Routine run), not an execution
+  // A routine run is a run (Routine run), not an execution; a kid's routine is not an assignment (Kid's routine)
   { type: 'TASK_COMPLETE', fields: [['executionId', 'runId']] },
   { type: 'TRIGGER_ROUTINE_SKIPPED', fields: [['existingExecutionId', 'runId']] },
-  { type: 'FLOW_ROUTINE_SKIPPED', fields: [['executionId', 'runId']] },
+  { type: 'FLOW_ROUTINE_SKIPPED', fields: [['executionId', 'runId'], ['assignmentId', 'kidRoutineId']] },
 ];
 
 /**
  * An action log entry in today's names (LOG_RENAMES): CHORE_* is DEED_*, SPENDING_* PURCHASE_*, TRANSFER_* GIFT_*,
- * and a routine run's id is `runId`.
+ * a routine run's id is `runId` and a kid's routine's `kidRoutineId`.
  */
 export function migrateLogEntry<T extends { type: string; details: unknown }>(entry: T): T {
   const r = LOG_RENAMES.find(l => (typeof l.type === 'string' ? l.type === entry.type : l.type.test(entry.type)));

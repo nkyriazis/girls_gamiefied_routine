@@ -11,9 +11,9 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [],
   rewards: [{ id: 'tv', title: 'TV', cost: 50, icon }],
   deeds: [{ id: 'dishes', title: 'Πιάτα', icon, defaultStars: 5, availabilityCron: '0 8 * * *', expirationHours: 12 }],
   settings: { timezone: 'Europe/Athens' }

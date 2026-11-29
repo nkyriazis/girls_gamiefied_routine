@@ -16,7 +16,7 @@ const STALE_MS = 25000;
 const EMPTY_STATE: AppState = {
     config: {
         schemaVersion: DATA_SCHEMA_VERSION,
-        users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
+        users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [],
         flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
     },
     configVersion: { data: '', exercises: '' },

@@ -13,14 +13,14 @@ import { hasCurriculum } from '../../shared/curriculum';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [
     { id: 'g3', name: 'Γ', avatar: icon, color: 'blue', grade: 3 },
     { id: 'g4', name: 'Δ', avatar: icon, color: 'red', grade: 4 },
     { id: 'g1', name: 'Α', avatar: icon, color: 'green', grade: 1 },
     { id: 'g5', name: 'Ε', avatar: icon, color: 'gold', grade: 5, progress: { maths: '1.3' } },
   ],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [],
   settings: { timezone: 'Europe/Athens' }
 };
 

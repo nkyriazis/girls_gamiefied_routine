@@ -398,7 +398,7 @@ server.post<{ Params: Id; Body: LessonStepBody }>('/api/lessons/:id/step', { sch
 server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/restart', { schema: { body: userBody } }, async (request, reply) =>
   lessonRoute(reply, () => restartLesson(request.params.id, request.body.userId)));
 
-// Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this routine assignment, flow or 'alarm', now.
+// Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this kid's routine, flow or 'alarm', now.
 // It answers triggerAction's result ({ skipped, runningId } when the kid is already in a routine).
 // Simulating a minute, every schedule due in it, is POST /api/debug/time.
 server.post<{ Body: PushBody }>('/api/hooks/push', { schema: { body: pushBody } }, async (request, reply) => {

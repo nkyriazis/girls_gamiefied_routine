@@ -11,7 +11,7 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'A', avatar: icon, color: 'red' }, { id: 'u2', name: 'B', avatar: icon, color: 'blue' }],
   tasks: [{ id: 't1', title: 'T1', icon, stars: 10, lateStars: 1 }, { id: 't2', title: 'T2', icon, stars: 5 }],
   routines: [{ id: 'r', title: 'R', themeColor: 'red', icon }],
@@ -19,37 +19,37 @@ const cfg: DataConfig = {
     { id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 },
     { id: 'rt2', routineId: 'r', taskId: 't2', order: 2, durationSeconds: 60 }
   ],
-  routineAssignments: [
+  kidRoutines: [
     { id: 'a1', userId: 'u1', routineId: 'r' }, { id: 'a2', userId: 'u2', routineId: 'r' },
     // The reserved id (a config mistake, #121): 'alarm' still means the plain alarm
     { id: 'alarm', userId: 'u1', routineId: 'r' }
   ],
   flows: [
-    { id: 'f1', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }] }] },
-    { id: 'f2', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', userId: 'u2', routineId: 'a2' }] }] },
+    { id: 'f1', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }] }] },
+    { id: 'f2', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a2' }] }] },
     { id: 'both', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'f1' }, { type: 'flow', flowId: 'f2' }] }] },
     // One alarm for both kids
     { id: 'together', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [
-      { type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'routine', userId: 'u2', routineId: 'a2' }] }] },
+      { type: 'routine', kidRoutineId: 'a1' }, { type: 'routine', kidRoutineId: 'a2' }] }] },
     // An alarm before sub-flows: their routines are its kids'
     { id: 'wake', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'flow', flowId: 'routines' }] }] },
     { id: 'routines', steps: [
-      { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }] },
-      { type: 'parallel', actions: [{ type: 'routine', userId: 'u2', routineId: 'a2' }] }] },
+      { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }] },
+      { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a2' }] }] },
     // Two alarms: each is for the kids up to the next one
     { id: 'twice', steps: [
-      { type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }] },
-      { type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', userId: 'u2', routineId: 'a2' }] }] },
+      { type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }] },
+      { type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a2' }] }] },
     // A sub-flow that starts itself (a config mistake) mustn't hang the server
     { id: 'cycle', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'flow', flowId: 'cycle-b' }] }] },
-    { id: 'cycle-b', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'cycle-b' }, { type: 'routine', userId: 'u2', routineId: 'a2' }] }] },
+    { id: 'cycle-b', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'cycle-b' }, { type: 'routine', kidRoutineId: 'a2' }] }] },
     // #121: flows that start each other at once, and one that starts itself again after its alarm
     { id: 'loop', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'loop' }] }] },
     { id: 'ping', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'pong' }] }] },
     { id: 'pong', steps: [{ type: 'parallel', actions: [{ type: 'flow', flowId: 'ping' }] }] },
     { id: 'again', steps: [{ type: 'alarm', props: {} }, { type: 'parallel', actions: [{ type: 'flow', flowId: 'again' }] }] },
     // #121: her routine, then itself (configChecks warns, with both outcomes)
-    { id: 'rr', steps: [{ type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }] }, { type: 'parallel', actions: [{ type: 'flow', flowId: 'rr' }] }] }
+    { id: 'rr', steps: [{ type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }] }, { type: 'parallel', actions: [{ type: 'flow', flowId: 'rr' }] }] }
   ],
   schedules: [], rewards: [], settings: { timezone: 'Europe/Athens' }
 };
@@ -122,9 +122,9 @@ test('a flow runs on the server: alarms, parallel routines, sub-flows, then it e
 
 test('a user has one routine at a time; a late task earns lateStars', () => {
   reset();
-  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'assignment', id: 'a1' });
+  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'routine', id: 'a1' });
   const run = routineRun('u1');
-  assert.deepEqual(db.triggerAction('a1'), { success: true, skipped: true, type: 'assignment', id: 'a1', runningId: run.id });
+  assert.deepEqual(db.triggerAction('a1'), { success: true, skipped: true, type: 'routine', id: 'a1', runningId: run.id });
   store.routineRunPlaces.put({ ...store.routineRunPlaces.get(run.id)!, taskStartedAt: new Date(Date.now() - 120_000).toISOString() });
   assert.deepEqual(db.completeTask(run.id, 't1'), { success: true, starsAwarded: 1 });
 });
@@ -150,7 +150,7 @@ test('push "alarm" shows a plain alarm until dismissed', () => {
 const cycles = (since: string) => db.readLastLogs(100).filter(l => l.type === 'FLOW_CYCLE' && l.timestamp >= since).reverse()
   .map(l => l.details as { flowId: string; chain: string[] });
 
-test('#121: push «alarm» with an assignment «alarm» rings the plain alarm, not her routine', () => {
+test('#121: push «alarm» with a kid\'s routine «alarm» rings the plain alarm, not her routine', () => {
   reset();
   assert.deepEqual(db.triggerAction('alarm'), { success: true, type: 'flow', id: 'alarm' });
   assert.equal(routineRun('u1'), undefined);
@@ -240,7 +240,7 @@ test('a routine left open on an earlier day is closed: on the next trigger and b
   db.dismissAlarm(flowRun('f1').id, 0);
   const old = backdate('u1');
   assert.equal(db.closeStaleRoutines('u2'), 0, 'other users are untouched');
-  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'assignment', id: 'a1' });
+  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'routine', id: 'a1' });
   assert.notEqual(routineRun('u1').id, old.id);
   assert.equal(flowRun('f1'), undefined, 'the flow waiting for the stale routine ended');
 
@@ -409,7 +409,7 @@ test('#58: started today but left unfinished (✕) does not count: her flow star
 test('#58: a routine started by itself (push, its own schedule, «Ξεκίνα τώρα») still starts after she finished it', () => {
   reset();
   doneByHand();
-  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'assignment', id: 'a1' });
+  assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'routine', id: 'a1' });
   assert.equal(runsOf('u1'), 2);
 });
 

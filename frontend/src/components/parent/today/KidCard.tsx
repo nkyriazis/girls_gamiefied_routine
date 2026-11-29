@@ -5,7 +5,7 @@ import { Avatar, ConfirmButton } from '../ui';
 
 // What the kid is doing right now, if they are in a routine.
 function progressOf(user: User, run?: RoutineRunOnScreen): { label: string; done: number } | null {
-    const routine = run && user.routines.find(r => r.id === run.kidRoutineId);
+    const routine = run && user.kidRoutines.find(r => r.id === run.kidRoutineId);
     if (!run || !routine) return null;
     const total = routine.tasks.length;
     if (run.completedAt) return { label: 'Τελείωσε τη ρουτίνα', done: 1 };

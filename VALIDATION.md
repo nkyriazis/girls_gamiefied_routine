@@ -160,7 +160,7 @@ And the saves, all refused, nothing written:
 ## What the schemas check, and don't
 
 - Ids: `^[a-zA-Z0-9-_]+$`. The schemas don't check that ids are unique or that a reference (a schedule's `targetId`,
-  a flow's `routineId`) points at something; the forms make ids themselves and refuse deletes that would break one.
+  a flow's `kidRoutineId`) points at something; the forms make ids themselves and refuse deletes that would break one.
 - Icons: `{"type": "emoji" | "image", "value": "<non-empty>"}`; an image's value is an uploaded file's name (or a URL).
 - Cron: five space-separated fields of digits and `* - , /`.
 - Flows: at least one step; a step is an `alarm` (optional `props.sound`: `"melody"`, `"beep"` or

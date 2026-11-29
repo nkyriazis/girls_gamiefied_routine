@@ -11,11 +11,11 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
   tasks: [{ id: 't1', title: 'Δόντια', icon, stars: 10 }], routines: [{ id: 'r', title: 'Πρωί', themeColor: 'red', icon }],
   routineTasks: [{ id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 }],
-  routineAssignments: [{ id: 'a1', userId: 'u1', routineId: 'r' }], flows: [], schedules: [],
+  kidRoutines: [{ id: 'a1', userId: 'u1', routineId: 'r' }], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
   deeds: [{ id: 'dishes', title: 'Πλύσιμο Πιάτων', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 }],
   settings: { timezone: 'Europe/Athens' }

@@ -13,9 +13,9 @@ const icon = { type: 'emoji' as const, value: 'x' };
 const chore = (id: string, availabilityCron: string): Deed =>
   ({ id, title: id, icon, defaultStars: 10, availabilityCron, expirationHours: 1 });
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'A', avatar: icon, color: 'red' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [],
   deeds: [
     chore('weekdays', '0 18 * * 1-5'), // one range
     chore('four-days', '0 18 * * 1-3,5'), // what the parent form writes for Δευ Τρί Τετ Παρ

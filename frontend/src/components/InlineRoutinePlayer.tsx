@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { type User, type Routine, type RoutineRunOnScreen } from '@shared/types';
+import { type User, type KidRoutine, type RoutineRunOnScreen } from '@shared/types';
 import { RewardOverlay } from './RewardOverlay';
 import { useAppSounds } from '../hooks/useAppSounds';
 import { api } from '../api';
@@ -10,7 +10,7 @@ import { sfx, sound } from '../sound/sfx';
 
 interface InlineRoutinePlayerProps {
   user: User;
-  routine: Routine;
+  routine: KidRoutine;
   run: RoutineRunOnScreen; // server state: current task, when it started, whether all are done
   onClose: () => void; // reward shown, or the kid pressed ✕ and said «Ναι»
 }

@@ -12,13 +12,13 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [
     { id: 'u1', name: 'Ηλέκτρα', avatar: { type: 'image', value: '1763893864988-1.png' } as never, color: 'var(--color-accent)', grade: 5 },
     { id: 'u2', name: 'Ιφιγένεια', avatar: { type: 'image', value: '1763893864988-2.png' } as never, color: 'var(--color-primary)', grade: 3 },
     { id: 'u3', name: 'Τρίτο', avatar: icon, color: 'green' },
   ],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [],
   rewards: [
     { id: 'rew-tv', title: '1 Ώρα Τηλεόραση', cost: 50, icon }, { id: 'rew-sweet', title: 'Γλυκό', cost: 30, icon },
     { id: 'rew-park', title: 'Βόλτα στο Πάρκο', cost: 100, icon }, { id: 'rew-toy', title: 'Μικρό Παιχνίδι', cost: 200, icon },

@@ -8,8 +8,8 @@ import { dataSchema, exercisesSchema } from '../src/schemas';
 import { tempDir } from './helpers';
 
 const EMPTY: DataConfig = {
-  schemaVersion: 2,
-  users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
+  schemaVersion: 3,
+  users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [],
   flows: [], schedules: [], rewards: [], settings: { timezone: 'Europe/Athens' }
 };
 const valid = (name: string): DataConfig => ({

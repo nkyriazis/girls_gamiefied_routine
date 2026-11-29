@@ -15,7 +15,9 @@ export interface Task {
   lateStars?: number; // Stars awarded if completed after time runs out (default: 0)
 }
 
-export interface Routine {
+// A kid's routine as screens render it (GLOSSARY.md: Kid's routine): its id is the kid's routine's
+// (ConfigKidRoutine.id), the rest is its routine's, with its tasks in order.
+export interface KidRoutine {
   id: string;
   title: string;
   tasks: Task[];
@@ -36,11 +38,12 @@ export interface User {
   adhd?: boolean;
   stars: number;
   available: number; // stars minus those promised in pending outgoing gifts: what she can spend, give or lose now
-  routines: Routine[];
+  kidRoutines: KidRoutine[];
 }
 
+// What a flow's parallel step starts: a kid's routine (by its id, which names the kid) or another flow
 export type FlowAction = 
-  | { type: 'routine'; userId: string; routineId: string }
+  | { type: 'routine'; kidRoutineId: string }
   | { type: 'flow'; flowId: string };
 
 export interface AlarmProps {
@@ -53,7 +56,7 @@ export interface AlarmProps {
 
 export type FlowStep = 
   | { type: 'alarm'; props: AlarmProps }
-  | { type: 'routine'; routineId: string }
+  | { type: 'routine'; kidRoutineId: string }
   | { type: 'parallel'; actions: FlowAction[] };
 
 export interface Flow {
@@ -81,11 +84,11 @@ export interface FlowRun {
 // routine_runs, RoutineRun) and where it is on screen (its row in routine_run_places, RoutineRunPlace).
 export type RoutineRunOnScreen = RoutineRun & { kidRoutineId: string } & Omit<RoutineRunPlace, 'id'>;
 
-// What starting a routine assignment, a flow or 'alarm' answers (POST /api/hooks/push, «Ξεκίνα τώρα»).
-// A kid already in a routine keeps it: skipped, with the run on screen (runningId, a RoutineRun id).
+// What starting a kid's routine, a flow or 'alarm' answers (POST /api/hooks/push, «Ξεκίνα τώρα»); `type` as a
+// schedule names its target. A kid already in a routine keeps it: skipped, with the run on screen (runningId).
 export type TriggerResult =
-  | { success: true; skipped: true; type: 'assignment'; id: string; runningId: string }
-  | { success: true; type: 'assignment' | 'flow'; id: string }
+  | { success: true; skipped: true; type: 'routine'; id: string; runningId: string }
+  | { success: true; type: 'routine' | 'flow'; id: string }
   // A flow that ended at once, with nothing of it on screen: its routines busy or done today, or (`cycle`)
   // a flow it starts was its own start, refused (#121)
   | { success: true; type: 'flow'; id: string; nothingStarted: true; cycle: boolean };
@@ -479,11 +482,11 @@ export interface RoutineTask {
   durationSeconds: number;
 }
 
-export interface RoutineAssignment {
+// A routine given to one kid (GLOSSARY.md: Kid's routine): what a schedule, a flow, a push or «Ξεκίνα τώρα» starts
+export interface ConfigKidRoutine {
   id: string;
   userId: string;
   routineId: string;
-  themeColor?: string;
 }
 
 export interface Schedule {
@@ -494,7 +497,7 @@ export interface Schedule {
 }
 
 /** data.json's format version (#146): backend/src/configMigrations.ts brings an older file forward to it. */
-export const DATA_SCHEMA_VERSION = 2;
+export const DATA_SCHEMA_VERSION = 3;
 
 export interface DataConfig {
   schemaVersion: typeof DATA_SCHEMA_VERSION;
@@ -502,7 +505,7 @@ export interface DataConfig {
   tasks: ConfigTask[];
   routines: ConfigRoutine[];
   routineTasks: RoutineTask[];
-  routineAssignments: RoutineAssignment[];
+  kidRoutines: ConfigKidRoutine[];
   flows: Flow[];
   schedules: Schedule[];
   rewards: Reward[];
@@ -547,14 +550,14 @@ export interface CronWarning {
 
 // The other checks (#104), warnings only: a save that brings one in goes through. `list` is the data.json
 // list the item is in, `field` the field the problem is in, `value` that field's value. Kinds:
-// - duplicate-id: a second item with an id already in its list, or a flow with an assignment's id (the two
+// - duplicate-id: a second item with an id already in its list, or a flow with a kid's routine's id (the two
 //   share one namespace: schedules, pushes and «Ξεκίνα τώρα» name either);
-// - missing-link: an id that names nothing (a kid, routine, task, assignment or flow);
+// - missing-link: an id that names nothing (a kid, routine, task, kid's routine or flow);
 // - blank: a kid's name or a title that is only spaces;
 // - colour: neither a theme token (shared/themeColours.ts), a hex, a CSS colour function nor a named colour;
 // - flow-cycle (#121): flows that start each other before any wait; at the action that closes the cycle
 //   (`value`, the flow it starts), which the engine refuses (FLOW_CYCLE);
-// - reserved-id (#121): an assignment or a flow whose id is «alarm», which schedules and pushes never start.
+// - reserved-id (#121): a kid's routine or a flow whose id is «alarm», which schedules and pushes never start.
 export interface CheckWarning {
   path: string;
   kind: 'duplicate-id' | 'missing-link' | 'blank' | 'colour' | 'flow-cycle' | 'reserved-id';
@@ -566,7 +569,7 @@ export interface CheckWarning {
 }
 
 /** The lists of data.json whose items have an id. */
-export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'routineAssignments' | 'flows' | 'schedules' | 'rewards' | 'deeds';
+export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'kidRoutines' | 'flows' | 'schedules' | 'rewards' | 'deeds';
 
 export interface AppState {
   config: DataConfig; // the live data.json
@@ -581,7 +584,7 @@ export interface AppState {
   // fixed, an unreadable cron never fires, a duplicate kid shares another's stars, a link to nothing starts
   // nothing... Saving stays on.
   configWarnings: ConfigWarning[];
-  users: User[]; // config users with their balance and assigned routines
+  users: User[]; // config users with their balance and their kid's routines
   // STATE carries the current world, never the archive (#34). Purchases and gifts: every pending one,
   // whatever its age, those decided in the last HISTORY_DAYS (by resolvedAt, else createdAt), and, for
   // purchases, each kid's last LAST_REWARDS_GIVEN given whatever their age (her store lists them).

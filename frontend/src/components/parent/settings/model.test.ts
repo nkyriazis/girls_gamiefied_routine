@@ -105,12 +105,12 @@ test('missingKidsHint says which ids are no kid, for one or several, and nothing
     assert.equal(missingKidsHint(undefined, kids), null);
 });
 
-test('targetsOf never offers an assignment or a flow whose id is «alarm» (#121)', () => {
+test('targetsOf never offers a kid\'s routine or a flow whose id is «alarm» (#121)', () => {
     const icon = { type: 'emoji' as const, value: 'x' };
     const config = {
         users: [], tasks: [], routineTasks: [], schedules: [], rewards: [],
         routines: [{ id: 'r1', title: 'Βραδινή', themeColor: 'red', icon }],
-        routineAssignments: [{ id: 'alarm', userId: 'u1', routineId: 'r1' }, { id: 'a1', userId: 'u1', routineId: 'r1' }],
+        kidRoutines: [{ id: 'alarm', userId: 'u1', routineId: 'r1' }, { id: 'a1', userId: 'u1', routineId: 'r1' }],
         flows: [{ id: 'alarm', steps: [] }, { id: 'f1', steps: [] }],
     } as DataConfig;
     assert.deepEqual(targetsOf(config, [{ id: 'u1', name: 'Ηλέκτρα' }] as never).map(t => t.id), ['f1', 'a1']);

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
-import { type AlarmProps, type FlowRun, type Routine, type RoutineRunOnScreen, type User } from '@shared/types';
+import { type AlarmProps, type FlowRun, type KidRoutine, type RoutineRunOnScreen, type User } from '@shared/types';
 import { api } from '../api';
 import { InlineRoutinePlayer } from './InlineRoutinePlayer';
 import { GlobalAlarm } from './GlobalAlarm';
@@ -41,8 +41,8 @@ type Ended = { runId: string; userId: string; kidRoutineId: string };
 // `order`: where it goes on screen, by kid (the config's order; an alarm for everyone first)
 type ActiveItem =
   | { type: 'alarm'; key: string; order: number; userIds: string[]; run: FlowRun; props: AlarmProps }
-  | { type: 'routine'; key: string; order: number; run: RoutineRunOnScreen; user: User; routine: Routine }
-  | { type: 'ended'; key: string; order: number; user: User; routine: Routine };
+  | { type: 'routine'; key: string; order: number; run: RoutineRunOnScreen; user: User; routine: KidRoutine }
+  | { type: 'ended'; key: string; order: number; user: User; routine: KidRoutine };
 type AlarmItem = Extract<ActiveItem, { type: 'alarm' }>;
 const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected', DEED_EXPIRED: 'expired' } as const;
 
@@ -169,7 +169,7 @@ export const Dashboard: React.FC = () => {
     // A run whose kid or routine is gone from the config shows nothing, so it doesn't count
     const routines: ActiveItem[] = routineRuns.flatMap(run => {
       const user = users.find(u => u.id === run.userId);
-      const routine = user?.routines.find(r => r.id === run.kidRoutineId);
+      const routine = user?.kidRoutines.find(r => r.id === run.kidRoutineId);
       if (!user || !routine || covered.has(run.userId)) return [];
       return [{ type: 'routine' as const, key: `routine-${run.id}`, order: order(run.userId), run, user, routine }];
     });
@@ -177,7 +177,7 @@ export const Dashboard: React.FC = () => {
     // already has something else on screen (her flow's next routine or alarm)
     const endedNotices: ActiveItem[] = ended.flatMap(e => {
       const user = users.find(u => u.id === e.userId);
-      const routine = user?.routines.find(r => r.id === e.kidRoutineId);
+      const routine = user?.kidRoutines.find(r => r.id === e.kidRoutineId);
       if (!user || !routine || busy.has(e.userId) || covered.has(e.userId)) return [];
       return [{ type: 'ended' as const, key: `routine-${e.runId}`, order: order(e.userId), user, routine }];
     });

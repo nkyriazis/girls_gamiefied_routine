@@ -13,7 +13,7 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [
     { id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'var(--color-accent)' },
     { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'rebeccapurple' },
@@ -24,7 +24,7 @@ const cfg: DataConfig = {
     { id: 'rt1', routineId: 'r1', taskId: 't1', order: 1, durationSeconds: 60 },
     { id: 'rt2', routineId: 'r1', taskId: 't2', order: 2, durationSeconds: 60 },
   ],
-  routineAssignments: [
+  kidRoutines: [
     { id: 'a1', userId: 'u1', routineId: 'r1' },
     { id: 'a2', userId: 'u2', routineId: 'r1' },
   ],
@@ -33,7 +33,7 @@ const cfg: DataConfig = {
       id: 'f1', steps: [
         { type: 'alarm', props: {} },
         { type: 'parallel', actions: [
-          { type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'routine', userId: 'u2', routineId: 'a2' }, { type: 'flow', flowId: 'f2' },
+          { type: 'routine', kidRoutineId: 'a1' }, { type: 'routine', kidRoutineId: 'a2' }, { type: 'flow', flowId: 'f2' },
         ] },
       ],
     },
@@ -74,7 +74,7 @@ const edit = (change: (d: DataConfig) => void): DataConfig => {
 // A flow of one parallel step that starts these flows
 const flowOf = (id: string, starts: string[], before: DataConfig['flows'][number]['steps'] = []): DataConfig['flows'][number] =>
   ({ id, steps: [...before, { type: 'parallel', actions: starts.map(flowId => ({ type: 'flow' as const, flowId })) }] });
-const actions = (d: DataConfig) => (d.flows[0].steps[1] as { actions: { routineId?: string; flowId?: string }[] }).actions;
+const actions = (d: DataConfig) => (d.flows[0].steps[1] as { actions: { kidRoutineId?: string; flowId?: string }[] }).actions;
 const brief = (w: ConfigWarning) => `${w.kind} ${w.path} ${'value' in w ? w.value : w.cron}`;
 
 test('the clean config, and the example data.json, have none', () => {
@@ -88,19 +88,19 @@ const cases: [string, (d: DataConfig) => void, string][] = [
   ['two kids with one id', d => { d.users.push({ ...d.users[1], id: 'u1', name: 'Τρίτη' }); }, 'duplicate-id /users/2/id u1'],
   ['two tasks with one id', d => { d.tasks[1].id = 't1'; d.routineTasks[1].taskId = 't1'; }, 'duplicate-id /tasks/1/id t1'],
   ['two routineTasks with one id', d => { d.routineTasks[1].id = 'rt1'; }, 'duplicate-id /routineTasks/1/id rt1'],
-  ['two assignments with one id', d => { d.routineAssignments[1].id = 'a1'; actions(d)[1].routineId = 'a1'; }, 'duplicate-id /routineAssignments/1/id a1'],
+  ['two kids\' routines with one id', d => { d.kidRoutines[1].id = 'a1'; actions(d)[1].kidRoutineId = 'a1'; }, 'duplicate-id /kidRoutines/1/id a1'],
   ['two flows with one id', d => { d.flows[1].id = 'f1'; actions(d).pop(); }, 'duplicate-id /flows/1/id f1'],
   ['two schedules with one id', d => { d.schedules[1].id = 's1'; }, 'duplicate-id /schedules/1/id s1'],
   ['two rewards with one id', d => { d.rewards[1].id = 'park'; }, 'duplicate-id /rewards/1/id park'],
   ['two chores with one id', d => { d.deeds!.push({ ...d.deeds![0], title: 'Άλλη' }); }, 'duplicate-id /deeds/1/id dishes'],
-  ['a flow with an assignment\'s id (one namespace)', d => { d.flows[1].id = 'a2'; actions(d)[2].flowId = 'a2'; }, 'duplicate-id /flows/1/id a2'],
+  ['a flow with a kid\'s routine\'s id (one namespace)', d => { d.flows[1].id = 'a2'; actions(d)[2].flowId = 'a2'; }, 'duplicate-id /flows/1/id a2'],
   // links to nothing
-  ['an assignment to a missing kid', d => { d.routineAssignments[0].userId = 'u3'; }, 'missing-link /routineAssignments/0/userId u3'],
-  ['an assignment of a missing routine', d => { d.routineAssignments[0].routineId = 'r9'; }, 'missing-link /routineAssignments/0/routineId r9'],
+  ['a kid\'s routine for a missing kid', d => { d.kidRoutines[0].userId = 'u3'; }, 'missing-link /kidRoutines/0/userId u3'],
+  ['a kid\'s routine of a missing routine', d => { d.kidRoutines[0].routineId = 'r9'; }, 'missing-link /kidRoutines/0/routineId r9'],
   ['a routine task of a missing task', d => { d.routineTasks[0].taskId = 't-missing'; }, 'missing-link /routineTasks/0/taskId t-missing'],
   ['a routine task of a missing routine', d => { d.routineTasks[0].routineId = 'r9'; }, 'missing-link /routineTasks/0/routineId r9'],
   ['a schedule of nothing', d => { d.schedules[0].targetId = 'no-such-flow'; }, 'missing-link /schedules/0/targetId no-such-flow'],
-  ['a flow step\'s routine of a missing assignment', d => { actions(d)[1].routineId = 'u2-assign-mornin'; }, 'missing-link /flows/0/steps/1/actions/1/routineId u2-assign-mornin'],
+  ['a flow step\'s routine of a missing kid\'s routine', d => { actions(d)[1].kidRoutineId = 'u2-assign-mornin'; }, 'missing-link /flows/0/steps/1/actions/1/kidRoutineId u2-assign-mornin'],
   ['a flow step\'s flow that is missing', d => { actions(d)[2].flowId = 'f9'; }, 'missing-link /flows/0/steps/1/actions/2/flowId f9'],
   ['a chore for a missing kid', d => { d.deeds![0].eligibleUsers = ['u1', 'u3']; }, 'missing-link /deeds/0/eligibleUsers/1 u3'],
   // a kid's progress (#71) that is no place in her grade's book: the draw follows the pace
@@ -120,11 +120,11 @@ const cases: [string, (d: DataConfig) => void, string][] = [
   ['a flow that starts itself (loop → loop)', d => { d.flows.push(flowOf('loop', ['loop'])); }, 'flow-cycle /flows/2/steps/0/actions/0/flowId loop'],
   ['two flows that start each other (ping → pong → ping)', d => { d.flows.push(flowOf('ping', ['pong']), flowOf('pong', ['ping'])); },
     'flow-cycle /flows/3/steps/0/actions/0/flowId ping'],
-  ['a flow that starts itself after its routine (rr: routine, then rr)', d => { d.flows.push(flowOf('rr', ['rr'], [{ type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }] }])); },
+  ['a flow that starts itself after its routine (rr: routine, then rr)', d => { d.flows.push(flowOf('rr', ['rr'], [{ type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }] }])); },
     'flow-cycle /flows/2/steps/1/actions/0/flowId rr'],
   // the reserved id «alarm» (#121): a schedule or push with it always rings the plain alarm
-  ['an assignment with the id «alarm»', d => { d.routineAssignments.push({ id: 'alarm', userId: 'u1', routineId: 'r1' }); },
-    'reserved-id /routineAssignments/2/id alarm'],
+  ['a kid\'s routine with the id «alarm»', d => { d.kidRoutines.push({ id: 'alarm', userId: 'u1', routineId: 'r1' }); },
+    'reserved-id /kidRoutines/2/id alarm'],
   ['a flow with the id «alarm»', d => { d.flows.push({ id: 'alarm', steps: [{ type: 'alarm', props: {} }] }); }, 'reserved-id /flows/2/id alarm'],
 ];
 
@@ -184,7 +184,7 @@ test('a flow cycle names its path and says only that the action closing it start
 });
 
 // A routine may hold the next step or be skipped (busy, done today): the cycle depends on it, and the message says both
-const routineStep = (routineId = 'a1'): DataConfig['flows'][number]['steps'][number] => ({ type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId }] });
+const routineStep = (kidRoutineId = 'a1'): DataConfig['flows'][number]['steps'][number] => ({ type: 'parallel', actions: [{ type: 'routine', kidRoutineId }] });
 const SKIPPED = /Αν δεν ξεκινήσει καμία ρουτίνα \(το παιδί είναι ήδη σε ρουτίνα ή την έχει τελειώσει σήμερα\)/;
 const OVER = /ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Τέλος» ξαναβγαίνει, κάθε φορά/;
 
@@ -204,9 +204,9 @@ test('a flow that starts itself after its routine: starts nothing if the routine
   assert.match(ring.message, /η ενέργεια που κλείνει τον κύκλο δεν ξεκινά τίποτα\. Αν ξεκινήσει, ο κύκλος ξεκινά από την αρχή/);
 });
 
-test('a routine that cannot hold the flow leaves the plain message: in the same step, or of a missing assignment', () => {
+test('a routine that cannot hold the flow leaves the plain message: in the same step, or of a missing kid\'s routine', () => {
   // every action of a step starts in turn: the flow action is refused whatever the routine does
-  const [same] = configProblems(edit(d => { d.flows.push({ id: 'rr', steps: [{ type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'flow', flowId: 'rr' }] }] }); }));
+  const [same] = configProblems(edit(d => { d.flows.push({ id: 'rr', steps: [{ type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }, { type: 'flow', flowId: 'rr' }] }] }); }));
   assert.match(same.message, /\(rr → rr\): αυτή η ενέργεια δεν ξεκινά τίποτα\.$/);
   // an assignment that doesn't exist starts nothing (its own missing-link says so)
   const found = configProblems(edit(d => { d.flows.push(flowOf('rr', ['rr'], [routineStep('a9')])); }));
@@ -233,12 +233,12 @@ test('no flow cycle: a diamond, or a flow that starts itself again after an alar
   })), []);
 });
 
-test('an assignment and a flow both «alarm»: two reserved ids, no duplicate', () => {
+test('a kid\'s routine and a flow both «alarm»: two reserved ids, no duplicate', () => {
   const found = configProblems(edit(d => {
-    d.routineAssignments.push({ id: 'alarm', userId: 'u1', routineId: 'r1' });
+    d.kidRoutines.push({ id: 'alarm', userId: 'u1', routineId: 'r1' });
     d.flows.push({ id: 'alarm', steps: [{ type: 'alarm', props: {} }] });
   }));
-  assert.deepEqual(found.map(brief), ['reserved-id /routineAssignments/2/id alarm', 'reserved-id /flows/2/id alarm']);
+  assert.deepEqual(found.map(brief), ['reserved-id /kidRoutines/2/id alarm', 'reserved-id /flows/2/id alarm']);
   assert.match(found[0].message, /απλή ειδοποίηση/);
 });
 

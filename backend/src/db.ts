@@ -98,27 +98,27 @@ function simpleCronToTime(cron: string): string | undefined {
   return undefined;
 }
 
-// Cron of the schedule that starts a routine assignment: directly, or via a flow that runs it.
-function assignmentCron(assignmentId: string): string | null {
+// Cron of the schedule that starts a kid's routine: directly, or via a flow that runs it.
+function kidRoutineCron(kidRoutineId: string): string | null {
   const { schedules, flows } = config();
-  const direct = schedules.find(s => s.type === 'routine' && s.targetId === assignmentId);
+  const direct = schedules.find(s => s.type === 'routine' && s.targetId === kidRoutineId);
   if (direct) return direct.cron;
 
   const triggeringFlow = flows.find(f => f.steps.some(step =>
-    (step.type === 'routine' && step.routineId === assignmentId) ||
-    (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.routineId === assignmentId))
+    (step.type === 'routine' && step.kidRoutineId === kidRoutineId) ||
+    (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.kidRoutineId === kidRoutineId))
   ));
   if (!triggeringFlow) return null;
   return schedules.find(s => s.type === 'flow' && s.targetId === triggeringFlow.id)?.cron ?? null;
 }
 
-/** The tasks of a routine assignment, in order, with their durations. */
-function assignmentTasks(assignmentId: string): (ConfigTask & { durationSeconds: number })[] {
-  const { routineAssignments, routineTasks, tasks } = config();
-  const assignment = routineAssignments.find(a => a.id === assignmentId);
-  if (!assignment) return [];
+/** The tasks of a kid's routine, in order, with their durations. */
+function kidRoutineTasks(kidRoutineId: string): (ConfigTask & { durationSeconds: number })[] {
+  const { kidRoutines, routineTasks, tasks } = config();
+  const kidRoutine = kidRoutines.find(k => k.id === kidRoutineId);
+  if (!kidRoutine) return [];
   return routineTasks
-    .filter(rt => rt.routineId === assignment.routineId)
+    .filter(rt => rt.routineId === kidRoutine.routineId)
     .sort((a, b) => a.order - b.order)
     .flatMap(rt => {
       const task = tasks.find(t => t.id === rt.taskId);
@@ -126,27 +126,27 @@ function assignmentTasks(assignmentId: string): (ConfigTask & { durationSeconds:
     });
 }
 
-/** Config users with their balance, what of it is available, and their assigned routines, as clients render them. */
+/** Config users with their balance, what of it is available, and their kid's routines, as clients render them. */
 export function usersView(): User[] {
-  const { routineAssignments, routines } = config();
+  const { kidRoutines, routines } = config();
 
   return usersWithStars().map(user => ({
     ...user,
     available: getAvailableBalance(user.id),
-    routines: routineAssignments
-      .filter(a => a.userId === user.id)
-      .flatMap(assignment => {
-        const routine = routines.find(r => r.id === assignment.routineId);
+    kidRoutines: kidRoutines
+      .filter(k => k.userId === user.id)
+      .flatMap(kidRoutine => {
+        const routine = routines.find(r => r.id === kidRoutine.routineId);
         if (!routine) return [];
-        const cronExpression = assignmentCron(assignment.id) ?? undefined;
+        const cronExpression = kidRoutineCron(kidRoutine.id) ?? undefined;
         return [{
-          id: assignment.id,
+          id: kidRoutine.id,
           title: routine.title,
           scheduleTime: cronExpression ? simpleCronToTime(cronExpression) : undefined,
           cronExpression,
-          themeColor: assignment.themeColor || routine.themeColor,
+          themeColor: routine.themeColor,
           icon: routine.icon,
-          tasks: assignmentTasks(assignment.id)
+          tasks: kidRoutineTasks(kidRoutine.id)
             .map(t => ({ id: t.id, title: t.title, icon: t.icon, durationSeconds: t.durationSeconds }))
         }];
       })
@@ -239,21 +239,21 @@ export function logConfigReload(change: ConfigChange | null, { startup = false }
 const ALARM_ONLY: FlowStep[] = [{ type: 'alarm', props: { sound: 'melody' } }];
 
 /**
- * Start a routine assignment or a flow (schedule, push hook); 'alarm' shows
- * a plain alarm, always, even with an assignment or a flow of that id (#121;
+ * Start a kid's routine or a flow (schedule, push hook); 'alarm' shows
+ * a plain alarm, always, even with a kid's routine or a flow of that id (#121;
  * the config checks warn about one). A user already in a routine keeps it; a
  * running flow restarts. A flow that ended at once started nothing on screen
  * (its routines busy or done today, or a cycle refused: `cycle`).
  */
 export function triggerAction(id: string, source: string = 'unknown'): TriggerResult | null {
-  const { routineAssignments, flows } = config();
+  const { kidRoutines, flows } = config();
   return store.transaction(() => {
-    if (id !== 'alarm' && routineAssignments.some(a => a.id === id)) {
+    if (id !== 'alarm' && kidRoutines.some(k => k.id === id)) {
       const run = startRoutine(id);
       logAction(run.started ? 'TRIGGER_ROUTINE' : 'TRIGGER_ROUTINE_SKIPPED', { id, source, runId: run.id });
       return run.started
-        ? { success: true, type: 'assignment', id }
-        : { success: true, skipped: true, type: 'assignment', id, runningId: run.id };
+        ? { success: true, type: 'routine', id }
+        : { success: true, skipped: true, type: 'routine', id, runningId: run.id };
     }
     const steps = id === 'alarm' ? ALARM_ONLY : flows.find(f => f.id === id)?.steps;
     if (steps) {
@@ -272,23 +272,24 @@ export function triggerAction(id: string, source: string = 'unknown'): TriggerRe
 // A user has at most one routine on screen. A flow doesn't start a routine she
 // already finished today (#58); started by itself (push, its own schedule,
 // «Ξεκίνα τώρα» on the routine), it starts again.
-function startRoutine(assignmentId: string, flowRunId?: string): { started: boolean; id: string } {
-  const assignment = config().routineAssignments.find(a => a.id === assignmentId);
-  if (!assignment) return { started: false, id: '' };
-  closeStaleRoutines(assignment.userId);
-  const [running] = runsOnScreen('userId = ?', assignment.userId);
+function startRoutine(kidRoutineId: string, flowRunId?: string): { started: boolean; id: string } {
+  const kidRoutine = config().kidRoutines.find(k => k.id === kidRoutineId);
+  if (!kidRoutine) return { started: false, id: '' };
+  const { userId, routineId } = kidRoutine;
+  closeStaleRoutines(userId);
+  const [running] = runsOnScreen('userId = ?', userId);
   if (running) return { started: false, id: running.id };
   if (flowRunId) {
-    const done = finishedToday(assignment.userId, assignment.routineId);
+    const done = finishedToday(userId, routineId);
     if (done) {
-      logAction('FLOW_ROUTINE_SKIPPED', { assignmentId, userId: assignment.userId, flowRunId, reason: 'done-today', runId: done.id });
+      logAction('FLOW_ROUTINE_SKIPPED', { kidRoutineId, userId, flowRunId, reason: 'done-today', runId: done.id });
       return { started: false, id: done.id };
     }
   }
 
   const now = new Date().toISOString();
   const id = randomUUID();
-  store.routineRuns.put({ id, userId: assignment.userId, routineId: assignment.routineId, kidRoutineId: assignmentId, startedAt: now, totalStars: 0 });
+  store.routineRuns.put({ id, userId, routineId, kidRoutineId, startedAt: now, totalStars: 0 });
   store.routineRunPlaces.put({ id, taskIndex: 0, taskStartedAt: now, flowRunId });
   return { started: true, id };
 }
@@ -339,11 +340,11 @@ function enterStep(run: FlowRun, stepIndex: number): void {
   store.flowRuns.put({ ...run, stepIndex, stepStartedAt: new Date().toISOString() });
   if (step.type === 'alarm') return; // waits for dismissAlarm
 
-  const actions = step.type === 'routine' ? [{ type: 'routine' as const, routineId: step.routineId }] : step.actions;
+  const actions = step.type === 'routine' ? [step] : step.actions;
   starting.add(run.id);
   try {
     for (const action of actions) {
-      if (action.type === 'routine') startRoutine(action.routineId, run.id);
+      if (action.type === 'routine') startRoutine(action.kidRoutineId, run.id);
       else if (startingFlows.includes(action.flowId)) {
         cyclesRefused++;
         const chain = [...startingFlows.slice(startingFlows.indexOf(action.flowId)), action.flowId];
@@ -460,16 +461,16 @@ function flowRunsView(): FlowRun[] {
  * sub-flows, up to the next alarm (it has its own), in config order. Empty: everyone.
  */
 function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
-  const { users, routineAssignments, flows } = config();
+  const { users, kidRoutines, flows } = config();
   const kids = new Set<string>();
   const seen = new Set<string>(); // sub-flows walked, so a flow that starts itself ends
   const walk = (steps: readonly FlowStep[], from: number): void => {
     for (const step of steps.slice(from)) {
       if (step.type === 'alarm') return;
-      const actions = step.type === 'routine' ? [{ type: 'routine' as const, routineId: step.routineId }] : step.actions;
+      const actions = step.type === 'routine' ? [step] : step.actions;
       for (const action of actions) {
         if (action.type === 'routine') {
-          const userId = routineAssignments.find(a => a.id === action.routineId)?.userId;
+          const userId = kidRoutines.find(k => k.id === action.kidRoutineId)?.userId;
           if (userId) kids.add(userId);
         } else if (!seen.has(action.flowId)) {
           seen.add(action.flowId);
@@ -510,7 +511,7 @@ export function completeTask(runId: string, taskId: string): TaskCompletion {
   return store.transaction(() => {
     const [run] = runsOnScreen('id = ?', runId);
     if (!run || run.completedAt) return { success: false, error: 'Routine is not running' };
-    const tasks = assignmentTasks(run.kidRoutineId);
+    const tasks = kidRoutineTasks(run.kidRoutineId);
     const task = tasks[run.taskIndex];
     if (!task || task.id !== taskId) return { success: false, error: 'Not the current task' };
 

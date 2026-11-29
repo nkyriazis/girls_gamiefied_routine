@@ -18,7 +18,7 @@ export interface SaveOptions {
 const STALE = 'Οι ρυθμίσεις άλλαξαν στο μεταξύ από άλλη οθόνη. Δες τις τρέχουσες τιμές και κάνε την αλλαγή σου πάλι.';
 
 // Saves lists of the live config (data.json), one or several in one POST (a routine
-// lives in three: routines, routineTasks, routineAssignments). The server validates it
+// lives in three: routines, routineTasks, kidRoutines). The server validates it
 // against the schema and every client gets the new config in the next STATE.
 // While data.json on disk is invalid the forms don't save: the live config is
 // then the last valid one (or, after a start with a broken file, an empty

@@ -35,7 +35,7 @@ export function targetsOf(config: DataConfig, users: User[]): Target[] {
     const startable = <T extends { id: string }>(items: T[]) => items.filter(x => x.id !== 'alarm');
     return [
         ...startable(config.flows).map(f => ({ id: f.id, type: 'flow' as const, label: f.id })),
-        ...startable(config.routineAssignments).map(a => ({
+        ...startable(config.kidRoutines).map(a => ({
             id: a.id, type: 'routine' as const,
             label: `${users.find(u => u.id === a.userId)?.name ?? a.userId}: ${config.routines.find(r => r.id === a.routineId)?.title ?? a.routineId}`,
         })),

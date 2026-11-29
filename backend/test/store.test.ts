@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'path';
+import { writeFileSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store';
 import { DeedInstance, ExerciseAssignment, ExerciseSession, StateSnapshot } from '../../shared/types';
@@ -159,11 +160,12 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (five migrations back: #136's column, the lessons' table after it, #146's deeds, its store and its routines)
+  // (six migrations back: #136's column, the lessons' table after it, #146's deeds, its store, its routine runs
+  // and its kids' routines)
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 5}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 6}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -183,7 +185,7 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 4}`);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 5}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -205,7 +207,7 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`PRAGMA user_version = ${version - 3}`);
+  raw.exec(`PRAGMA user_version = ${version - 4}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -240,7 +242,7 @@ test('a database from before the store slice moves its purchases and gifts row b
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeRuns(raw);
   beforeStore(raw);
-  raw.exec(`PRAGMA user_version = ${version - 2}`);
+  raw.exec(`PRAGMA user_version = ${version - 3}`);
   const rowids = OLD_STORE.write(raw);
   raw.close();
 
@@ -322,7 +324,7 @@ test('a database from before the routines slice moves each run to one row of rou
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeRuns(raw);
-  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  raw.exec(`PRAGMA user_version = ${version - 2}`);
   const rowids = OLD_RUNS.write(raw);
   raw.close();
 
@@ -342,7 +344,7 @@ test('a database from before the routines slice moves each run to one row of rou
   const [r1, r2, r3, r4, r5] = OLD_RUNS.logs;
   assert.deepEqual(reopened.recentLogs(10).reverse(), [
     { ...r1, details: { runId: uuid(32), taskId: 't-brush', starsAwarded: 10, userId: 'u1', duration: 100, isOnTime: true } },
-    { ...r2, details: { assignmentId: 'u1-assign-morning', userId: 'u1', flowRunId: uuid(40), reason: 'done-today', runId: uuid(32) } },
+    { ...r2, details: { kidRoutineId: 'u1-assign-morning', userId: 'u1', flowRunId: uuid(40), reason: 'done-today', runId: uuid(32) } },
     r3, r4, // not about an execution: as they were
     { ...r5, details: { id: 'u1-assign-morning', userId: 'u1', routineId: 'r-morning', source: 'schedule:s1', runId: uuid(33) } },
   ]);
@@ -451,4 +453,58 @@ test('help tours played are remembered once, and survive a state replace', () =>
   assert.equal(store.forgetHelp('u1'), 1);
   assert.deepEqual(store.helpSeen.all().map(h => h.id), ['dashboard', 'store@u12']);
   assert.equal(store.forgetHelp(), 2);
+});
+
+// #146 (kids' routines): data.json v3 names a kid's routine `kidRoutineId` in a flow (configMigrations.ts). A flow
+// on screen holds a copy of its steps from when it started, so one waiting at its alarm through the deploy holds
+// the old shape after it. MIGRATIONS[14] renames them the same way, so dismissing that alarm starts her routine;
+// the log's FLOW_ROUTINE_SKIPPED and CONFIG_* entries follow.
+test('a flow on screen from before the kids\' routines slice, at its alarm: its steps are renamed, and dismissing it starts her routine', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'routine.db');
+  const old = new Store(file);
+  old.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const alarm = { type: 'alarm', props: { title: 'Ώρα για ξύπνημα!', icon: '⏰' } };
+  const steps = [alarm, { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'flow', flowId: 'later' }] }, { type: 'routine', routineId: 'a2' }];
+  raw.prepare('INSERT INTO flow_runs (id, flowId, steps, stepIndex, parentRunId, startedAt, stepStartedAt) VALUES (?, ?, ?, 0, NULL, ?, ?)')
+    .run(uuid(50), 'morning', JSON.stringify(steps), new Date().toISOString(), new Date().toISOString());
+  const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+  log.run('k1', '2026-11-01T06:00:00.000Z', 'FLOW_ROUTINE_SKIPPED', JSON.stringify({ assignmentId: 'a1', userId: 'u1', flowRunId: uuid(50), reason: 'done-today', runId: uuid(51) }));
+  log.run('k2', '2026-11-01T07:00:00.000Z', 'CONFIG_SAVED', JSON.stringify({ file: 'data.json', source: 'form', route: '/api/admin/data', changed: ['routines', 'routineAssignments'] }));
+  log.run('k3', '2026-11-01T08:00:00.000Z', 'X', JSON.stringify({ assignmentId: 'an exercise\'s' }));
+  raw.close();
+
+  // The server starts on it: the database migrates, data.json (v3) names the same ids
+  const icon = { type: 'emoji', value: 'x' };
+  writeFileSync(path.join(dir, 'data.json'), JSON.stringify({
+    schemaVersion: 3,
+    users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
+    tasks: [{ id: 't1', title: 'Δόντια', icon, stars: 10 }], routines: [{ id: 'r', title: 'Πρωί', themeColor: 'red', icon }],
+    routineTasks: [{ id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 }],
+    kidRoutines: [{ id: 'a1', userId: 'u1', routineId: 'r' }, { id: 'a2', userId: 'u2', routineId: 'r' }],
+    flows: [], schedules: [], rewards: [], settings: { timezone: 'Europe/Athens' },
+  }));
+  writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));
+  Object.assign(process.env, { DATA_FILE: path.join(dir, 'data.json'), EXERCISES_FILE: path.join(dir, 'exercises.json'), DB_FILE: file });
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { reloadConfig } = require('../src/config') as typeof import('../src/config');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const db = require('../src/db') as typeof import('../src/db');
+  assert.equal(reloadConfig()?.type, 'updated');
+
+  const [run] = db.store.flowRuns.all();
+  assert.deepEqual(run.steps, [alarm, { type: 'parallel', actions: [{ type: 'routine', kidRoutineId: 'a1' }, { type: 'flow', flowId: 'later' }] },
+    { type: 'routine', kidRoutineId: 'a2' }], 'the kid\'s routine by its name, the unread userId gone, the rest as it was');
+  assert.equal(run.stepIndex, 0, 'still at its alarm');
+  assert.equal(db.dismissAlarm(uuid(50), 0), true);
+  assert.deepEqual(db.runsOnScreen().map(r => [r.userId, r.kidRoutineId, r.routineId, r.flowRunId]), [['u1', 'a1', 'r', uuid(50)]],
+    'her routine starts after the alarm, waited for by the flow');
+  assert.deepEqual(db.store.recentLogs(50).reverse().filter(l => ['k1', 'k2', 'k3'].includes(l.id)).map(l => l.details), [
+    { kidRoutineId: 'a1', userId: 'u1', flowRunId: uuid(50), reason: 'done-today', runId: uuid(51) },
+    { file: 'data.json', source: 'form', route: '/api/admin/data', changed: ['routines', 'kidRoutines'] },
+    { assignmentId: 'an exercise\'s' }, // not about a kid's routine: as it was
+  ]);
 });
