@@ -134,3 +134,25 @@ test('the routines\' terms (#146 slice 3): an English phrase across a name, a Gr
   assert.deepEqual(stemIn('Δουλειά · δουλειές · Δουλειάς', 'δουλει'), ['δουλεια', 'δουλειες', 'δουλειας']);
   assert.deepEqual(stemIn('Δουλεύει κανονικά', 'δουλει'), [], 'it works is not a chore');
 });
+
+test('the group game\'s terms (#146 slice 4): bare session in every name, «μάθημα» but never «Μαθηματικά», the owned «κατηγορ»', () => {
+  const terms = parseGlossary(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  assert.deepEqual(terms.get('Group game').avoid, [
+    { word: 'exercise session', greek: false, checkable: true }, { word: 'school exercises', greek: false, checkable: true },
+    { word: 'session', greek: false, checkable: true },
+  ]);
+  assert.deepEqual(formsIn('currentSession', 'session'), ['session']);
+  assert.deepEqual(formsIn('/api/exercises/sessions/x', 'session'), ['sessions']);
+  assert.deepEqual(formsIn('EXERCISE_SESSION_START', 'exercise session'), ['exercise session']);
+  assert.deepEqual(formsIn('Daily school exercises per kid', 'school exercises'), ['school exercises']);
+  assert.deepEqual(formsIn('GroupGame', 'session'), []);
+  assert.deepEqual(terms.get('Category').avoid, [{ word: 'μάθημα', greek: true, checkable: true }]);
+  // «Μαθηματικά» is a category's own label, which the stem alone would take: the given stem excepts it
+  const notMaths = { stem: 'μαθημ', except: 'μαθηματικ' };
+  assert.deepEqual(formsIn('Διαλέξτε μαθήματα: Μαθηματικά, Γλώσσα…', 'μάθημα'), ['μαθηματα', 'μαθηματικα'], 'what the stem alone takes');
+  assert.deepEqual(formsIn('Διαλέξτε μαθήματα: Μαθηματικά, Γλώσσα…', 'μάθημα', notMaths), ['μαθηματα']);
+  assert.deepEqual(formsIn('Το μάθημα · του μαθήματος', 'μάθημα', notMaths), ['μαθημα', 'μαθηματος']);
+  assert.deepEqual(formsIn('Μαθηματικά', 'μάθημα', notMaths), []);
+  // The category's own word, every form of it
+  assert.deepEqual(stemIn('Κατηγορίες · της κατηγορίας · Διαλέξτε κατηγορία', 'κατηγορ'), ['κατηγοριες', 'κατηγοριας', 'κατηγορια']);
+});

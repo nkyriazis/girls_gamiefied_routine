@@ -287,15 +287,18 @@ test("a refused exercises save says what is wrong in a line, not AJV's JSON (#31
 // answer 404 and change nothing (a kiosk on an old bundle can't complete a task or close a routine until it reloads)
 // #146 (group game): the group game's routes are named by the glossary, outright, with no alias. The old ones
 // answer 404 and change nothing (a kiosk on an older bundle must not start, answer or close a game through them).
-const OLD_GAME_ROUTES = [
-  ['POST', '/api/exercises/sessions', '{"playerIds":["u1"],"categories":[],"totalRounds":1,"questionsPerRound":1}'],
-  ['POST', `/api/exercises/sessions/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc","answer":1}'],
-] as const;
+const OLD_GAME_ROUTES = {
+  writes: [
+    ['POST', '/api/exercises/sessions', '{"playerIds":["u1"],"categories":[],"totalRounds":1,"questionsPerRound":1}'],
+    ['POST', `/api/exercises/sessions/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc","answer":1}'],
+  ] as const,
+  game: `/api/exercises/sessions/${GAME}`,
+};
 test('a group game goes through /api/group-games; the old routes are gone', async () => {
-  for (const [method, url, body] of OLD_GAME_ROUTES) await refused(method, url, body, 404);
+  for (const [method, url, body] of OLD_GAME_ROUTES.writes) await refused(method, url, body, 404);
   scene();
   for (const method of ['GET', 'DELETE'] as const) {
-    assert.equal((await server.inject({ method, url: `/api/exercises/sessions/${GAME}` })).statusCode, 404, method);
+    assert.equal((await server.inject({ method, url: OLD_GAME_ROUTES.game })).statusCode, 404, method);
   }
   assert.ok(store.groupGames.get(GAME), 'the old DELETE closed nothing');
   const read = await server.inject({ method: 'GET', url: `/api/group-games/${GAME}` });

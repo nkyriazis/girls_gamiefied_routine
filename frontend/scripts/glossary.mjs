@@ -63,15 +63,18 @@ export function stem(word) {
 /**
  * The words of `text` that are a form of `word` (they start with its stem). `given` is the stem to look for
  * instead, where stem() would keep too much: «δώρο» keeps its ending (a 3-letter stem is too short to cut to),
- * so it would miss «Δώρα»; given «δωρ», it finds both. A phrase («Κέρδισε αστέρια») is found word by word in a
- * row, each word by its stem, and comes back as the words it matched.
+ * so it would miss «Δώρα»; given «δωρ», it finds both. It may also be { stem, except }, where the stem would take
+ * another word too: «μάθημα»'s μαθημ starts «Μαθηματικά», a category's label, so { stem: 'μαθημ', except:
+ * 'μαθηματικ' }. A phrase («Κέρδισε αστέρια») is found word by word in a row, each word by its stem, and comes
+ * back as the words it matched.
  */
 export const formsIn = (text, word, given) => {
   const found = words(text);
   const parts = words(word);
   if (parts.length <= 1) {
-    const s = given ? fold(given) : stem(word);
-    return found.filter(w => w.startsWith(s));
+    const { stem: g, except } = typeof given === 'object' && given !== null ? given : { stem: given };
+    const s = g ? fold(g) : stem(word);
+    return found.filter(w => w.startsWith(s) && !(except && w.startsWith(fold(except))));
   }
   const stems = parts.map(stem);
   const out = [];

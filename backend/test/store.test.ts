@@ -410,6 +410,8 @@ const OLD_GAMES = {
     for (const l of OLD_GAMES.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
     return raw.prepare('SELECT id, rowid FROM exercise_sessions ORDER BY rowid').all();
   },
+  // The old table, gone after the migration
+  table: 'exercise_sessions',
 };
 
 test('a database from before the group game slice moves each game to group_games row by row, its log following, and its version holds after', () => {
@@ -447,7 +449,7 @@ test('a database from before the group game slice moves each game to group_games
   again.close();
   const db = new DatabaseSync(file);
   assert.deepEqual(db.prepare('SELECT id, rowid FROM group_games ORDER BY rowid').all(), rowids, 'each game keeps its rowid');
-  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'exercise_sessions'").get() as { n: number }).n, 0, 'the old table is gone');
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name = ?').get(OLD_GAMES.table) as { n: number }).n, 0, 'the old table is gone');
   db.close();
 });
 

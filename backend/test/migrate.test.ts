@@ -92,6 +92,7 @@ test('imports every record, balance and log line, and verifies clean', () => {
 // #146 (group game): a state.json written while the group game was an «exercise session» holds its games under
 // `exerciseSessions`, and logs.jsonl names them EXERCISE_SESSION_* with `sessionId`. They import as group games.
 const legacyGames = {
+  state: () => ({ ...legacyState, exerciseSessions: legacyGames.games }),
   games: [{ id: uuid(7), playerIds: ['electra', 'iphigenia'], categories: ['Γλώσσα'], totalRounds: 1, currentRound: 1, questionsPerRound: 1,
     currentQuestionIndex: 1, exerciseIds: ['lang-tf-1'], answers: { electra: [], iphigenia: [] }, startedAt: 's', completedAt: 'c',
     totalStarsEarned: { electra: 1, iphigenia: 0 } }],
@@ -102,7 +103,7 @@ const legacyGames = {
 };
 
 test('a state.json with group games under their old name imports them as group games, and its log follows', () => {
-  const { sources, store } = setup({ ...legacyState, exerciseSessions: legacyGames.games }, legacyGames.lines);
+  const { sources, store } = setup(legacyGames.state(), legacyGames.lines);
   assert.equal(importLegacy(store, sources).imported, true);
   assert.deepEqual(store.snapshot().groupGames, legacyGames.games, 'every game, every field');
   assert.deepEqual(store.logs.get('log-7'), { id: 'log-7', timestamp: '2025-11-24T20:05:00.000Z', type: 'GROUP_GAME_START',

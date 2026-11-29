@@ -112,7 +112,7 @@ UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
 ### Group game
 
 **Group game**: kids answer questions in turns on one screen, paid per right answer. UI: «Παιχνίδι παρέας», 📚.
-_Avoid_: exercise session, school exercises.
+_Avoid_: exercise session, school exercises, session.
 
 **Category**: a group of the game's questions (maths, language). UI: «κατηγορία». _Avoid_: «μάθημα».
 
@@ -184,7 +184,7 @@ _Avoid_: transfer, «μεταφορά».
 
 **Package**: the file that carries a lesson to the parents' page. Never on a kid's screen.
 
-**Harness**: the session that writes a lesson, has it read and fixes it, driven by a **Recipe**.
+**Harness**: the run that writes a lesson, has it read and fixes it, driven by a **Recipe**.
 
 **Brief**: the instructions one stage of making a lesson gets.
 
