@@ -26,7 +26,7 @@ UI (kids' screens): «γονιός». _Avoid_: admin, «γονέας».
 **Available stars**: her balance minus the stars held in her gifts that wait for a parent. UI: «Διαθέσιμα».
 
 **Pay rule**: the app pays for what it sees happen (a task, an exercise, a lesson, the group game); a parent
-confirms what happens off-screen (a chore, an achievement) and approves a gift.
+confirms what happens off-screen (a deed: a chore, an achievement) and approves a gift.
 
 ## The kid's features
 
@@ -55,10 +55,15 @@ _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened 
 
 ### Chores and achievements
 
-**Chore**: a job around the house a kid takes and reports done, paid when a parent confirms. UI: «δουλειά», 🧹.
+**Deed**: something a kid reports and a parent confirms, paid with the stars the parent sets. Of two kinds, a
+chore («δουλειά», 🧹) and an achievement («επιτυχία», 🌟). Never on the kids' screens, which name each kind; the
+parents' page names both, «Δουλειές & επιτυχίες». _Avoid_: chore (for both kinds).
+
+**Chore**: a job around the house a kid takes and reports done, paid when a parent confirms. A kind of deed; in
+the code `chore` means this kind only. UI: «δουλειά», 🧹.
 
 **Achievement**: something a kid did outside the app (ate her school lunch) that she reports, paid when a parent
-confirms. A kind of chore. UI: «επιτυχία», 🌟; she reports one with «Το πέτυχα!» («Ποιο παιδί το πέτυχε;»).
+confirms. A kind of deed. UI: «επιτυχία», 🌟; she reports one with «Το πέτυχα!» («Ποιο παιδί το πέτυχε;»).
 «Επιτυχία» and «πέτυχα» mean only this: never a «Επιτυχία!» for something that went through.
 _Avoid_: bonus, «Έξτρα», «δραστηριότητα».
 
@@ -135,9 +140,9 @@ _Avoid_: transfer, «μεταφορά».
 
 **Today**: the kids now, and what waits for a parent. UI: «Σήμερα».
 
-**Inbox**: purchases, gifts and reported chores waiting for a parent. UI: «Σε αναμονή».
+**Inbox**: purchases, gifts and reported deeds waiting for a parent. UI: «Σε αναμονή».
 
-**Confirm**: a parent accepts a reported chore or achievement, setting its stars. UI: «Επιβεβαίωση».
+**Confirm**: a parent accepts a reported deed, setting its stars. UI: «Επιβεβαίωση».
 
 **Approve**: a parent accepts a gift. UI: «Έγκριση».
 
@@ -153,7 +158,8 @@ _Avoid_: transfer, «μεταφορά».
 
 - Schedule *starts* Routine or Flow; Flow *starts* Alarm and Routine; Parent *starts* either now and *closes* a
   Routine.
-- Task, Exercise, Lesson and Group game *pay* Stars; Parent *confirms* Chore and Achievement, which then pay.
+- Task, Exercise, Lesson and Group game *pay* Stars; Parent *confirms* a Deed (Chore or Achievement), which then
+  pays.
 - Store *spends* Stars on a Purchase; Gift *holds* Stars until Parent *approves*.
 - Parent *sets* every feature (Settings) and each kid's ladders and path.
 - Owl *explains* every screen.
