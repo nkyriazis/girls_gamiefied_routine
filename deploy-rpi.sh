@@ -51,8 +51,10 @@ print_rollback() {
     echo "    format: config edits since the deploy go with it.)"
     echo "   (If it wrote the lessons forward to a new format, each folder keeps its old lesson.json beside it as"
     echo "    lesson.json.pre-v<N>, and the older image leaves the new ones out of the library: stop the backend and put"
-    echo "    backend/lessons back from $DEPLOY_BACKUP first. A lesson imported since the deploy isn't in that copy:"
-    echo "    import its zip again. ./restore-backup.sh $DEPLOY_BACKUP puts back all three, routine.db, data.json and lessons/.)"
+    echo "    backend/lessons back from $DEPLOY_BACKUP first. A lesson imported since the deploy isn't in that copy, and"
+    echo "    the older image takes its zip again only if the zip was made before this release, in the old format: a zip"
+    echo "    built since is in the new one, which the older image refuses, so that lesson waits until this release is"
+    echo "    deployed again. ./restore-backup.sh $DEPLOY_BACKUP puts back all three, routine.db, data.json and lessons/.)"
 }
 
 # Run by the EXIT trap once the backend is stopped. Before `up -d` the backend is still the old
