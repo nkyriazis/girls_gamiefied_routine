@@ -16,7 +16,7 @@ import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
   readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolvePurchase, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
   attemptDeed, confirmDeed, rejectDeed, readExercises, readCategories,
-  writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startGroupGame, answerGroupGame,
+  writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startGroupGame, GameRefusal, answerGroupGame,
   closeGroupGame, gameResultsLeaving, getGroupGame, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
   logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, startExtraProblem, usersView,
   stateText, replaceState, StateConflict, logConfigReload, ensureDailyAssignments, markHelpSeen, resetHelp, cronDue
@@ -679,7 +679,9 @@ server.post<{ Body: GameBody }>('/api/group-games', { schema: { body: gameBody }
     const { playerIds, categories, totalRounds, questionsPerRound } = request.body;
     return startGroupGame(playerIds, categories, totalRounds, questionsPerRound);
   } catch (error) {
-    return reply.code(400).send({ error: (error as Error).message });
+    // A refusal says why in Greek, with the reason the setup words it by (GroupGameSetup.tsx)
+    if (error instanceof GameRefusal) return reply.code(400).send({ error: error.message, reason: error.reason });
+    throw error;
   }
 });
 

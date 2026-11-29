@@ -5,6 +5,12 @@
 
 import type { GroupGame } from './types';
 
+/**
+ * Why the server refuses to start a game (db.ts's GameRefusal, sent as the 400's `reason`): the setup words each
+ * in its own voice, keyed by it, and says its generic line for anything else (a body the schema refused).
+ */
+export type GameRefusalReason = 'size' | 'unknown-player' | 'no-questions';
+
 /** The question on screen, counted across rounds (answers accumulate across rounds). */
 export const currentQuestion = (g: GroupGame): number =>
   (g.currentRound - 1) * g.questionsPerRound + g.currentQuestionIndex;

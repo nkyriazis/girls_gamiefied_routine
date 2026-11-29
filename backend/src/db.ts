@@ -9,7 +9,7 @@ import {
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
 import { calcSlip, checkCalc, checkPaint, storyWords, targetsFromMarks, type CalcLine } from '../../shared/problems';
 import { plainStars, plainTries, problemStars, rungOf, stepHelp, wrongTryCounts } from '../../shared/forgiveness';
-import { currentQuestion, playerOnTurn } from '../../shared/groupGame';
+import { currentQuestion, playerOnTurn, type GameRefusalReason } from '../../shared/groupGame';
 import { MAX_SET_ASIDE, extraRefusals } from '../../shared/extraProblems';
 import { cronMatchesAt } from './cron';
 import { changedKeys, config, ConfigChange, ConfigFile, versionOf, configError, configWarnings, dataConfig, exercisesConfig, exercisesFile, ExercisesConfig } from './config';
@@ -1170,6 +1170,11 @@ export function getGroupGame(gameId: string): GroupGame | undefined {
 export const GAME_LIMITS = { players: 10, rounds: 5, questionsPerRound: 10 } as const;
 const oneTo = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
 
+/** A game the server won't start, and why: a 400 with the Greek message and its `reason`, which the setup keys on. */
+export class GameRefusal extends Error {
+  constructor(readonly reason: GameRefusalReason, message: string) { super(message); }
+}
+
 export function startGroupGame(
   playerIds: string[],
   categories: string[],
@@ -1178,10 +1183,10 @@ export function startGroupGame(
 ): GroupGame {
   const { players, rounds, questionsPerRound: perRound } = GAME_LIMITS;
   if (!oneTo(playerIds.length, players) || !oneTo(totalRounds, rounds) || !oneTo(questionsPerRound, perRound)) {
-    throw new Error(`A game is 1-${players} players, 1-${rounds} rounds of 1-${perRound} questions`);
+    throw new GameRefusal('size', `Ένα παιχνίδι παρέας έχει 1-${players} παιδιά και 1-${rounds} γύρους των 1-${perRound} ερωτήσεων`);
   }
   const unknown = playerIds.find(id => !findUser(id));
-  if (unknown) throw new Error(`Unknown player: ${unknown}`);
+  if (unknown) throw new GameRefusal('unknown-player', `Δεν βρέθηκε το παιδί ${unknown}`);
 
   // Filter exercises by categories
   let availableExercises = readExercises();
@@ -1198,7 +1203,7 @@ export function startGroupGame(
   );
 
   if (availableExercises.length === 0) {
-    throw new Error('No exercises found for these categories');
+    throw new GameRefusal('no-questions', 'Δεν βρέθηκαν ερωτήσεις σε αυτές τις κατηγορίες για αυτά τα παιδιά');
   }
 
   // Draw random exercises for the game (no repeats when possible)

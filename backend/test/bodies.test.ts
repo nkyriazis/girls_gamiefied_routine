@@ -185,6 +185,25 @@ test('a group game: the setup screen\'s limits, configured players only', async 
   assert.equal(store.groupGames.count(), 1);
 });
 
+// The setup shows a refusal in its own words, keyed by its `reason` (GroupGameSetup.tsx): only db.ts's refusals
+// carry one, in Greek; a body the schema refuses has none, and the setup says its generic line.
+test('a group game the server refuses says why in Greek, with a reason the setup can key on', async () => {
+  const start = async (body: string) => {
+    scene();
+    const was = world();
+    const res = await call('POST', '/api/group-games', body);
+    assert.equal(res.status, 400, body);
+    assert.equal(world(), was, `${body} changed the state`);
+    return res.body;
+  };
+  assert.deepEqual(await start(JSON.stringify({ playerIds: ['u1', 'u2'], categories: ['Ιστορία'], totalRounds: 1, questionsPerRound: 1 })),
+    { error: 'Δεν βρέθηκαν ερωτήσεις σε αυτές τις κατηγορίες για αυτά τα παιδιά', reason: 'no-questions' });
+  assert.deepEqual(await start(game(1, 1, ['u1', 'nobody'])), { error: 'Δεν βρέθηκε το παιδί nobody', reason: 'unknown-player' });
+  assert.equal((await start(game(6, 5))).reason, undefined, 'a schema 400 has no reason');
+  scene();
+  assert.throws(() => db.startGroupGame(['u1'], [], 2000, 100), (e: Error & { reason?: string }) => e.reason === 'size' && /γύρους/.test(e.message));
+});
+
 test('an answer must be there (any JSON value), and the other bodies name what they need', async () => {
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, '{}', 400, /must have required property 'answer'/);
   await refused('POST', `/api/group-games/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc"}');
