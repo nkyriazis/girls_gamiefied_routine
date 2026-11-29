@@ -40,6 +40,14 @@ a schedule or flow starts.
 | `POST /api/admin/exercises` (exercises.json) | 200 `{"success":true,"version":"…"}` | 400 `{"error":"Exercises validation failed: <up to 3 errors on one line>"}` |
 | `POST /api/admin/state` (the database) | 200 `{"success":true,"version":"…"}` | 400 `{"error":"State validation failed","errors":[…]}` |
 
+data.json in an older format (#146: a file without `schemaVersion` is version 1, an old backup's) is migrated before
+the schema sees it (`backend/src/configMigrations.ts`), by `/api/admin/validate` and by the save, which writes it in the
+current format. The save's answer then says so and carries what was saved, and the JSON editor shows that text. The dev
+stack's data.json from before #146, posted back (`?version=…&source=advanced&replace=1`):
+`{"success":true,"version":"22ddd49364c4","migrated":{"from":1,"to":2},"data":{"schemaVersion":2,"chores":[…],…}}`
+(the same version as before: migrated, it is the live file's text). A file in a newer format than the server's is
+refused as invalid (`/schemaVersion must be equal to constant`).
+
 `errors` are ajv's error objects: `instancePath`, `schemaPath`, `keyword`, `params`, `message`. The one-line form,
 `<path> <message>; …` with `(+N more)` past three, is what a parent's toast shows (`summarize` in
 `backend/src/schemas.ts`).

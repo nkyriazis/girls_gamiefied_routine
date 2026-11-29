@@ -120,6 +120,9 @@ and prints the balances. It takes a deploy's backup (`./restore-backup.sh backup
 `exercises.json`, `uploads/` or `lessons/` that the backup lacks (a deploy backup has no `uploads/`) is left live, not set aside.
 `data.json` and `exercises.json` are git-ignored, so a restore never shows up in `git status` or blocks a deploy. The folder set aside gets its own `SHA256SUMS`, so
 `./restore-backup.sh backups/pre-restore-<stamp>` undoes the restore.
+A backup from before a release that changed data.json's format (#146: a file without `schemaVersion` is version 1)
+needs nothing more: the backend migrates the restored file when it starts, keeps it as it came beside it
+(`backend/data.json.pre-v<N>-<stamp>`) and logs `CONFIG_MIGRATED` in Καταγραφή.
 
 By hand, the same steps; the one that matters is to move `routine.db-wal` and `routine.db-shm` away too, or SQLite
 replays the old WAL onto the restored database:
