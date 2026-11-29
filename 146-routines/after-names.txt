@@ -1,0 +1,83 @@
+# after-names.txt: the census at 7b24e1b (same greps as before-names.txt)
+
+## Code: old names outside the migrations and the tests' old-data fixtures
+routineAssignment|RoutineAssignment|routine_assignment: 1 lines
+execution|Execution: 25 lines
+ROUTINE_ENDED_BY_PARENT|endRoutine|ENDED_MS: 0 lines
+finishedAt: 5 lines
+
+The lines left (each in a migration, an old-data fixture or a comment naming the old name):
+backend/src/configMigrations.ts:29:  // v2 → v3 (#146, GLOSSARY.md: Kid's routine): the list `routineAssignments` is `kidRoutines`, its items as they
+backend/src/configMigrations.ts:34:    const moved = 'routineAssignments' in data ? renameKey(data, 'routineAssignments', 'kidRoutines', v => v) : data;
+backend/src/stateMigrations.ts:28:  { from: 'routineExecutions', to: 'routineRuns' },
+backend/src/stateMigrations.ts:29:  { from: 'taskExecutions', to: 'routineRunTasks', item: i => renameKey(i, 'executionId', 'runId') },
+backend/src/stateMigrations.ts:52:  // A routine run is a run (Routine run), not an execution; a kid's routine is not an assignment (Kid's routine)
+backend/src/stateMigrations.ts:53:  { type: 'TASK_COMPLETE', fields: [['executionId', 'runId']] },
+backend/src/stateMigrations.ts:54:  { type: 'TRIGGER_ROUTINE_SKIPPED', fields: [['existingExecutionId', 'runId']] },
+backend/src/stateMigrations.ts:55:  { type: 'FLOW_ROUTINE_SKIPPED', fields: [['executionId', 'runId'], ['assignmentId', 'kidRoutineId']] },
+backend/src/store.ts:27:  CREATE TABLE routine_executions (
+backend/src/store.ts:31:  CREATE INDEX routine_executions_user ON routine_executions (userId);
+backend/src/store.ts:32:  CREATE TABLE task_executions (
+backend/src/store.ts:33:    id TEXT PRIMARY KEY, executionId TEXT NOT NULL, taskId TEXT NOT NULL,
+backend/src/store.ts:36:  CREATE INDEX task_executions_execution ON task_executions (executionId);
+backend/src/store.ts:78:    taskStartedAt TEXT NOT NULL, finishedAt TEXT, flowRunId TEXT
+backend/src/store.ts:157:  // two rows under one id: routine_executions (the history: the routine's id, the stars, completedAt) and, while
+backend/src/store.ts:158:  // on screen, routine_runs (its routineId the kid's routine's, finishedAt the same moment as completedAt).
+backend/src/store.ts:162:  // executionId. Every run keeps its rowid order (the snapshot reads by rowid, #98). The action log names a run
+backend/src/store.ts:163:  // `runId` where it said executionId (and an older TRIGGER_ROUTINE_SKIPPED existingExecutionId).
+backend/src/store.ts:171:    FROM routine_executions e LEFT JOIN routine_runs r ON r.id = e.id ORDER BY e.rowid;
+backend/src/store.ts:177:    WHERE r.id IN (SELECT id FROM routine_executions) ORDER BY r.rowid;
+backend/src/store.ts:179:  DROP TABLE routine_executions;
+backend/src/store.ts:187:  ALTER TABLE task_executions RENAME TO routine_run_tasks;
+backend/src/store.ts:188:  ALTER TABLE routine_run_tasks RENAME COLUMN executionId TO runId;
+backend/src/store.ts:189:  DROP INDEX task_executions_execution;
+backend/src/store.ts:191:  UPDATE action_logs SET details = replace(details, '"executionId":', '"runId":')
+backend/src/store.ts:192:    WHERE type IN ('TASK_COMPLETE', 'FLOW_ROUTINE_SKIPPED') AND instr(details, '"executionId":') > 0;
+backend/src/store.ts:193:  UPDATE action_logs SET details = replace(details, '"existingExecutionId":', '"runId":')
+backend/src/store.ts:194:    WHERE type = 'TRIGGER_ROUTINE_SKIPPED' AND instr(details, '"existingExecutionId":') > 0 AND instr(details, '"runId":') = 0;
+backend/src/store.ts:200:  // said assignmentId, and the CONFIG_* entries' `changed` list says kidRoutines where it said routineAssignments.
+backend/src/store.ts:211:      UPDATE action_logs SET details = replace(details, '"routineAssignments"', '"kidRoutines"')
+backend/src/store.ts:212:        WHERE substr(type, 1, 7) = 'CONFIG_' AND instr(details, '"routineAssignments"') > 0;
+backend/test/bodies.test.ts:267:// #146 slice 3: a routine run's routes are /api/routine-runs/…; the old ones (before: a run was an execution)
+backend/test/bodies.test.ts:269:const OLD_RUN_ROUTES = (runId: string) => [`/api/executions/${runId}/tasks/t1/complete`, `/api/executions/${runId}/close`];
+backend/test/migrate.test.ts:13:// its routine runs `routineExecutions` and the tasks done in them `taskExecutions` (with `executionId`).
+backend/test/migrate.test.ts:15:  & { routineExecutions: RoutineRun[]; taskExecutions: (Omit<RoutineRunTask, 'runId'> & { executionId: string })[] }
+backend/test/migrate.test.ts:18:  routineExecutions: [{ id: uuid(1), userId: 'electra', routineId: 'r', startedAt: 's', totalStars: 30 }],
+backend/test/migrate.test.ts:19:  taskExecutions: [
+backend/test/migrate.test.ts:20:    { id: uuid(2), executionId: uuid(1), taskId: 't1', duration: 12, isOnTime: true, completedAt: 'c1' },
+backend/test/migrate.test.ts:21:    { id: uuid(3), executionId: uuid(1), taskId: 't2', duration: 0, isOnTime: false, completedAt: 'c2' }
+backend/test/migrate.test.ts:30:  purchases: legacyState.spendings, gifts: legacyState.starTransfers, routineRuns: legacyState.routineExecutions,
+backend/test/migrate.test.ts:31:  routineRunTasks: legacyState.taskExecutions.map(({ executionId, ...t }) => ({ ...t, runId: executionId })),
+backend/test/migrate.test.ts:34:  JSON.stringify({ id: 'log-1', timestamp: '2025-11-24T20:00:00.000Z', type: 'TASK_COMPLETE', details: { executionId: uuid(1), t
+backend/test/stateSave.test.ts:244:/** A snapshot in the routines' names before #146's slice 3: `routineExecutions`, `taskExecutions` with `executionId`. */
+backend/test/stateSave.test.ts:247:  return { ...rest, routineExecutions: routineRuns, taskExecutions: routineRunTasks.map(({ runId, ...t }) => ({ ...t, executi
+
+## Greek _Avoid_ words in the code's strings
+frontend/src/components/parent/parent.css:136:/* The card; inside it, a button with the kid (opens the stars) and «Τέλος» under it while a routine runs */
+frontend/src/glossary.test.ts:115:    { word: 'routine assignment', greek: false, checkable: true }, { word: 'ανάθεση', greek: true, checkable: true },
+frontend/src/glossary.test.ts:121:  assert.deepEqual(formsIn('Οι αναθέσεις ρουτινών', 'ανάθεση'), ['αναθεσεις']);
+frontend/src/glossary.test.ts:126:  assert.deepEqual(terms.get('Alarm').avoid, [{ word: 'Ειδοποίηση', greek: true, checkable: true }]);
+frontend/src/glossary.test.ts:128:  assert.deepEqual(formsIn('Η απλή ειδοποίηση', 'Ειδοποίηση'), ['ειδοποιηση']);
+(the GlobalAlarm comment names no Greek word; ExerciseGame's «Τέλος» is the group game's)
+frontend/src/components/ExerciseGame.help.ts:23:    { el: 'game.finish', title: 'Τέλος', text: 'Πατήστε εδώ για να γυρίσ
+frontend/src/components/LessonPlayer.tsx:596:    <h2>Τέλος μαθήματος!</h2>
+frontend/src/components/parent/parent.css:136:/* The card; inside it, a button with the kid (opens the stars) and «Τέλος
+frontend/src/glossary.test.ts:127:  assert.deepEqual(terms.get('Close (a routine)').avoid, [{ word: 'Τέλος', greek: true
+frontend/src/glossary.test.ts:129:  assert.deepEqual(formsIn('Τέλος', 'Τέλος'), ['τελος']);
+frontend/src/glossary.test.ts:130:  assert.deepEqual(formsIn('Μόλις την τελειώσεις', 'Τέλος'), [], 'finishing a task is 
+frontend/src/help/voice/clips.json:92: "Τέλος. Πατήστε εδώ για να γυρίσετε στην αρχική οθόνη.": "help-voice/796651a924e2
+
+## The dev database after its first start on this branch
+user_version 15 (12 in backups/pre-146-routines; 13 = slice 2, 14 = runs, 15 = kids routines)
+routine_runs 198
+routine_run_places 0
+routine_run_tasks 112
+routine_executions / task_executions / old routine_runs: [] (gone)
+runs with kidRoutineId (only those started from now on, or on screen at the migration): 0
+old names left in the log: none
+renamed in the log: {'CONFIG_RELOADED changed: kidRoutines': 2, 'CONFIG_SAVED changed: kidRoutines': 9, 'FLOW_ROUTINE_SKIPPED kidRoutineId': 4, 'FLOW_ROUTINE_SKIPPED runId': 4, 'TASK_COMPLETE runId': 125, 'TRIGGER_ROUTINE_SKIPPED runId': 10}
+
+## The dev data.json
+schemaVersion 3 keys ['schemaVersion', 'deeds', 'tasks', 'routines', 'routineTasks', 'users', 'settings', 'kidRoutines', 'flows', 'schedules', 'rewards']
+a flow routine action: {'type': 'routine', 'kidRoutineId': 'u1-assign-morning'}
+data.json.pre-v3-2026-11-29_160851

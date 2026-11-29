@@ -1,0 +1,79 @@
+{
+ "kiosk": {
+  "calls": [
+   "POST /api/help/seen",
+   "POST /api/flow-runs/:id/steps/0/dismiss",
+   "POST /api/help/seen",
+   "POST /api/routine-runs/:id/tasks/t-brush/complete"
+  ],
+  "events": [
+   "connected ",
+   "ROUTINE_CLOSED_BY_PARENT runId,userId,kidRoutineId"
+  ],
+  "pushAlarm": {
+   "success": true,
+   "type": "flow",
+   "id": "alarm"
+  },
+  "alarm": "⏰ Ξυπνητήρι Εντάξει!",
+  "alarmTour": [
+   "🦉 × Ξυπνητήρι Πάτα εδώ για να το σταματήσεις. Επόμενο ▶ 🔊",
+   "🦉 × Είμαι πάντα εδώ Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω. ◀ Το βρήκα! 🎉 🔊"
+  ],
+  "pushRoutine": {
+   "success": true,
+   "type": "routine",
+   "id": "u1-assign-morning"
+  },
+  "routine": "Ηλέκτρα ✕ 🪥 Πλύσιμο Δοντιών 1:59 Έτοιμο!",
+  "stateKeys": {
+   "user": [
+    "id",
+    "name",
+    "avatar",
+    "color",
+    "grade",
+    "adhd",
+    "stars",
+    "available",
+    "kidRoutines"
+   ],
+   "kidRoutineList": "kidRoutines",
+   "run": {
+    "id": "760b6dc6-a344-4be8-8810-84e7e572a99b",
+    "userId": "u1",
+    "routineId": "r-morning",
+    "kidRoutineId": "u1-assign-morning",
+    "startedAt": "2026-11-29T14:10:02.145Z",
+    "totalStars": 0,
+    "taskIndex": 0,
+    "taskStartedAt": "2026-11-29T14:10:02.145Z"
+   }
+  },
+  "routineTour": [
+   "🦉 × Η ρουτίνα σου Κάθε τελεία είναι μια εργασία της ρουτίνας. Η φωτεινή είναι αυτή που κάνεις τώρα. Επόμενο ▶ 🔊",
+   "🦉 × Τι κάνεις τώρα Αυτή είναι η εργασία σου. Το ρολόι μετράει πόσος χρόνος μένει. ◀ Επόμενο ▶ 🔊",
+   "🦉 × Τελείωσες; Μόλις την τελειώσεις, πάτα εδώ. Αν προλάβεις πριν τελειώσει το ρολόι, παίρνεις όλα τα αστέρια! ◀ Επόμενο ▶ 🔊",
+   "🦉 × Κλείσιμο Το ✕ ρωτάει αν θα κλείσει η ρουτίνα. Καλύτερα να την τελειώσεις πρώτα! ◀ Επόμενο ▶ 🔊",
+   "🦉 × Είμαι πάντα εδώ Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω. ◀ Το βρήκα! 🎉 🔊"
+  ],
+  "runAfterTask": {
+   "id": "760b6dc6-a344-4be8-8810-84e7e572a99b",
+   "userId": "u1",
+   "routineId": "r-morning",
+   "kidRoutineId": "u1-assign-morning",
+   "startedAt": "2026-11-29T14:10:02.145Z",
+   "totalStars": 10,
+   "taskIndex": 1,
+   "taskStartedAt": "2026-11-29T14:11:09.446Z"
+  },
+  "closeByParent": {
+   "path": "/routine-runs/:id/close",
+   "status": 200,
+   "body": {
+    "success": true
+   }
+  },
+  "closedLane": "☀️ Πρωινή Ρουτίνα Ηλέκτρα Ο γονιός έκλεισε τη ρουτίνα"
+ }
+}

@@ -1,0 +1,6 @@
+
+> app@0.0.0 check-glossary
+> node scripts/check-glossary.mjs
+
+check-glossary: 81702 names and texts in 198 files follow the glossary: Achievement (bonus, «Έξτρα», «δραστηριότητα»); Deed (chore (for both kinds)); Purchase (spending, redemption); Gift (transfer, «μεταφορά»); Reward («δώρο», «Εξαργύρωση»); Kid's history («Δραστηριότητα»); Daily set («Κέρδισε αστέρια»)
+exit 0

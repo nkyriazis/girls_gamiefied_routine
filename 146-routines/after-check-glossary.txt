@@ -1,0 +1,20 @@
+# check-glossary at 7b24e1b, on a copy of the code with one slip planted per term (the working tree is untouched):
+#   Routine run: db.ts exports executionCount · Kid's routine: types.ts names RoutineAssignment, configChecks.ts' noun «η ανάθεση ρουτίνας»
+#   Task: the routine tour says «Αυτή είναι η δουλειά σου» · Chore owns «δουλειά»: Αρχεία's hint says «ή δουλειά»
+#   Close: Σήμερα's button says «Τέλος» · Alarm: its card's default «Ειδοποίηση»; owns «ξυπνητήρι»: the exercises drawer says it
+
+check-glossary: 9 problem(s)
+  frontend/src/components/Dashboard.help.ts:30 «Αυτή είναι η δουλειά σου. Το ρολόι μετράει πόσος χρόνος μένε» says «δουλεια»: Task, _Avoid_ «δουλειά»
+  frontend/src/components/Dashboard.help.ts:30 «Αυτή είναι η δουλειά σου. Το ρολόι μετράει πόσος χρόνος μένε» says «δουλεια», Chore's word: only on its screens (Chore in check-glossary.mjs), or another word
+  frontend/src/components/ExercisesDrawer.tsx:79 «Δεν υπάρχουν ασκήσεις σήμερα. Χτύπησε το ξυπνητήρι;» says «ξυπνητηρι», Alarm's word: only on its screens (Alarm in check-glossary.mjs), or another word
+  frontend/src/components/GlobalAlarm.tsx:18 «Ειδοποίηση» says «ειδοποιηση»: Alarm, _Avoid_ «Ειδοποίηση»
+  frontend/src/components/parent/advanced/UploadsPanel.tsx:30 «MB. Για ξυπνητήρι ή δουλειά: MP3, 30 με 60 δευτερόλεπτα.» says «δουλεια», Chore's word: only on its screens (Chore in check-glossary.mjs), or another word
+  frontend/src/components/parent/today/KidCard.tsx:39 «Τέλος» says «τελος»: Close (a routine), _Avoid_ «Τέλος»
+  shared/types.ts:486 identifier «RoutineAssignment» says «routine assignment»: Kid's routine, _Avoid_ routine assignment
+  backend/src/configChecks.ts:50 «η ανάθεση ρουτίνας» says «αναθεση»: Kid's routine, _Avoid_ «ανάθεση»
+  backend/src/db.ts:492 identifier «executionCount» says «execution»: Routine run, _Avoid_ execution
+exit 1
+
+# The same check on the working tree:
+check-glossary: 82735 names and texts in 199 files follow the glossary: Achievement (bonus, «Έξτρα», «δραστηριότητα»); Deed (chore (for both kinds)); Purchase (spending, redemption); Gift (transfer, «μεταφορά»); Reward («δώρο», «Εξαργύρωση»); Kid's history («Δραστηριότητα»); Routine run (execution); Kid's routine (routine assignment, «ανάθεση»); Task («δουλειά»); Chore (); Close (a routine) («Τέλος»); Alarm («Ειδοποίηση»); Daily set («Κέρδισε αστέρια»)
+exit 0

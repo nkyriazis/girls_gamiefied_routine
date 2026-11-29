@@ -1,0 +1,14 @@
+# VALIDATION.md's examples, re-taken on the dev stack at 7b24e1b
+live data.json version: 0d1bd425ac9d
+POST the dev data.json from before #146 (v1, data.json.pre-v3-*) with ?version=0d1bd425ac9d&source=advanced&replace=1:
+{"success": true, "version": "0d1bd425ac9d", "migrated": {"from": 1, "to": 3}, "data": {"schemaVersion": 3, "keys": ["schemaVersion", "deeds", "tasks", "routines", "routineTasks", "users", "settings", "kidRoutines", "flows", "schedules", "rewards"]}}
+
+live state version: 435287a6b6e2
+The snapshot renamed back to all five old names (choreInstances, spendings, starTransfers, routineExecutions, taskExecutions with executionId):
+validate-state: {"valid":true}
+POST /api/admin/state?version=435287a6b6e2&source=advanced: {"success":true,"version":"435287a6b6e2"}
+
+The old routes:
+POST /api/executions/x/tasks/t/complete: 404
+POST /api/executions/x/close: 404
+POST /api/routine-runs/x/close: {"success":false}

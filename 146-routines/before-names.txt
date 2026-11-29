@@ -1,0 +1,112 @@
+# #146 slice 3, before: names off screen at 88c8dd1 (issue-146-store-rename, PR #150)
+
+## /routineAssignment|RoutineAssignment|routine_assignment/ (code, schemas, examples, tools; files and lines)
+frontend/src/components/parent/settings/routines.test.ts:11
+frontend/src/components/parent/settings/routines.ts:10
+backend/src/configChecks.ts:10
+backend/src/db.ts:9
+backend/test/configChecks.test.ts:8
+shared/types.ts:3
+backend/data.schema.json:2
+frontend/src/context/GameProvider.tsx:1
+frontend/src/components/parent/useConfigSave.ts:1
+frontend/src/components/parent/settings/model.ts:1
+frontend/src/components/parent/settings/model.test.ts:1
+frontend/src/components/parent/settings/RoutinesEditor.tsx:1
+backend/test/uploads.test.ts:1
+backend/test/sync.test.ts:1
+backend/test/stateSize.test.ts:1
+backend/test/stateSave.test.ts:1
+backend/test/stars.test.ts:1
+backend/test/runs.test.ts:1
+backend/test/retries.test.ts:1
+backend/test/push.test.ts:1
+backend/test/problems.test.ts:1
+backend/test/matchPairs.test.ts:1
+backend/test/lessons.test.ts:1
+backend/test/history.test.ts:1
+backend/test/groupGame.test.ts:1
+total lines: 82
+
+## /execution|Execution/ (code, schemas, examples, tools; files and lines)
+backend/src/store.ts:18
+backend/test/runs.test.ts:15
+backend/src/db.ts:15
+backend/test/migrate.test.ts:10
+backend/state.schema.json:9
+backend/test/store.test.ts:8
+shared/types.ts:7
+backend/src/server.ts:6
+backend/test/bodies.test.ts:5
+frontend/src/api.ts:4
+backend/src/migrate.ts:2
+backend/test/sync.test.ts:1
+backend/test/stateSave.test.ts:1
+total lines: 101
+
+## /assignmentId|assignmentTasks|assignmentCron|'assignment'/ (code, schemas, examples, tools; files and lines)
+backend/src/db.ts:32
+frontend/src/api.ts:4
+backend/test/runs.test.ts:4
+frontend/src/components/parent/settings/routines.ts:3
+backend/test/push.test.ts:3
+shared/types.ts:2
+frontend/src/components/parent/settings/StartNow.tsx:1
+backend/src/configChecks.ts:1
+total lines: 50
+
+## /ROUTINE_ENDED_BY_PARENT|endRoutine|ENDED_MS/ (code, schemas, examples, tools; files and lines)
+frontend/src/components/Dashboard.tsx:4
+backend/src/db.ts:4
+shared/types.ts:1
+frontend/src/components/parent/today/KidCard.tsx:1
+frontend/src/api.ts:1
+backend/test/runs.test.ts:1
+total lines: 12
+
+## /finishedAt/ (code, schemas, examples, tools; files and lines)
+frontend/src/components/InlineRoutinePlayer.tsx:4
+backend/src/db.ts:4
+frontend/src/components/parent/today/KidCard.tsx:2
+backend/src/store.ts:2
+shared/types.ts:1
+backend/test/runs.test.ts:1
+total lines: 14
+
+## Greek words in strings (file:line)
+backend/src/bodies.ts:65:/** Who closed a running routine: the kids' screens (no body, or no `by`) or a parent's «Τέλος» (#63). */
+backend/src/configChecks.ts:50:  routineAssignments: ['η ανάθεση ρουτίνας', 'αναθέσεις ρουτινών (routineAssignments)'],
+backend/src/configChecks.ts:95:        `Η ροή «${f.id}» έχει το id μιας ανάθεσης ρουτίνας: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα την ανάθεση, η ροή δεν ξεκινά ποτέ.`));
+backend/src/configChecks.ts:112:        `Η ανάθεση ρουτίνας «${a.id}» είναι για το παιδί «${a.userId}», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.`);
+backend/src/configChecks.ts:116:        `Η ανάθεση ρουτίνας «${a.id}» είναι της ρουτίνας «${a.routineId}», που δεν υπάρχει: δεν εμφανίζεται.`);
+backend/src/configChecks.ts:132:        `Το πρόγραμμα «${s.id}» (${s.cron}) ξεκινά το «${s.targetId}», που δεν είναι ούτε ανάθεση ρουτίνας ούτε ροή: στην ώρα του δεν ξεκινά τίποτα.`);
+backend/src/configChecks.ts:142:          `${where} ξεκινά την ανάθεση ρουτίνας «${action.routineId}», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά.`, `/${n}/actions/${k}/routineId`);
+backend/src/configChecks.ts:234:            + `Αν ξεκινήσει, ${self ? 'η ροή' : 'ο κύκλος'} ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Τέλος» ξαναβγαίνει, κάθε φορά.`
+backend/src/configChecks.ts:253:      `${capital(NOUN[list][0])} «alarm» έχει το id της απλής ειδοποίησης: ένα πρόγραμμα ή ένα push με «alarm» χτυπά την απλή ειδοποίηση, δεν ξεκινά ${what}. Χρειάζεται άλλο id.`));
+backend/src/db.ts:416: * /parent («Τέλος», #63): the same close, and the kids' screens hear it was a parent's, so her
+backend/src/server.ts:418:// A parent's «Τέλος» on /parent sends { by: 'parent' } (#63): the same close, and her lane says so.
+frontend/src/api.ts:84:  // A parent's «Τέλος» on /parent (#63): the same close; the kids' screens hear it was a parent's
+frontend/src/components/Dashboard.help.ts:28:    { el: 'routine.timeline', title: 'Η ρουτίνα σου', text: 'Κάθε τελεία είναι μια δουλειά της ρουτίνας. Η φωτεινή είναι αυτή που κάνεις τώρα.' },
+frontend/src/components/Dashboard.help.ts:29:    { el: 'routine.task', title: 'Τι κάνεις τώρα', text: 'Αυτή είναι η δουλειά σου. Το ρολόι μετράει πόσος χρόνος μένει.' },
+frontend/src/components/GlobalAlarm.tsx:16:    title = 'Ειδοποίηση',
+frontend/src/components/LessonPlayer.tsx:596:    <h2>Τέλος μαθήματος!</h2>
+frontend/src/components/parent/parent.css:136:/* The card; inside it, a button with the kid (opens the stars) and «Τέλος» under it while a routine runs */
+frontend/src/components/parent/today/KidCard.tsx:16:// «Τέλος» ends a running routine (#63): the kids' ✕'s close, so a waiting flow moves on, and her
+
+## The dev database (backend container, after this branch's start)
+user_version 13
+routine_executions 204 rows: id, userId, routineId, startedAt, totalStars, completedAt
+routine_runs 0 rows: id, userId, routineId, taskIndex, taskStartedAt, finishedAt, flowRunId
+task_executions 116 rows: id, executionId, taskId, duration, isOnTime, completedAt
+routine_runs on screen sharing their id with a routine_executions row: 0 of 0
+log TASK_COMPLETE 129
+log FLOW_ROUTINE_SKIPPED 4
+log ROUTINE_CLOSED 96
+log ROUTINE_CLOSED_STALE 21
+log TRIGGER_ROUTINE 160
+log entries naming executionId 133 ; assignmentId 1258 ; CONFIG_* changed naming routineAssignments 11 ; STATE_REPLACED changed naming routineExecutions/taskExecutions 0
+help_seen routine tour rows 0
+
+## One run on screen (pushed u1-assign-morning): the same id in both tables, the routineId of each
+[{"id":"7e23c8ae-cf4e-4cd0-a624-95d99341bdd3","run_routineId":"u1-assign-morning","execution_routineId":"r-morning","finishedAt":null,"completedAt":null}]
+FLOW_ROUTINE_SKIPPED naming assignmentId 4 ; TASK_COMPLETE naming executionId 129

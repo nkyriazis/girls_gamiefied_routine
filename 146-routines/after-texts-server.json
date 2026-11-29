@@ -1,0 +1,95 @@
+{
+ "server": {
+  "dataKeys": [
+   "schemaVersion",
+   "deeds",
+   "tasks",
+   "routines",
+   "routineTasks",
+   "users",
+   "settings",
+   "kidRoutines",
+   "flows",
+   "schedules",
+   "rewards"
+  ],
+  "flowRoutineAction": {
+   "type": "routine",
+   "kidRoutineId": "u1-assign-morning"
+  },
+  "schedules": [
+   {
+    "id": "sch-morning",
+    "cron": "0 7 * * 1-5",
+    "type": "flow",
+    "targetId": "morning-flow"
+   },
+   {
+    "id": "sch-evening",
+    "cron": "0 20 * * *",
+    "type": "routine",
+    "targetId": "u1-assign-evening"
+   }
+  ],
+  "warnings": [
+   "Η ρουτίνα παιδιού «u3-assign-morning» είναι για το παιδί «u3», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.",
+   "Η ροή «again», βήμα 2, ξεκινά τον εαυτό της (again → again), μετά από ρουτίνα. Αν δεν ξεκινήσει καμία ρουτίνα (το παιδί είναι ήδη σε ρουτίνα ή την έχει τελειώσει σήμερα), αυτή η ενέργεια δεν ξεκινά τίποτα. Αν ξεκινήσει, η ροή ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Κλείσε τη ρουτίνα» ξαναβγαίνει, κάθε φορά.",
+   "Η ροή «alarm» έχει το id του απλού ξυπνητηριού: ένα πρόγραμμα ή ένα push με «alarm» χτυπά το απλό ξυπνητήρι, δεν ξεκινά αυτή τη ροή. Χρειάζεται άλλο id."
+  ],
+  "push": {
+   "success": true,
+   "type": "routine",
+   "id": "u1-assign-morning"
+  },
+  "snapshotKeys": [
+   "userStars",
+   "routineRuns",
+   "routineRunTasks",
+   "purchases",
+   "gifts",
+   "deedInstances",
+   "exerciseSessions",
+   "exerciseAssignments"
+  ],
+  "completeTask": {
+   "path": "/routine-runs/:id/tasks/t-brush/complete",
+   "status": 200,
+   "body": {
+    "success": true,
+    "starsAwarded": 10
+   }
+  },
+  "close": {
+   "path": "/routine-runs/:id/close",
+   "status": 200,
+   "body": {
+    "success": true
+   }
+  },
+  "snapshot.routineRuns": {
+   "id": "1e799801-2dab-4138-bf1a-cc8995098373",
+   "userId": "u1",
+   "routineId": "r-morning",
+   "kidRoutineId": "u1-assign-morning",
+   "startedAt": "2026-11-29T14:12:13.675Z",
+   "totalStars": 10
+  },
+  "snapshot.routineRunTasks": {
+   "id": "938b6809-148a-4f7f-8f15-810269ef94a5",
+   "runId": "1e799801-2dab-4138-bf1a-cc8995098373",
+   "taskId": "t-brush",
+   "duration": 0,
+   "isOnTime": true,
+   "completedAt": "2026-11-29T14:12:13.686Z"
+  },
+  "logEntries": [
+   "ROUTINE_CLOSED runId,userId,finished",
+   "TASK_COMPLETE runId,taskId,starsAwarded,userId,duration,isOnTime",
+   "TRIGGER_ROUTINE id,source,runId",
+   "PUSH_HOOK id",
+   "ALARM_DISMISSED runId,flowId,stepIndex",
+   "TRIGGER_FLOW id,source,runId",
+   "ROUTINE_CLOSED_STALE runId,userId,finished"
+  ]
+ }
+}

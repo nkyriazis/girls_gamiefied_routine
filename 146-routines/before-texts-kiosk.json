@@ -1,0 +1,75 @@
+{
+ "kiosk": {
+  "calls": [
+   "POST /api/help/seen",
+   "POST /api/flow-runs/:id/steps/0/dismiss",
+   "POST /api/help/seen",
+   "POST /api/executions/:id/tasks/t-brush/complete"
+  ],
+  "events": [
+   "connected ",
+   "ROUTINE_ENDED_BY_PARENT runId,userId,routineId"
+  ],
+  "pushAlarm": {
+   "success": true,
+   "type": "flow",
+   "id": "alarm"
+  },
+  "alarm": "🔔 Ειδοποίηση Εντάξει!",
+  "alarmTour": [
+   "🦉 × Ξυπνητήρι Πάτα εδώ για να το σταματήσεις. Επόμενο ▶ 🔊",
+   "🦉 × Είμαι πάντα εδώ Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω. ◀ Το βρήκα! 🎉 🔊"
+  ],
+  "pushRoutine": {
+   "success": true,
+   "type": "assignment",
+   "id": "u1-assign-morning"
+  },
+  "routine": "Ηλέκτρα ✕ 🪥 Πλύσιμο Δοντιών 1:59 Έτοιμο!",
+  "stateKeys": {
+   "user": [
+    "id",
+    "name",
+    "avatar",
+    "color",
+    "grade",
+    "adhd",
+    "stars",
+    "available",
+    "routines"
+   ],
+   "kidRoutineList": "routines",
+   "run": {
+    "id": "d157693a-6e20-4245-a63b-81cd2e1cfce9",
+    "userId": "u1",
+    "routineId": "u1-assign-morning",
+    "taskIndex": 0,
+    "taskStartedAt": "2026-11-29T14:15:02.599Z",
+    "totalStars": 0
+   }
+  },
+  "routineTour": [
+   "🦉 × Η ρουτίνα σου Κάθε τελεία είναι μια δουλειά της ρουτίνας. Η φωτεινή είναι αυτή που κάνεις τώρα. Επόμενο ▶ 🔊",
+   "🦉 × Τι κάνεις τώρα Αυτή είναι η δουλειά σου. Το ρολόι μετράει πόσος χρόνος μένει. ◀ Επόμενο ▶ 🔊",
+   "🦉 × Τελείωσες; Μόλις την τελειώσεις, πάτα εδώ. Αν προλάβεις πριν τελειώσει το ρολόι, παίρνεις όλα τα αστέρια! ◀ Επόμενο ▶ 🔊",
+   "🦉 × Κλείσιμο Το ✕ ρωτάει αν θα κλείσει η ρουτίνα. Καλύτερα να την τελειώσεις πρώτα! ◀ Επόμενο ▶ 🔊",
+   "🦉 × Είμαι πάντα εδώ Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω. ◀ Το βρήκα! 🎉 🔊"
+  ],
+  "runAfterTask": {
+   "id": "d157693a-6e20-4245-a63b-81cd2e1cfce9",
+   "userId": "u1",
+   "routineId": "u1-assign-morning",
+   "taskIndex": 1,
+   "taskStartedAt": "2026-11-29T14:16:09.567Z",
+   "totalStars": 10
+  },
+  "closeByParent": {
+   "path": "/executions/:id/close",
+   "status": 200,
+   "body": {
+    "success": true
+   }
+  },
+  "closedLane": "☀️ Πρωινή Ρουτίνα Ηλέκτρα Ο γονιός έκλεισε τη ρουτίνα"
+ }
+}
