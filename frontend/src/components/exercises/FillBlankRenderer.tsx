@@ -12,7 +12,7 @@ interface Props {
   disabled?: boolean;
 }
 
-// The sentence is checked only on «Έλεγχος Πρότασης», once every gap is filled (#50 part 6): she reads
+// The sentence is checked only on «Έλεγχος ✓», once every gap is filled (#50 part 6): she reads
 // it first, and a word tapped on a full sentence replaces the word in the active gap (fillBlank.ts).
 export const FillBlankRenderer: React.FC<Props> = ({ exercise, onAnswer, disabled }) => {
   const [blanks, setBlanks] = useState(() => emptyBlanks(exercise.correctAnswers.length));
@@ -96,7 +96,7 @@ export const FillBlankRenderer: React.FC<Props> = ({ exercise, onAnswer, disable
         whileHover={!disabled && full ? { scale: 1.05 } : {}}
         whileTap={!disabled && full ? { scale: 0.95 } : {}}
       >
-        Έλεγχος Πρότασης
+        Έλεγχος ✓
       </motion.button>
 
       <style>{`
@@ -180,7 +180,7 @@ export const FillBlankRenderer: React.FC<Props> = ({ exercise, onAnswer, disable
           transform: scale(0.9);
         }
 
-        /* The same button as the ordering's «Έλεγχος Σειράς» */
+        /* The same button as the ordering's «Έλεγχος ✓» */
         .fb-check {
           background: #a0a0ff;
           color: #1a1a3a;

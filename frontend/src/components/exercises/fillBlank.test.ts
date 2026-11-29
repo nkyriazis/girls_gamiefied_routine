@@ -1,5 +1,5 @@
 // npm test (frontend): where a fill-blank's taps go (#50 part 6). A full sentence waits for «Έλεγχος
-// Πρότασης»: no tap on a word or a gap checks it, and a word tapped on a full sentence replaces the
+// ✓»: no tap on a word or a gap checks it, and a word tapped on a full sentence replaces the
 // word in the active gap, so a mis-tap is one more tap to fix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

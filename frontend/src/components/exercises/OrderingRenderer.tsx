@@ -45,7 +45,7 @@ export const OrderingRenderer: React.FC<Props> = ({ exercise, onAnswer, disabled
         whileHover={!disabled ? { scale: 1.05 } : {}}
         whileTap={!disabled ? { scale: 0.95 } : {}}
       >
-        Έλεγχος Σειράς
+        Έλεγχος ✓
       </motion.button>
 
       <style>{`

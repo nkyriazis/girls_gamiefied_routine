@@ -34,7 +34,7 @@ export function LessonsEditor() {
                         <li key={l.id} className="p-lesson">
                             <div className="p-row-main">
                                 <span className="p-row-title">{l.icon ?? '📖'} {l.title}</span>
-                                <span className="p-row-sub">{l.subject}{l.chapter ? ` · κεφ. ${l.chapter}` : ''} · {gradeLabel(l.grade)} · {l.pieces} κομμάτια</span>
+                                <span className="p-row-sub">{l.subject}{l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''} · {gradeLabel(l.grade)} · {l.pieces} κομμάτια</span>
                             </div>
                             <div className="p-lesson-kids">
                                 {kids.length === 0 && <span className="p-row-sub">Κανένα παιδί σε αυτή την τάξη.</span>}
@@ -61,7 +61,7 @@ export function LessonsEditor() {
                             )}
                             <div className="p-lesson-actions">
                                 <span className="p-row-sub">{l.source}</span>
-                                <ConfirmButton onConfirm={() => run(() => api.deleteLesson(l.id), `Βγήκε από τη βιβλιοθήκη: ${l.title}`)}>Αφαίρεση</ConfirmButton>
+                                <ConfirmButton onConfirm={() => run(() => api.deleteLesson(l.id), `Βγήκε από τη βιβλιοθήκη: ${l.title}`)}>Διαγραφή</ConfirmButton>
                             </div>
                         </li>
                     );

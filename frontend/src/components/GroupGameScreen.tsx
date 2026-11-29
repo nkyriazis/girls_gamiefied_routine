@@ -189,7 +189,7 @@ export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose 
           ))}
         </div>
 
-        <button className="exit-game-btn" onClick={onClose} {...help('game.exit')} {...sound('close')}>✕ Έξοδος</button>
+        <button className="exit-game-btn" onClick={onClose} {...help('game.exit')} {...sound('close')}>✕ Κλείσιμο</button>
       </div>
 
       <AnimatePresence mode="wait">
@@ -239,7 +239,7 @@ export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose 
               {feedback.correct ? '✨' : '❌'}
             </div>
             <div className="feedback-text">
-              {feedback.correct ? '+⭐' + feedback.stars : 'Προσπάθησε ξανά!'}
+              {feedback.correct ? '+⭐' + feedback.stars : 'Δοκίμασε ξανά!'}
             </div>
           </motion.div>
         )}
@@ -267,7 +267,7 @@ const styles = `
           overflow: hidden;
         }
 
-        /* One row on the kiosk. On a phone it wraps: the round and «✕ Έξοδος» on the first row,
+        /* One row on the kiosk. On a phone it wraps: the round and «✕ Κλείσιμο» on the first row,
            the players' pucks on their own row under them, so the exit is never off screen. */
         .game-header {
           padding: 1.5rem 2rem;

@@ -16,7 +16,7 @@ interface Props {
 const PAIR_COLOURS = ['#4dabf7', '#ff922b', '#e599f7', '#f8f9fa', '#22b8cf', '#c0895e'];
 const pairColour = (left: number) => PAIR_COLOURS[left % PAIR_COLOURS.length];
 
-// The pairs are checked only on «Έλεγχος Ζευγαριών», once every item is matched (#86): she looks at the
+// The pairs are checked only on «Έλεγχος ✓», once every item is matched (#86): she looks at the
 // finished columns first, and a tap on a matched item takes its pair back (shared/matchPairs.ts).
 export const MatchPairsRenderer: React.FC<Props> = ({ exercise, onAnswer, disabled }) => {
   const [matching, setMatching] = useState(emptyMatching);
@@ -89,7 +89,7 @@ export const MatchPairsRenderer: React.FC<Props> = ({ exercise, onAnswer, disabl
         whileHover={!disabled && complete ? { scale: 1.05 } : {}}
         whileTap={!disabled && complete ? { scale: 0.95 } : {}}
       >
-        Έλεγχος Ζευγαριών
+        Έλεγχος ✓
       </motion.button>
 
       <style>{`
