@@ -34,12 +34,17 @@ export interface ScheduleDebug {
   schedules: { id: string; cron: string; targetId?: string; nextRunLocal?: string; error?: string }[];
 }
 
-/** A request the server answered with an error: its message, and the HTTP status (a 400 is a refusal with a reason). */
+/**
+ * A request the server answered with an error: its message, and the HTTP status (a 400 is a refusal with a reason).
+ * `reason`: the refusal's kind, where the server sends one for a screen to word it (a group game's start).
+ */
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  reason?: string;
+  constructor(message: string, status: number, reason?: string) {
     super(message);
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -52,7 +57,7 @@ async function send<T>(method: string, path: string, body?: unknown, fallbackErr
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await response.json().catch(() => undefined);
-  if (!response.ok) throw new ApiError(json?.error || fallbackError, response.status);
+  if (!response.ok) throw new ApiError(json?.error || fallbackError, response.status, typeof json?.reason === 'string' ? json.reason : undefined);
   return { json: json as T, response };
 }
 

@@ -25,7 +25,7 @@ export const ANCHORS = [
   'answer.options', 'answer.truefalse', 'answer.match-left', 'answer.match-right', 'answer.match-check', 'answer.order', 'answer.order-submit',
   'answer.blank', 'answer.words', 'answer.blank-check', 'answer.number', 'answer.numpad',
   // The group game
-  'game.players', 'game.subjects', 'game.length', 'game.start',
+  'game.players', 'game.categories', 'game.length', 'game.start',
   'game.turn', 'game.progress', 'game.question', 'game.answer', 'game.exit', 'game.scores', 'game.finish',
   // A word problem, step by step
   'problem.phases', 'problem.story', 'problem.prompt', 'problem.hint', 'problem.check', 'problem.show',
