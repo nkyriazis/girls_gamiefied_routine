@@ -43,7 +43,7 @@ export const KIND_WORDS = {
     one: capital(ACHIEVEMENT.one),
     many: capital(ACHIEVEMENT.many),
     title: `🌟 ${capital(ACHIEVEMENT.many)}`,
-    empty: 'Δεν υπάρχουν επιτυχίες τώρα.',
+    empty: 'Καμία επιτυχία για αναφορά τώρα.',
     emptyHint: 'Κοίτα ξανά αργότερα!', // the owl's line for an empty drawer
     claim: 'Ποιο παιδί το πέτυχε;',
     claimed: 'Αναφέρθηκε',

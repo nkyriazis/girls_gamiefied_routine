@@ -457,7 +457,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({ user, rewards, spendings
                   <div className="transfer-success">
                     <div className="success-icon">🎉</div>
                     <p>Το αίτημα μεταφοράς στάλθηκε.</p>
-                    <p className="success-hint">Περιμένει έγκριση από γονέα.</p>
+                    <p className="success-hint">Περιμένει γονιό.</p>
                   </div>
                 ) : (
                   <>
