@@ -20,13 +20,13 @@ interface Row {
     exercise?: { amount: string; chips: ExerciseChip[] }; // a finished exercise (#68), in place of stars
 }
 
-const TRANSFER_OUTCOME = { approved: 'Εγκρίθηκε', rejected: 'Απορρίφθηκε', cancelled: 'Ακυρώθηκε από το παιδί', pending: '' };
+const GIFT_OUTCOME = { approved: 'Εγκρίθηκε', rejected: 'Απορρίφθηκε', cancelled: 'Ακυρώθηκε από το παιδί', pending: '' };
 
 // An entry of a kind this page doesn't know (a newer server than the page) is skipped, never a crash
 const idOf = (e: HistoryEntry): string | undefined => {
     switch (e.kind) {
-        case 'spending': return e.spending.id;
-        case 'transfer': return e.transfer.id;
+        case 'purchase': return e.purchase.id;
+        case 'gift': return e.gift.id;
         case 'deed': return e.instance.id;
         case 'exercise': return e.assignment.id;
         default: return undefined;
@@ -61,7 +61,7 @@ function withOlder(loaded: Loaded, page: HistoryPage): Loaded {
 // time (GET /api/history), since STATE carries only the last 30 days; the first page is read again whenever
 // a STATE arrives, so a decision shows up here as it is made. The pages stay in this view (not GameContext).
 export function HistoryView() {
-    const { spendings, starTransfers, deedInstances, exerciseAssignments, deeds, rewards, users } = useGame();
+    const { purchases, gifts, deedInstances, exerciseAssignments, deeds, rewards, users } = useGame();
     const { notify } = useFeedback();
     const [kid, setKid] = useState<string | null>(null);
     // Null until a first page arrives. It belongs to one kid; while another kid's first page is on its way,
@@ -79,7 +79,7 @@ export function HistoryView() {
             setLoaded(l => withFirst(l?.kid === kid ? l : { kid, entries: [], next: null, olderPages: false }, known(first)));
         }).catch(() => current && notify('Το ιστορικό δεν διαβάστηκε', 'error'));
         return () => { current = false; };
-    }, [kid, spendings, starTransfers, deedInstances, exerciseAssignments, notify]);
+    }, [kid, purchases, gifts, deedInstances, exerciseAssignments, notify]);
 
     const shown = loaded?.kid === kid ? loaded : null;
 
@@ -101,18 +101,18 @@ export function HistoryView() {
     const reward = (id: string) => rewards.find(r => r.id === id);
     const rows: Row[] = (shown?.entries ?? []).flatMap((e): Row[] => {
         switch (e.kind) {
-            case 'spending': {
-                const s = e.spending;
+            case 'purchase': {
+                const s = e.purchase;
                 return [{
                     key: keyOf(e), at: e.at, icon: reward(s.rewardId)?.icon ?? '🎀', title: `${name(s.userId)}: ${reward(s.rewardId)?.title ?? s.rewardId}`,
                     outcome: s.status === 'done' ? 'Δόθηκε' : 'Ακυρώθηκε', stars: -s.cost, undone: s.status === 'revoked',
                 }];
             }
-            case 'transfer': {
-                const t = e.transfer;
+            case 'gift': {
+                const t = e.gift;
                 return [{
                     key: keyOf(e), at: e.at, icon: '🎁', title: `${name(t.fromUserId)} → ${name(t.toUserId)}`,
-                    outcome: TRANSFER_OUTCOME[t.status], stars: t.amount, undone: t.status !== 'approved',
+                    outcome: GIFT_OUTCOME[t.status], stars: t.amount, undone: t.status !== 'approved',
                 }];
             }
             case 'deed': {

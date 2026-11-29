@@ -1,9 +1,10 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
-  ActionLog, DeedInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineExecution, RoutineRun,
-  Spending, StarTransfer, StateSnapshot, TaskExecution
+  ActionLog, DeedInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
+  RoutineRunTask, Gift, Purchase, StateSnapshot
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
+import { kidRoutineSteps } from './configMigrations';
 
 // ============================================================================
 // SQLite persistence for runtime state and history.
@@ -17,8 +18,9 @@ import type { LessonRun } from '../../shared/lessons';
 // ============================================================================
 
 // Schema migrations, applied in order and tracked with PRAGMA user_version.
-// Never edit a released entry — append a new one.
-const MIGRATIONS: string[] = [
+// Never edit a released entry — append a new one. An entry is SQL, or a function for a change SQL can't say
+// plainly (JSON rewritten in place), run in the same transaction.
+const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE user_stars (userId TEXT PRIMARY KEY, stars INTEGER NOT NULL);
@@ -129,7 +131,87 @@ const MIGRATIONS: string[] = [
   UPDATE action_logs SET type = 'DEED_' || substr(type, 7) WHERE substr(type, 1, 6) = 'CHORE_';
   UPDATE action_logs SET details = replace(details, '"choreId":', '"deedId":')
     WHERE substr(type, 1, 5) = 'DEED_' AND instr(details, '"choreId":') > 0;
+  `,
+  // A purchase and a gift by their glossary names (#146, GLOSSARY.md: Purchase, Gift): the tables (a rename
+  // keeps every row and its rowid, so an untouched snapshot hashes the same, #98), the action log's entries
+  // and the ids in their details, and the gift form's played tour (its id names the gift now; its bubbles are
+  // the same, so it isn't offered again).
   `
+  ALTER TABLE spendings RENAME TO purchases;
+  ALTER TABLE star_transfers RENAME TO gifts;
+  UPDATE action_logs SET type = CASE type
+      WHEN 'SPEND_STARS' THEN 'PURCHASE_MADE'
+      WHEN 'TRANSFER_REQUEST' THEN 'GIFT_MADE'
+      ELSE 'PURCHASE_' || substr(type, 10) END
+    WHERE type = 'SPEND_STARS' OR type = 'TRANSFER_REQUEST' OR substr(type, 1, 9) = 'SPENDING_';
+  UPDATE action_logs SET type = 'GIFT_' || substr(type, 10) WHERE substr(type, 1, 9) = 'TRANSFER_';
+  UPDATE action_logs SET details = replace(details, '"spendingId":', '"purchaseId":')
+    WHERE substr(type, 1, 9) = 'PURCHASE_' AND instr(details, '"spendingId":') > 0;
+  UPDATE action_logs SET details = replace(details, '"transferId":', '"giftId":')
+    WHERE substr(type, 1, 5) = 'GIFT_' AND instr(details, '"transferId":') > 0;
+  UPDATE help_seen SET id = 'store-gift' || substr(id, 15)
+    WHERE substr(id, 1, 14) = 'store-transfer' AND (length(id) = 14 OR substr(id, 15, 1) = '@')
+      AND 'store-gift' || substr(id, 15) NOT IN (SELECT id FROM help_seen);
+  `,
+  // A routine run is one row from its start to its close (#146, GLOSSARY.md: Routine run). Before, one run was
+  // two rows under one id: routine_executions (the history: the routine's id, the stars, completedAt) and, while
+  // on screen, routine_runs (its routineId the kid's routine's, finishedAt the same moment as completedAt).
+  // Now routine_runs holds every run, the routine's id in routineId and the kid's routine's in kidRoutineId
+  // (known only for a run on screen at the migration: NULL on older ones); routine_run_places holds where a run
+  // on screen is, its row deleted on close as before; and a run's tasks done are routine_run_tasks, runId for
+  // executionId. Every run keeps its rowid order (the snapshot reads by rowid, #98). The action log names a run
+  // `runId` where it said executionId (and an older TRIGGER_ROUTINE_SKIPPED existingExecutionId).
+  `
+  CREATE TABLE routine_runs_new (
+    id TEXT PRIMARY KEY, userId TEXT NOT NULL, routineId TEXT NOT NULL, kidRoutineId TEXT,
+    startedAt TEXT NOT NULL, totalStars INTEGER NOT NULL, completedAt TEXT
+  );
+  INSERT INTO routine_runs_new (rowid, id, userId, routineId, kidRoutineId, startedAt, totalStars, completedAt)
+    SELECT e.rowid, e.id, e.userId, e.routineId, r.routineId, e.startedAt, e.totalStars, e.completedAt
+    FROM routine_executions e LEFT JOIN routine_runs r ON r.id = e.id ORDER BY e.rowid;
+  CREATE TABLE routine_run_places (
+    id TEXT PRIMARY KEY, taskIndex INTEGER NOT NULL, taskStartedAt TEXT NOT NULL, flowRunId TEXT
+  );
+  INSERT INTO routine_run_places (id, taskIndex, taskStartedAt, flowRunId)
+    SELECT r.id, r.taskIndex, r.taskStartedAt, r.flowRunId FROM routine_runs r
+    WHERE r.id IN (SELECT id FROM routine_executions) ORDER BY r.rowid;
+  DROP TABLE routine_runs;
+  DROP TABLE routine_executions;
+  ALTER TABLE routine_runs_new RENAME TO routine_runs;
+  CREATE INDEX routine_runs_user ON routine_runs (userId);
+  -- At most one routine on screen per kid (routine_runs.userId was UNIQUE while it held only those)
+  CREATE TRIGGER routine_run_places_one_per_kid BEFORE INSERT ON routine_run_places
+    WHEN EXISTS (SELECT 1 FROM routine_run_places p JOIN routine_runs r ON r.id = p.id
+      WHERE p.id != NEW.id AND r.userId = (SELECT userId FROM routine_runs WHERE id = NEW.id))
+    BEGIN SELECT RAISE(ABORT, 'a kid has one routine on screen'); END;
+  ALTER TABLE task_executions RENAME TO routine_run_tasks;
+  ALTER TABLE routine_run_tasks RENAME COLUMN executionId TO runId;
+  DROP INDEX task_executions_execution;
+  CREATE INDEX routine_run_tasks_run ON routine_run_tasks (runId);
+  UPDATE action_logs SET details = replace(details, '"executionId":', '"runId":')
+    WHERE type IN ('TASK_COMPLETE', 'FLOW_ROUTINE_SKIPPED') AND instr(details, '"executionId":') > 0;
+  UPDATE action_logs SET details = replace(details, '"existingExecutionId":', '"runId":')
+    WHERE type = 'TRIGGER_ROUTINE_SKIPPED' AND instr(details, '"existingExecutionId":') > 0 AND instr(details, '"runId":') = 0;
+  `,
+  // A kid's routine by its glossary name (#146, GLOSSARY.md: Kid's routine), as data.json v3 names it
+  // (configMigrations.ts): the steps of a flow on screen (copied from data.json when it started) name a kid's
+  // routine `kidRoutineId`, without a routine action's unread `userId`, so a flow waiting at its alarm through
+  // the deploy starts her routine after it; the log's FLOW_ROUTINE_SKIPPED names it `kidRoutineId` where it
+  // said assignmentId, and the CONFIG_* entries' `changed` list says kidRoutines where it said routineAssignments.
+  db => {
+    const update = db.prepare('UPDATE flow_runs SET steps = ? WHERE id = ?');
+    for (const run of db.prepare('SELECT id, steps FROM flow_runs ORDER BY rowid').all() as { id: string; steps: string }[]) {
+      const steps = kidRoutineSteps(JSON.parse(run.steps));
+      const text = JSON.stringify(steps);
+      if (text !== run.steps) update.run(text, run.id);
+    }
+    db.exec(`
+      UPDATE action_logs SET details = replace(details, '"assignmentId":', '"kidRoutineId":')
+        WHERE type = 'FLOW_ROUTINE_SKIPPED' AND instr(details, '"assignmentId":') > 0;
+      UPDATE action_logs SET details = replace(details, '"routineAssignments"', '"kidRoutines"')
+        WHERE substr(type, 1, 7) = 'CONFIG_' AND instr(details, '"routineAssignments"') > 0;
+    `);
+  },
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -225,16 +307,16 @@ export class Table<T extends { id: string }> {
 export class Store {
   private readonly db: DatabaseSync;
 
-  readonly routineExecutions: Table<RoutineExecution>;
-  readonly taskExecutions: Table<TaskExecution>;
-  readonly spendings: Table<Spending>;
-  readonly starTransfers: Table<StarTransfer>;
+  readonly routineRuns: Table<RoutineRun>;
+  readonly routineRunTasks: Table<RoutineRunTask>;
+  readonly purchases: Table<Purchase>;
+  readonly gifts: Table<Gift>;
   readonly deedInstances: Table<DeedInstance>;
   readonly exerciseSessions: Table<ExerciseSession>;
   readonly exerciseAssignments: Table<ExerciseAssignment>;
   readonly logs: Table<ActionLog>;
   readonly flowRuns: Table<Omit<FlowRun, 'userIds'>>;
-  readonly routineRuns: Table<Omit<RoutineRun, 'totalStars'>>;
+  readonly routineRunPlaces: Table<RoutineRunPlace>;
   readonly helpSeen: Table<HelpSeen>;
   readonly lessonRuns: Table<LessonRun>;
 
@@ -244,16 +326,16 @@ export class Store {
     this.migrate();
 
     const db = this.db;
-    this.routineExecutions = new Table<RoutineExecution>(db, 'routine_executions', onChange, {
-      id: 'text', userId: 'text', routineId: 'text', startedAt: 'text', totalStars: 'int', completedAt: 'text'
+    this.routineRuns = new Table<RoutineRun>(db, 'routine_runs', onChange, {
+      id: 'text', userId: 'text', routineId: 'text', kidRoutineId: 'text', startedAt: 'text', totalStars: 'int', completedAt: 'text'
     });
-    this.taskExecutions = new Table<TaskExecution>(db, 'task_executions', onChange, {
-      id: 'text', executionId: 'text', taskId: 'text', duration: 'int', isOnTime: 'bool', completedAt: 'text'
+    this.routineRunTasks = new Table<RoutineRunTask>(db, 'routine_run_tasks', onChange, {
+      id: 'text', runId: 'text', taskId: 'text', duration: 'int', isOnTime: 'bool', completedAt: 'text'
     });
-    this.spendings = new Table<Spending>(db, 'spendings', onChange, {
+    this.purchases = new Table<Purchase>(db, 'purchases', onChange, {
       id: 'text', userId: 'text', rewardId: 'text', cost: 'int', createdAt: 'text', status: 'text', resolvedAt: 'text'
     });
-    this.starTransfers = new Table<StarTransfer>(db, 'star_transfers', onChange, {
+    this.gifts = new Table<Gift>(db, 'gifts', onChange, {
       id: 'text', fromUserId: 'text', toUserId: 'text', amount: 'int', createdAt: 'text', status: 'text', resolvedAt: 'text'
     });
     this.deedInstances = new Table<DeedInstance>(db, 'deed_instances', onChange, {
@@ -273,8 +355,8 @@ export class Store {
     this.flowRuns = new Table<Omit<FlowRun, 'userIds'>>(db, 'flow_runs', onChange, {
       id: 'text', flowId: 'text', steps: 'json', stepIndex: 'int', parentRunId: 'text', startedAt: 'text', stepStartedAt: 'text'
     });
-    this.routineRuns = new Table<Omit<RoutineRun, 'totalStars'>>(db, 'routine_runs', onChange, {
-      id: 'text', userId: 'text', routineId: 'text', taskIndex: 'int', taskStartedAt: 'text', finishedAt: 'text', flowRunId: 'text'
+    this.routineRunPlaces = new Table<RoutineRunPlace>(db, 'routine_run_places', onChange, {
+      id: 'text', taskIndex: 'int', taskStartedAt: 'text', flowRunId: 'text'
     });
     this.helpSeen = new Table<HelpSeen>(db, 'help_seen', onChange, { id: 'text', seenAt: 'text' });
     this.lessonRuns = new Table<LessonRun>(db, 'lesson_runs', onChange, {
@@ -290,7 +372,9 @@ export class Store {
     const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
     for (let v = version; v < MIGRATIONS.length; v++) {
       this.transaction(() => {
-        this.db.exec(MIGRATIONS[v]);
+        const migration = MIGRATIONS[v];
+        if (typeof migration === 'string') this.db.exec(migration);
+        else migration(this.db);
         this.db.exec(`PRAGMA user_version = ${v + 1}`);
       });
     }
@@ -322,9 +406,9 @@ export class Store {
    * only on a database with no history (see seedConfig in config.ts).
    */
   hasHistory(): boolean {
-    const tables = ['user_stars', 'routine_executions', 'task_executions', 'spendings', 'star_transfers',
+    const tables = ['user_stars', 'routine_runs', 'routine_run_tasks', 'purchases', 'gifts',
       'deed_instances', 'exercise_sessions', 'exercise_assignments', 'action_logs', 'flow_runs',
-      'routine_runs', 'help_seen', 'lesson_runs'];
+      'routine_run_places', 'help_seen', 'lesson_runs'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
     return (this.db.prepare(sql).get() as { used: number }).used === 1;
   }
@@ -380,10 +464,10 @@ export class Store {
   snapshot(): StateSnapshot {
     return {
       userStars: this.allStars(),
-      routineExecutions: this.routineExecutions.all(),
-      taskExecutions: this.taskExecutions.all(),
-      spendings: this.spendings.all(),
-      starTransfers: this.starTransfers.all(),
+      routineRuns: this.routineRuns.all(),
+      routineRunTasks: this.routineRunTasks.all(),
+      purchases: this.purchases.all(),
+      gifts: this.gifts.all(),
       deedInstances: this.deedInstances.all(),
       exerciseSessions: this.exerciseSessions.all(),
       exerciseAssignments: this.exerciseAssignments.all()
@@ -394,10 +478,10 @@ export class Store {
   replaceState(state: StateSnapshot): void {
     this.transaction(() => {
       this.db.exec(`
-        DELETE FROM user_stars; DELETE FROM routine_executions; DELETE FROM task_executions;
-        DELETE FROM spendings; DELETE FROM star_transfers; DELETE FROM deed_instances;
+        DELETE FROM user_stars; DELETE FROM routine_run_places; DELETE FROM routine_runs; DELETE FROM routine_run_tasks;
+        DELETE FROM purchases; DELETE FROM gifts; DELETE FROM deed_instances;
         DELETE FROM exercise_sessions; DELETE FROM exercise_assignments;
-        DELETE FROM flow_runs; DELETE FROM routine_runs;
+        DELETE FROM flow_runs;
       `);
       this.onChange();
       this.mergeState(state);
@@ -409,10 +493,10 @@ export class Store {
     this.transaction(() => {
       const insertStars = this.db.prepare('INSERT INTO user_stars (userId, stars) VALUES (?, ?) ON CONFLICT (userId) DO NOTHING');
       for (const [userId, stars] of Object.entries(state.userStars)) insertStars.run(userId, stars);
-      state.routineExecutions.forEach(r => this.routineExecutions.insertNew(r));
-      state.taskExecutions.forEach(r => this.taskExecutions.insertNew(r));
-      state.spendings.forEach(r => this.spendings.insertNew(r));
-      state.starTransfers.forEach(r => this.starTransfers.insertNew(r));
+      state.routineRuns.forEach(r => this.routineRuns.insertNew(r));
+      state.routineRunTasks.forEach(r => this.routineRunTasks.insertNew(r));
+      state.purchases.forEach(r => this.purchases.insertNew(r));
+      state.gifts.forEach(r => this.gifts.insertNew(r));
       state.deedInstances.forEach(r => this.deedInstances.insertNew(r));
       state.exerciseSessions.forEach(r => this.exerciseSessions.insertNew(r));
       state.exerciseAssignments.forEach(r => this.exerciseAssignments.insertNew(r));

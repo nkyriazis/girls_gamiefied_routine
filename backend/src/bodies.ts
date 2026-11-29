@@ -13,17 +13,17 @@ const object = <P extends Record<string, object>, R extends readonly (keyof P & 
 export const starsBody = object({ amount: { type: 'integer' } }, ['amount']);
 export type StarsBody = { amount: number };
 
-export const spendingBody = object({ userId: id, rewardId: id }, ['userId', 'rewardId']);
-export type SpendingBody = { userId: string; rewardId: string };
+export const purchaseBody = object({ userId: id, rewardId: id }, ['userId', 'rewardId']);
+export type PurchaseBody = { userId: string; rewardId: string };
 
-export const spendingStatusBody = object({ status: { enum: ['done', 'revoked'] } }, ['status']);
-export type SpendingStatusBody = { status: 'done' | 'revoked' };
+export const purchaseStatusBody = object({ status: { enum: ['done', 'revoked'] } }, ['status']);
+export type PurchaseStatusBody = { status: 'done' | 'revoked' };
 
-export const transferBody = object({ fromUserId: id, toUserId: id, amount: { type: 'integer', minimum: 1 } }, ['fromUserId', 'toUserId', 'amount']);
-export type TransferBody = { fromUserId: string; toUserId: string; amount: number };
+export const giftBody = object({ fromUserId: id, toUserId: id, amount: { type: 'integer', minimum: 1 } }, ['fromUserId', 'toUserId', 'amount']);
+export type GiftBody = { fromUserId: string; toUserId: string; amount: number };
 
-export const transferActionBody = object({ action: { enum: ['approve', 'reject', 'cancel'] } }, ['action']);
-export type TransferActionBody = { action: 'approve' | 'reject' | 'cancel' };
+export const giftActionBody = object({ action: { enum: ['approve', 'reject', 'cancel'] } }, ['action']);
+export type GiftActionBody = { action: 'approve' | 'reject' | 'cancel' };
 
 export const claimBody = object({ userId: id }, ['userId']);
 export type ClaimBody = { userId: string };
@@ -62,7 +62,7 @@ export type UserBody = { userId: string };
 export const helpSeenBody = object({ tourIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 } }, ['tourIds']);
 export type HelpSeenBody = { tourIds: string[] };
 
-/** Who closed a running routine: the kids' screens (no body, or no `by`) or a parent's «Τέλος» (#63). */
+/** Who closed a running routine: the kids' screens (no body, or no `by`) or a parent, from Σήμερα (#63). */
 export const closeBody = object({ by: { enum: ['kid', 'parent'] } }, []);
 export type CloseBody = { by?: 'kid' | 'parent' };
 

@@ -15,7 +15,9 @@ export interface Task {
   lateStars?: number; // Stars awarded if completed after time runs out (default: 0)
 }
 
-export interface Routine {
+// A kid's routine as screens render it (GLOSSARY.md: Kid's routine): its id is the kid's routine's
+// (ConfigKidRoutine.id), the rest is its routine's, with its tasks in order.
+export interface KidRoutine {
   id: string;
   title: string;
   tasks: Task[];
@@ -36,11 +38,12 @@ export interface User {
   adhd?: boolean;
   stars: number;
   available: number; // stars minus those promised in pending outgoing gifts: what she can spend, give or lose now
-  routines: Routine[];
+  kidRoutines: KidRoutine[];
 }
 
+// What a flow's parallel step starts: a kid's routine (by its id, which names the kid) or another flow
 export type FlowAction = 
-  | { type: 'routine'; userId: string; routineId: string }
+  | { type: 'routine'; kidRoutineId: string }
   | { type: 'flow'; flowId: string };
 
 export interface AlarmProps {
@@ -53,7 +56,7 @@ export interface AlarmProps {
 
 export type FlowStep = 
   | { type: 'alarm'; props: AlarmProps }
-  | { type: 'routine'; routineId: string }
+  | { type: 'routine'; kidRoutineId: string }
   | { type: 'parallel'; actions: FlowAction[] };
 
 export interface Flow {
@@ -77,23 +80,15 @@ export interface FlowRun {
   userIds?: string[];
 }
 
-// A routine on screen for a user (server state), at most one per user.
-export interface RoutineRun {
-  id: string; // the RoutineExecution id
-  userId: string;
-  routineId: string; // routine assignment id (User.routines[].id)
-  taskIndex: number;
-  taskStartedAt: string;
-  finishedAt?: string; // all tasks done; the reward shows until a client closes it
-  flowRunId?: string; // the flow run waiting for this routine
-  totalStars?: number; // stars earned so far (from the execution; not stored on the run)
-}
+// A routine run on screen (server state, AppState.routineRuns), at most one per kid: the run (its row in
+// routine_runs, RoutineRun) and where it is on screen (its row in routine_run_places, RoutineRunPlace).
+export type RoutineRunOnScreen = RoutineRun & { kidRoutineId: string } & Omit<RoutineRunPlace, 'id'>;
 
-// What starting a routine assignment, a flow or 'alarm' answers (POST /api/hooks/push, «Ξεκίνα τώρα»).
-// A kid already in a routine keeps it: skipped, with the run on screen (runningId, a RoutineRun id).
+// What starting a kid's routine, a flow or 'alarm' answers (POST /api/hooks/push, «Ξεκίνα τώρα»); `type` as a
+// schedule names its target. A kid already in a routine keeps it: skipped, with the run on screen (runningId).
 export type TriggerResult =
-  | { success: true; skipped: true; type: 'assignment'; id: string; runningId: string }
-  | { success: true; type: 'assignment' | 'flow'; id: string }
+  | { success: true; skipped: true; type: 'routine'; id: string; runningId: string }
+  | { success: true; type: 'routine' | 'flow'; id: string }
   // A flow that ended at once, with nothing of it on screen: its routines busy or done today, or (`cycle`)
   // a flow it starts was its own start, refused (#121)
   | { success: true; type: 'flow'; id: string; nothingStarted: true; cycle: boolean };
@@ -105,7 +100,8 @@ export interface Reward {
   icon: IconValue;
 }
 
-export interface Spending {
+// A reward a kid bought, waiting for a parent to hand it over (GLOSSARY.md: Purchase)
+export interface Purchase {
   id: string;
   userId: string;
   rewardId: string;
@@ -115,7 +111,8 @@ export interface Spending {
   resolvedAt?: string; // when a parent gave it or revoked it (absent on purchases resolved before #34)
 }
 
-export interface StarTransfer {
+// Stars a kid gives another kid, held until a parent approves (GLOSSARY.md: Gift)
+export interface Gift {
   id: string;
   fromUserId: string;
   toUserId: string;
@@ -372,18 +369,31 @@ export interface ExerciseSession {
 
 // --- Runtime history (persisted in the backend database) ---
 
-export interface RoutineExecution {
+// One go at a kid's routine, from its start to its close (GLOSSARY.md: Routine run): on screen while it runs
+// (with its RoutineRunPlace), history after. Kept for good, as is each task done in it (RoutineRunTask).
+export interface RoutineRun {
   id: string;
   userId: string;
-  routineId: string;
+  routineId: string; // the routine (ConfigRoutine.id)
+  kidRoutineId?: string; // the kid's routine it was started as (absent on runs from before #146 slice 3)
   startedAt: string;
-  totalStars: number;
-  completedAt?: string;
+  totalStars: number; // stars earned so far
+  completedAt?: string; // every task done; the reward shows until a screen closes it
 }
 
-export interface TaskExecution {
+// Where a routine run on screen is: its current task, since when, and the flow run waiting for it. Its row
+// goes when the run closes; the run stays.
+export interface RoutineRunPlace {
+  id: string; // the run's (RoutineRun.id)
+  taskIndex: number;
+  taskStartedAt: string;
+  flowRunId?: string; // the flow run waiting for this routine
+}
+
+// A task done in a routine run
+export interface RoutineRunTask {
   id: string;
-  executionId: string;
+  runId: string;
   taskId: string;
   duration: number; // seconds
   isOnTime: boolean;
@@ -409,10 +419,10 @@ export interface HelpSeen {
 // state editor and by the one-time import from state.json.
 export interface StateSnapshot {
   userStars: Record<string, number>;
-  routineExecutions: RoutineExecution[];
-  taskExecutions: TaskExecution[];
-  spendings: Spending[];
-  starTransfers: StarTransfer[];
+  routineRuns: RoutineRun[];
+  routineRunTasks: RoutineRunTask[];
+  purchases: Purchase[];
+  gifts: Gift[];
   deedInstances: DeedInstance[];
   exerciseSessions: ExerciseSession[];
   exerciseAssignments: ExerciseAssignment[];
@@ -472,11 +482,11 @@ export interface RoutineTask {
   durationSeconds: number;
 }
 
-export interface RoutineAssignment {
+// A routine given to one kid (GLOSSARY.md: Kid's routine): what a schedule, a flow, a push or «Ξεκίνα τώρα» starts
+export interface ConfigKidRoutine {
   id: string;
   userId: string;
   routineId: string;
-  themeColor?: string;
 }
 
 export interface Schedule {
@@ -487,7 +497,7 @@ export interface Schedule {
 }
 
 /** data.json's format version (#146): backend/src/configMigrations.ts brings an older file forward to it. */
-export const DATA_SCHEMA_VERSION = 2;
+export const DATA_SCHEMA_VERSION = 3;
 
 export interface DataConfig {
   schemaVersion: typeof DATA_SCHEMA_VERSION;
@@ -495,7 +505,7 @@ export interface DataConfig {
   tasks: ConfigTask[];
   routines: ConfigRoutine[];
   routineTasks: RoutineTask[];
-  routineAssignments: RoutineAssignment[];
+  kidRoutines: ConfigKidRoutine[];
   flows: Flow[];
   schedules: Schedule[];
   rewards: Reward[];
@@ -540,14 +550,14 @@ export interface CronWarning {
 
 // The other checks (#104), warnings only: a save that brings one in goes through. `list` is the data.json
 // list the item is in, `field` the field the problem is in, `value` that field's value. Kinds:
-// - duplicate-id: a second item with an id already in its list, or a flow with an assignment's id (the two
+// - duplicate-id: a second item with an id already in its list, or a flow with a kid's routine's id (the two
 //   share one namespace: schedules, pushes and «Ξεκίνα τώρα» name either);
-// - missing-link: an id that names nothing (a kid, routine, task, assignment or flow);
+// - missing-link: an id that names nothing (a kid, routine, task, kid's routine or flow);
 // - blank: a kid's name or a title that is only spaces;
 // - colour: neither a theme token (shared/themeColours.ts), a hex, a CSS colour function nor a named colour;
 // - flow-cycle (#121): flows that start each other before any wait; at the action that closes the cycle
 //   (`value`, the flow it starts), which the engine refuses (FLOW_CYCLE);
-// - reserved-id (#121): an assignment or a flow whose id is «alarm», which schedules and pushes never start.
+// - reserved-id (#121): a kid's routine or a flow whose id is «alarm», which schedules and pushes never start.
 export interface CheckWarning {
   path: string;
   kind: 'duplicate-id' | 'missing-link' | 'blank' | 'colour' | 'flow-cycle' | 'reserved-id';
@@ -559,7 +569,7 @@ export interface CheckWarning {
 }
 
 /** The lists of data.json whose items have an id. */
-export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'routineAssignments' | 'flows' | 'schedules' | 'rewards' | 'deeds';
+export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'kidRoutines' | 'flows' | 'schedules' | 'rewards' | 'deeds';
 
 export interface AppState {
   // The build the server runs (#147): the commit the release was built from (the images' BUILD_ID), 'dev' when
@@ -579,19 +589,19 @@ export interface AppState {
   // fixed, an unreadable cron never fires, a duplicate kid shares another's stars, a link to nothing starts
   // nothing... Saving stays on.
   configWarnings: ConfigWarning[];
-  users: User[]; // config users with their balance and assigned routines
+  users: User[]; // config users with their balance and their kid's routines
   // STATE carries the current world, never the archive (#34). Purchases and gifts: every pending one,
   // whatever its age, those decided in the last HISTORY_DAYS (by resolvedAt, else createdAt), and, for
   // purchases, each kid's last LAST_REWARDS_GIVEN given whatever their age (her store lists them).
   // Newest first. They name kids and rewards by id (look them up in `users` and `config.rewards`).
   // Everything decided, of any age, is read a page at a time from GET /api/history (HistoryPage).
-  spendings: Spending[];
-  starTransfers: StarTransfer[];
+  purchases: Purchase[];
+  gifts: Gift[];
   deedInstances: DeedInstance[]; // open ones, plus ones closed in the last 24h
   exerciseSessions: ExerciseSession[]; // running group games, then those finished in the last 30 minutes and not closed
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
   flowRuns: FlowRun[];
-  routineRuns: RoutineRun[];
+  routineRuns: RoutineRunOnScreen[];
   helpSeen: string[]; // help tours already played (see HelpSeen)
   // The lessons library (shared/lessons.ts): what each lesson is, not its text (GET /api/lessons/:id), and
   // each kid's place in the ones she opened. Bounded by the library's size, which a parent keeps.
@@ -610,8 +620,8 @@ export const LAST_REWARDS_GIVEN = 10;
 // for 7 days), exercises finished (#68: daily and extra, not the group game), newest first by `at`, the
 // time it was decided. `next` is the cursor of the following page, null on the last one.
 export type HistoryEntry = { at: string } & (
-  | { kind: 'spending'; spending: Spending }
-  | { kind: 'transfer'; transfer: StarTransfer }
+  | { kind: 'purchase'; purchase: Purchase }
+  | { kind: 'gift'; gift: Gift }
   | { kind: 'deed'; instance: DeedInstance }
   // `exercise` is null when its id is no longer in the pools
   | { kind: 'exercise'; assignment: ExerciseAssignment; exercise: ExerciseSummary | null });
@@ -641,8 +651,8 @@ export type ServerEvent =
   | { type: 'DEED_CONFIRMED'; payload: DeedEventPayload & { starsAwarded: number } }
   | { type: 'DEED_REJECTED'; payload: DeedEventPayload }
   | { type: 'DEED_EXPIRED'; payload: DeedEventPayload }
-  // A parent ended a kid's routine from /parent (#63): her lane on the kids' screens says so.
-  // Sent before the STATE without the run; routineId is the run's (as RoutineRun.routineId).
-  | { type: 'ROUTINE_ENDED_BY_PARENT'; payload: { runId: string; userId: string; routineId: string } };
+  // A parent closed a kid's routine from /parent (#63; GLOSSARY.md: Close): her lane on the kids' screens says
+  // so. Sent before the STATE without the run; kidRoutineId is the run's (as RoutineRun.kidRoutineId).
+  | { type: 'ROUTINE_CLOSED_BY_PARENT'; payload: { runId: string; userId: string; kidRoutineId: string } };
 
 export type ServerMessage = { type: 'STATE'; payload: AppState } | { type: 'HEARTBEAT' } | ServerEvent;

@@ -102,7 +102,7 @@ function RoutineForm({ value, onChange }: FormProps<RoutineDraft>) {
 }
 
 // The routines: name, icon, colour, their tasks in order with the minutes of each, and the kids who have
-// them. A routine lives in three lists (routines, routineTasks, routineAssignments); a save writes the three
+// them. A routine lives in three lists (routines, routineTasks, kidRoutines); a save writes the three
 // in one POST, changing only this routine's entries (routines.ts). Ids are made here, never typed.
 export function RoutinesEditor() {
     const { config, routineRuns } = useGame();

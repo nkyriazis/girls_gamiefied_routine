@@ -35,15 +35,15 @@ confirms what happens off-screen (a deed: a chore, an achievement) and approves 
 **Routine**: an ordered list of tasks a kid does at a set time, taking the screen while it runs. UI: «ρουτίνα».
 
 **Kid's routine**: a routine given to one kid; what a schedule or a flow starts. UI (parents): «Παιδιά που την
-έχουν». _Avoid_: routine assignment.
+έχουν». _Avoid_: routine assignment, «ανάθεση».
 
-**Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after.
-_Avoid_: execution.
+**Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after,
+with the tasks done in it. _Avoid_: execution.
 
 **Task**: one item of a routine, with its minutes and its stars (fewer when late). UI: «εργασία».
 _Avoid_: «δουλειά» (that is a chore).
 
-**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «Ξυπνητήρι», «Εντάξει!».
+**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «⏰ Ξυπνητήρι», «Εντάξει!».
 _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened elsewhere).
 
 **Flow**: a sequence of alarms and routine starts. Parents only. UI: «ροή».
@@ -51,7 +51,7 @@ _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened 
 **Schedule**: when a routine or a flow starts by itself. Parents only. UI: «πρόγραμμα».
 
 **Close (a routine)**: end it before or after its last task, by the kid (✕) or a parent. UI: «κλείνει»,
-«Ο γονιός έκλεισε τη ρουτίνα». _Avoid_: «Τέλος».
+«Ο γονιός έκλεισε τη ρουτίνα»; the parent's button «Κλείσε τη ρουτίνα». _Avoid_: «Τέλος».
 
 ### Chores and achievements
 
@@ -128,7 +128,7 @@ _Avoid_: spending, redemption.
 **Gift**: stars a kid gives another kid, held until a parent approves. UI: «δώρο αστεριών», 🎁.
 _Avoid_: transfer, «μεταφορά».
 
-**Kid's history**: her purchases and gifts, waiting and done. UI: «📋 Ιστορικό». _Avoid_: «Δραστηριότητα».
+**Kid's history**: her purchases and gifts, waiting, and recently done. UI: «📋 Ιστορικό». _Avoid_: «Δραστηριότητα».
 
 ### Help
 
@@ -172,11 +172,13 @@ _Avoid_: transfer, «μεταφορά».
 | check an answer | «Έλεγχος ✓» | |
 | close a screen | ✕, or «Κλείσιμο» as text | «Έξοδος» |
 | all done today | «Όλα έτοιμα! 🎉» | «Τα σημερινά τελείωσαν!» |
+| her exercises on her own screen (daily set, extra problems, lessons) | «✏️ Ασκήσεις» | «Κέρδισε αστέρια» |
 | daily limit | «Για σήμερα φτάνει! 🎉» | |
 | waiting for a parent | «Περιμένει γονιό» | «Αναμονή επιβεβαίωσης/έγκρισης» |
 | chapter | «κεφάλαιο» (it is read aloud) | «κεφ.» |
 | a kid's picture | «φατσούλα» | «φωτογραφία», «εικονίδιο» |
 | delete (parents) | «Διαγραφή»; «Αφαίρεση» only for stars | |
+| close a kid's routine (parents, Σήμερα) | «Κλείσε τη ρουτίνα» | «Τέλος»; «Κλείσιμο» (the ✕'s word) |
 
 ## Making content (dev machine only)
 

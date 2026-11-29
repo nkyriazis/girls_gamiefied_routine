@@ -11,12 +11,12 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
   tasks: [{ id: 't1', title: 'T1', icon, stars: 10 }],
   routines: [{ id: 'r', title: 'Βραδινή', themeColor: 'red', icon }],
   routineTasks: [{ id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 }],
-  routineAssignments: [{ id: 'a1', userId: 'u1', routineId: 'r' }, { id: 'a2', userId: 'u2', routineId: 'r' }],
+  kidRoutines: [{ id: 'a1', userId: 'u1', routineId: 'r' }, { id: 'a2', userId: 'u2', routineId: 'r' }],
   flows: [],
   // Both kids' evening routines at 20:00
   schedules: [
@@ -41,7 +41,7 @@ const { store } = db;
 before(() => server.ready());
 beforeEach(() => {
   store.flowRuns.deleteWhere('1');
-  store.routineRuns.deleteWhere('1');
+  store.routineRunPlaces.deleteWhere('1');
   store.logs.deleteWhere('1');
 });
 
@@ -49,13 +49,13 @@ const post = async (url: string, body: unknown) => {
   const res = await server.inject({ method: 'POST', url, payload: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
   return { status: res.statusCode, body: res.json() as Record<string, unknown> };
 };
-const running = () => store.routineRuns.all('1').map(r => r.routineId).sort();
+const running = () => db.runsOnScreen().map(r => r.kidRoutineId).sort();
 const logged = (type: string) => store.logs.all('type = ?', type);
 
 test('push starts the routine named, and not the other kid’s routine due at the same minute', async () => {
   const res = await post('/api/hooks/push', { id: 'a1' });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { success: true, type: 'assignment', id: 'a1' });
+  assert.deepEqual(res.body, { success: true, type: 'routine', id: 'a1' });
   assert.deepEqual(running(), ['a1']);
   assert.equal(logged('SCHEDULE_MATCH').length, 0, 'a push is not a schedule');
   assert.deepEqual(logged('TRIGGER_ROUTINE').map(e => (e.details as { source: string }).source), ['push_hook']);
@@ -72,7 +72,7 @@ test('push starts its target now, whatever its schedule says: no simulated time,
   try {
     const res = await post('/api/hooks/push', { id: 'a2' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body, { success: true, type: 'assignment', id: 'a2' });
+    assert.deepEqual(res.body, { success: true, type: 'routine', id: 'a2' });
     assert.deepEqual(running(), ['a2']);
     assert.equal(logged('SCHEDULE_MATCH').length, 0);
   } finally {
@@ -83,10 +83,10 @@ test('push starts its target now, whatever its schedule says: no simulated time,
 
 test('a kid already in a routine keeps it: the push answers skipped, with the run on screen', async () => {
   await post('/api/hooks/push', { id: 'a1' });
-  const [run] = store.routineRuns.all('1');
+  const [run] = db.runsOnScreen();
   const res = await post('/api/hooks/push', { id: 'a1' });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { success: true, skipped: true, type: 'assignment', id: 'a1', runningId: run.id });
+  assert.deepEqual(res.body, { success: true, skipped: true, type: 'routine', id: 'a1', runningId: run.id });
   assert.deepEqual(running(), ['a1']);
 });
 

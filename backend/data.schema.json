@@ -3,12 +3,12 @@
   "title": "Routine Configuration Schema",
   "description": "Schema for data.json configuration file",
   "type": "object",
-  "required": ["schemaVersion", "tasks", "routines", "routineTasks", "users", "settings", "routineAssignments", "flows", "schedules", "rewards"],
+  "required": ["schemaVersion", "tasks", "routines", "routineTasks", "users", "settings", "kidRoutines", "flows", "schedules", "rewards"],
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 2,
-      "description": "The file's format version. A file without it is version 1: the backend migrates an older file to this version when it loads it (backend/src/configMigrations.ts), keeping the old one beside as data.json.pre-v2-<stamp>"
+      "const": 3,
+      "description": "The file's format version. A file without it is version 1: the backend migrates an older file to this version when it loads it (backend/src/configMigrations.ts), keeping the old one beside as data.json.pre-v3-<stamp>"
     },
     "deeds": {
       "type": "array",
@@ -304,9 +304,9 @@
         }
       }
     },
-    "routineAssignments": {
+    "kidRoutines": {
       "type": "array",
-      "description": "User-specific routine instances",
+      "description": "Kids' routines: a routine given to one kid, what a schedule or a flow starts by its id (GLOSSARY.md: Kid's routine)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "routineId"],
@@ -315,7 +315,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-zA-Z0-9-_]+$",
-            "description": "Unique assignment identifier"
+            "description": "Unique kid's routine identifier (shares one namespace with the flows' ids)"
           },
           "userId": {
             "type": "string",
@@ -428,20 +428,16 @@
                         "oneOf": [
                           {
                             "type": "object",
-                            "required": ["type", "userId", "routineId"],
+                            "required": ["type", "kidRoutineId"],
                             "additionalProperties": false,
                             "properties": {
                               "type": {
                                 "type": "string",
                                 "enum": ["routine"]
                               },
-                              "userId": {
+                              "kidRoutineId": {
                                 "type": "string",
-                                "description": "Reference to user ID"
-                              },
-                              "routineId": {
-                                "type": "string",
-                                "description": "Reference to routine assignment ID"
+                                "description": "Reference to a kid's routine ID (kidRoutines), which names the kid"
                               }
                             }
                           },
@@ -496,14 +492,14 @@
           },
           "targetId": {
             "type": "string",
-            "description": "Flow ID or routine assignment ID"
+            "description": "Flow ID or kid's routine ID"
           }
         }
       }
     },
     "rewards": {
       "type": "array",
-      "description": "Redeemable rewards with star costs",
+      "description": "Rewards a kid can buy with stars (GLOSSARY.md: Reward)",
       "items": {
         "type": "object",
         "required": ["id", "title", "icon", "cost"],
@@ -539,7 +535,7 @@
           "cost": {
             "type": "integer",
             "minimum": 1,
-            "description": "Star cost to redeem"
+            "description": "Stars a purchase of it costs"
           }
         }
       }

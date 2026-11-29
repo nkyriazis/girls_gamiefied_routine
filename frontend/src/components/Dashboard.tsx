@@ -2,13 +2,13 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
-import { type AlarmProps, type FlowRun, type Routine, type RoutineRun, type User } from '@shared/types';
+import { type AlarmProps, type FlowRun, type KidRoutine, type RoutineRunOnScreen, type User } from '@shared/types';
 import { api } from '../api';
 import { InlineRoutinePlayer } from './InlineRoutinePlayer';
 import { GlobalAlarm } from './GlobalAlarm';
 import { alarmSoundKey, useAlarmSound } from '../hooks/useAlarmSound';
 import { SmartIcon } from './SmartIcon';
-import { StoreModal } from './StoreModal';
+import { StoreModal } from './store/StoreModal';
 import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
 import { useTouchDevice } from '../hooks/useTouchDevice';
@@ -33,29 +33,29 @@ interface DeedNotification {
 
 const TOAST_MS = 5000;
 
-// A routine a parent ended from /parent (#63): for this long her lane says so, instead of the card
+// A routine a parent closed from /parent (#63): for this long her lane says so, instead of the card
 // just vanishing. Silent: a sound for what happens elsewhere waits for its notice (CLAUDE.md, Known gaps).
-const ENDED_MS = 3000;
-type Ended = { runId: string; userId: string; routineId: string };
+const CLOSED_MS = 3000;
+type ClosedByParent = { runId: string; userId: string; kidRoutineId: string };
 
 // `order`: where it goes on screen, by kid (the config's order; an alarm for everyone first)
 type ActiveItem =
   | { type: 'alarm'; key: string; order: number; userIds: string[]; run: FlowRun; props: AlarmProps }
-  | { type: 'routine'; key: string; order: number; run: RoutineRun; user: User; routine: Routine }
-  | { type: 'ended'; key: string; order: number; user: User; routine: Routine };
+  | { type: 'routine'; key: string; order: number; run: RoutineRunOnScreen; user: User; routine: KidRoutine }
+  | { type: 'closed'; key: string; order: number; user: User; routine: KidRoutine };
 type AlarmItem = Extract<ActiveItem, { type: 'alarm' }>;
 const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected', DEED_EXPIRED: 'expired' } as const;
 
 export const Dashboard: React.FC = () => {
   const {
-    users, rewards, spendings, starTransfers, deeds, deedInstances,
+    users, deeds, deedInstances,
     exerciseSessions, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
   const dismissDeedNotification = useCallback((id: string) => {
     setDeedNotifications(prev => prev.filter(n => n.id !== id));
   }, []);
-  const [ended, setEnded] = useState<Ended[]>([]);
+  const [closed, setClosed] = useState<ClosedByParent[]>([]);
   const isTouchDevice = useTouchDevice();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -93,12 +93,12 @@ export const Dashboard: React.FC = () => {
   // The daily sets still to do (the drawer counts the same; extra problems are apart)
   const pendingExercisesCount = useMemo(() => waitingCount(exerciseAssignments), [exerciseAssignments]);
 
-  // Server events: a parent ended a routine, or the deed toasts
+  // Server events: a parent closed a routine, or the deed toasts
   useEffect(() => subscribe(event => {
-    if (event.type === 'ROUTINE_ENDED_BY_PARENT') {
+    if (event.type === 'ROUTINE_CLOSED_BY_PARENT') {
       const { runId } = event.payload;
-      setEnded(prev => [...prev.filter(e => e.runId !== runId), event.payload]);
-      setTimeout(() => setEnded(prev => prev.filter(e => e.runId !== runId)), ENDED_MS);
+      setClosed(prev => [...prev.filter(e => e.runId !== runId), event.payload]);
+      setTimeout(() => setClosed(prev => prev.filter(e => e.runId !== runId)), CLOSED_MS);
       return;
     }
     // A chore or an achievement was confirmed, rejected or expired. An event this bundle doesn't know shows nothing
@@ -177,21 +177,21 @@ export const Dashboard: React.FC = () => {
     // A run whose kid or routine is gone from the config shows nothing, so it doesn't count
     const routines: ActiveItem[] = routineRuns.flatMap(run => {
       const user = users.find(u => u.id === run.userId);
-      const routine = user?.routines.find(r => r.id === run.routineId);
+      const routine = user?.kidRoutines.find(r => r.id === run.kidRoutineId);
       if (!user || !routine || covered.has(run.userId)) return [];
       return [{ type: 'routine' as const, key: `routine-${run.id}`, order: order(run.userId), run, user, routine }];
     });
-    // A routine a parent just ended: her lane (the same key, so the slot stays) says so, unless she
+    // A routine a parent just closed: her lane (the same key, so the slot stays) says so, unless she
     // already has something else on screen (her flow's next routine or alarm)
-    const endedNotices: ActiveItem[] = ended.flatMap(e => {
+    const closedNotices: ActiveItem[] = closed.flatMap(e => {
       const user = users.find(u => u.id === e.userId);
-      const routine = user?.routines.find(r => r.id === e.routineId);
+      const routine = user?.kidRoutines.find(r => r.id === e.kidRoutineId);
       if (!user || !routine || busy.has(e.userId) || covered.has(e.userId)) return [];
-      return [{ type: 'ended' as const, key: `routine-${e.runId}`, order: order(e.userId), user, routine }];
+      return [{ type: 'closed' as const, key: `routine-${e.runId}`, order: order(e.userId), user, routine }];
     });
 
-    return [...alarms, ...routines, ...endedNotices].sort((a, b) => a.order - b.order);
-  }, [flowRuns, routineRuns, users, ended]);
+    return [...alarms, ...routines, ...closedNotices].sort((a, b) => a.order - b.order);
+  }, [flowRuns, routineRuns, users, closed]);
 
   // One alarm sound for every alarm card on screen (the first one's)
   const firstAlarm = sortedActiveItems.find((item): item is AlarmItem => item.type === 'alarm');
@@ -226,14 +226,7 @@ export const Dashboard: React.FC = () => {
       <HelpCover covered={totalActiveCount > 0}>
       <AnimatePresence>
         {storeUser && (
-          <StoreModal
-            user={storeUser}
-            rewards={rewards}
-            spendings={spendings}
-            starTransfers={starTransfers}
-            allUsers={users}
-            onClose={() => setStoreUserId(null)}
-          />
+          <StoreModal user={storeUser} onClose={() => setStoreUserId(null)} />
         )}
       </AnimatePresence>
 
@@ -456,20 +449,20 @@ export const Dashboard: React.FC = () => {
                 />
               </motion.div>
             );
-          } else if (item.type === 'ended') {
+          } else if (item.type === 'closed') {
             const { user, routine } = item;
             return (
               <motion.div key={item.key} className="routine-slot">
                 <motion.div
-                  className="routine-ended"
+                  className="routine-closed"
                   role="status"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                 >
                   <SmartIcon value={routine.icon} size={96} />
                   <h2>{routine.title}</h2>
-                  <p className="routine-ended-who">{user.name}</p>
-                  <p className="routine-ended-text">Ο γονιός έκλεισε τη ρουτίνα</p>
+                  <p className="routine-closed-who">{user.name}</p>
+                  <p className="routine-closed-text">Ο γονιός έκλεισε τη ρουτίνα</p>
                 </motion.div>
               </motion.div>
             );
@@ -662,8 +655,8 @@ export const Dashboard: React.FC = () => {
         }
         .stage.one .routine-slot { max-width: 600px; justify-self: center; }
 
-        /* A routine a parent ended (#63): its lane, for ENDED_MS */
-        .routine-ended {
+        /* A routine a parent closed (#63): its lane, for CLOSED_MS */
+        .routine-closed {
           height: 100%;
           display: flex;
           flex-direction: column;
@@ -676,9 +669,9 @@ export const Dashboard: React.FC = () => {
           border: 1px solid var(--glass-border);
           border-radius: 2rem;
         }
-        .routine-ended h2 { font-size: clamp(1.25rem, 7cqmin, 2.5rem); }
-        .routine-ended-who { font-size: clamp(1rem, 5cqmin, 1.75rem); opacity: 0.7; }
-        .routine-ended-text { font-size: clamp(1.1rem, 6cqmin, 2rem); font-weight: 700; }
+        .routine-closed h2 { font-size: clamp(1.25rem, 7cqmin, 2.5rem); }
+        .routine-closed-who { font-size: clamp(1rem, 5cqmin, 1.75rem); opacity: 0.7; }
+        .routine-closed-text { font-size: clamp(1.1rem, 6cqmin, 2rem); font-weight: 700; }
         /* The clock still fading out as the first item comes in stays out of the grid's
            cells: in the flow it would take the only one, and the item would wait in a
            0 px row until the clock was gone. It fades behind the item. */

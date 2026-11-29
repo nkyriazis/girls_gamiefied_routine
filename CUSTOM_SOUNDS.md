@@ -44,7 +44,7 @@ change against the schema before it saves (see VALIDATION.md). Set `props.sound`
     },
     {
       "type": "parallel",
-      "actions": [{ "type": "routine", "userId": "u1", "routineId": "u1-assign-morning" }]
+      "actions": [{ "type": "routine", "kidRoutineId": "u1-assign-morning" }]
     }
   ]
 }

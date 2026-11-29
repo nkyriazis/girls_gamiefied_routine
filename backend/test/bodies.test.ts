@@ -11,9 +11,11 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  tasks: [{ id: 't1', title: 'Δόντια', icon, stars: 10 }], routines: [{ id: 'r', title: 'Πρωί', themeColor: 'red', icon }],
+  routineTasks: [{ id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 }],
+  kidRoutines: [{ id: 'a1', userId: 'u1', routineId: 'r' }], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
   deeds: [{ id: 'dishes', title: 'Πλύσιμο Πιάτων', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 }],
   settings: { timezone: 'Europe/Athens' }
@@ -47,7 +49,7 @@ const GAME = uuid(4);
  *  her daily exercise (a pool item) not answered yet, and a running group game. */
 function scene() {
   store.replaceState({
-    userStars: { u1: 100, u2: 20 }, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
+    userStars: { u1: 100, u2: 20 }, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
     deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   const now = Date.now();
@@ -97,7 +99,7 @@ const game = (rounds: unknown, perRound: unknown, playerIds: unknown = ['u1', 'u
 
 test('a missing body is a 400, never a TypeError or a 500', async () => {
   for (const [method, url] of [
-    ['POST', '/api/transfers'], ['PUT', '/api/transfers/x'], ['POST', '/api/spendings'], ['PUT', '/api/spendings/x'],
+    ['POST', '/api/gifts'], ['PUT', '/api/gifts/x'], ['POST', '/api/purchases'], ['PUT', '/api/purchases/x'],
     ['POST', `/api/deeds/${AVAILABLE}/claim`], ['POST', '/api/deeds/x/claim'],
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
     ['POST', `/api/exercises/sessions/${GAME}/answer`], ['POST', '/api/exercises/sessions'], ['POST', '/api/help/seen'],
@@ -106,11 +108,34 @@ test('a missing body is a 400, never a TypeError or a 500', async () => {
   ] as const) await refused(method, url, undefined, 400, /^body must be object$/);
 });
 
+// #146 (store): the routes are named by the glossary, outright, with no alias. The old ones answer 404 and change
+// nothing, whatever the body (a kiosk on an older bundle must not buy or give through them).
+const OLD_STORE_ROUTES = [
+  ['POST', '/api/spendings', '{"userId":"u1","rewardId":"park"}'], ['PUT', '/api/spendings/x', '{"status":"done"}'],
+  ['POST', '/api/transfers', '{"fromUserId":"u1","toUserId":"u2","amount":5}'], ['PUT', '/api/transfers/x', '{"action":"approve"}'],
+] as const;
+test('a purchase and a gift go through /api/purchases and /api/gifts; the old routes are gone', async () => {
+  for (const [method, url, body] of OLD_STORE_ROUTES) await refused(method, url, body, 404);
+  const ok = async (method: 'POST' | 'PUT', url: string, body: unknown) => {
+    const res = await call(method, url, JSON.stringify(body));
+    assert.equal(res.status, 200, `${method} ${url}: ${JSON.stringify(res.body)}`);
+    return res.body;
+  };
+  scene();
+  const bought = await ok('POST', '/api/purchases', { userId: 'u1', rewardId: 'park' });
+  assert.equal(store.purchases.get(bought.id as string)?.status, 'pending');
+  await ok('PUT', `/api/purchases/${bought.id}`, { status: 'done' });
+  assert.equal(store.purchases.get(bought.id as string)?.status, 'done');
+  const gift = await ok('POST', '/api/gifts', { fromUserId: 'u1', toUserId: 'u2', amount: 5 });
+  await ok('PUT', `/api/gifts/${gift.id}`, { action: 'cancel' });
+  assert.equal(store.gifts.get(gift.id as string)?.status, 'cancelled');
+});
+
 test('numbers are numbers: "5", "abc" and true are refused, not coerced', async () => {
   await refused('POST', '/api/users/u1/stars', '{"amount":"5"}', 400, /^body\/amount must be integer$/);
   await refused('POST', '/api/users/u1/stars', '{"amount":true}');
-  await refused('POST', '/api/transfers', '{"fromUserId":"u2","toUserId":"u1","amount":"abc"}', 400, /^body\/amount must be integer$/);
-  await refused('POST', '/api/transfers', '{"fromUserId":"u2","toUserId":"u1","amount":"5"}');
+  await refused('POST', '/api/gifts', '{"fromUserId":"u2","toUserId":"u1","amount":"abc"}', 400, /^body\/amount must be integer$/);
+  await refused('POST', '/api/gifts', '{"fromUserId":"u2","toUserId":"u1","amount":"5"}');
   await refused('POST', '/api/debug/time', '{"time":5}', 400, /^body\/time must be string$/);
   await refused('POST', '/api/hooks/push', '{"id":5}');
   await refused('POST', '/api/exercise-assignments/extra', '{"userId":5}');
@@ -135,13 +160,13 @@ test('a parent\'s stars: a whole number, not 0, with a reason she can read', asy
 
 test('gifts and rewards: their shapes and their words', async () => {
   for (const amount of ['0', '0.5', '-3', 'null']) {
-    await refused('POST', '/api/transfers', `{"fromUserId":"u1","toUserId":"u2","amount":${amount}}`);
+    await refused('POST', '/api/gifts', `{"fromUserId":"u1","toUserId":"u2","amount":${amount}}`);
   }
-  await refused('POST', '/api/transfers', '{"fromUserId":"u1","toUserId":"u2"}', 400, /must have required property 'amount'/);
-  await refused('PUT', '/api/transfers/x', '{"action":"steal"}', 400, /^body\/action must be equal to one of the allowed values$/);
-  await refused('POST', '/api/spendings', '{"userId":"u1"}');
-  await refused('POST', '/api/spendings', '{"userId":"u1","rewardId":7}');
-  await refused('PUT', '/api/spendings/x', '{"status":"pending"}');
+  await refused('POST', '/api/gifts', '{"fromUserId":"u1","toUserId":"u2"}', 400, /must have required property 'amount'/);
+  await refused('PUT', '/api/gifts/x', '{"action":"steal"}', 400, /^body\/action must be equal to one of the allowed values$/);
+  await refused('POST', '/api/purchases', '{"userId":"u1"}');
+  await refused('POST', '/api/purchases', '{"userId":"u1","rewardId":7}');
+  await refused('PUT', '/api/purchases/x', '{"status":"pending"}');
 });
 
 test('a group game: the setup screen\'s limits, configured players only', async () => {
@@ -169,7 +194,7 @@ test('an answer must be there (any JSON value), and the other bodies name what t
   await refused('POST', '/api/help/seen', '{"tourIds":[]}');
   await refused('POST', '/api/help/reset', '{"userId":5}');
   await refused('POST', '/api/hooks/push', '{"id":""}');
-  await refused('POST', '/api/executions/x/close', '{"by":"teacher"}');
+  await refused('POST', '/api/routine-runs/x/close', '{"by":"teacher"}');
   await refused('POST', '/api/admin/validate-cron', '{"cron":5}', 400, /^body\/cron must be string$/);
   // «Δείξε μου» on a problem names the step on screen (#68)
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`, '{"step":"1"}', 400, /^body\/step must be integer$/);
@@ -195,10 +220,10 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   scene();
   await ok('POST', '/api/users/u1/stars', { amount: 5 });
   await ok('POST', '/api/users/u1/stars', { amount: -3 });
-  const gift = await ok('POST', '/api/transfers', { fromUserId: 'u1', toUserId: 'u2', amount: 5, note: 'ignored' });
-  await ok('PUT', `/api/transfers/${gift.id}`, { action: 'approve' });
-  const bought = await ok('POST', '/api/spendings', { userId: 'u1', rewardId: 'park' });
-  await ok('PUT', `/api/spendings/${bought.id}`, { status: 'done' });
+  const gift = await ok('POST', '/api/gifts', { fromUserId: 'u1', toUserId: 'u2', amount: 5, note: 'ignored' });
+  await ok('PUT', `/api/gifts/${gift.id}`, { action: 'approve' });
+  const bought = await ok('POST', '/api/purchases', { userId: 'u1', rewardId: 'park' });
+  await ok('PUT', `/api/purchases/${bought.id}`, { status: 'done' });
   assert.deepEqual([store.getStars('u1'), store.getStars('u2')], [87, 25]);
 
   await ok('POST', `/api/deeds/${AVAILABLE}/claim`, { userId: 'u2' });
@@ -212,9 +237,9 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   await ok('POST', '/api/help/reset', {});
   await ok('POST', '/api/help/reset'); // no body at all: every tour
   assert.equal(store.helpSeen.count(), 0);
-  await ok('POST', '/api/executions/x/close', {}); // the kids' ✕ (no such run here: a no-op)
-  await ok('POST', '/api/executions/x/close'); // no body at all: the same
-  await ok('POST', '/api/executions/x/close', { by: 'parent' }); // a parent's «Τέλος» (#63)
+  await ok('POST', '/api/routine-runs/x/close', {}); // the kids' ✕ (no such run here: a no-op)
+  await ok('POST', '/api/routine-runs/x/close'); // no body at all: the same
+  await ok('POST', '/api/routine-runs/x/close', { by: 'parent' }); // a parent's close from Σήμερα (#63)
   assert.deepEqual(await ok('POST', '/api/admin/validate-cron', { cron: '0 7 * * 1-5' }), { error: null }); // the forms' raw cron field (#89)
 });
 
@@ -237,4 +262,23 @@ test("a refused exercises save says what is wrong in a line, not AJV's JSON (#31
   assert.equal(res.status, 400);
   assert.equal(res.body.error, 'Exercises validation failed: /exercises/0/correctIndex must be integer');
   assert.equal(readFileSync(process.env.EXERCISES_FILE!, 'utf-8'), file);
+});
+
+// #146 slice 3: a routine run's routes are /api/routine-runs/…; the old ones (before: a run was an execution)
+// answer 404 and change nothing (a kiosk on an old bundle can't complete a task or close a routine until it reloads)
+const OLD_RUN_ROUTES = (runId: string) => [`/api/executions/${runId}/tasks/t1/complete`, `/api/executions/${runId}/close`];
+test('the routine run routes go by the run, and the old ones are gone', async () => {
+  scene();
+  db.triggerAction('a1');
+  const runId = db.runsOnScreen('userId = ?', 'u1')[0].id;
+  const stars = store.getStars('u1');
+  for (const url of OLD_RUN_ROUTES(runId)) {
+    assert.equal((await call('POST', url, '{}')).status, 404, url);
+  }
+  assert.equal(store.getStars('u1'), stars, 'paid nothing');
+  assert.equal(db.runsOnScreen('userId = ?', 'u1')[0]?.taskIndex, 0, 'still on her first task');
+  assert.equal((await call('POST', `/api/routine-runs/${runId}/tasks/t1/complete`, '{}')).status, 200);
+  assert.equal(store.getStars('u1'), stars + 10);
+  assert.deepEqual((await call('POST', `/api/routine-runs/${runId}/close`, '{}')).body, { success: true });
+  assert.deepEqual(db.runsOnScreen(), []);
 });

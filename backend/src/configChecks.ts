@@ -8,11 +8,11 @@ import { unreadableCrons } from './cron';
 // The schema checks each item's shape; these check the items against each other and against the theme:
 // - duplicate-id: two items in one list with the same id. The backend finds an item with find(), so the
 //   second is never found, and stars, history and runs are keyed by the id: a second kid «u1» shows and
-//   spends the first one's stars. Assignments and flows share one namespace (a schedule, a push and
-//   «Ξεκίνα τώρα» name either; triggerAction tries assignments first), so a flow with an assignment's id
+//   spends the first one's stars. Kids' routines and flows share one namespace (a schedule, a push and
+//   «Ξεκίνα τώρα» name either; triggerAction tries kids' routines first), so a flow with a kid's routine's id
 //   is one too (unless both are «alarm»: reserved-id says it);
 // - missing-link: an id that names nothing. The backend skips it without a word (usersView,
-//   assignmentTasks, triggerAction's TRIGGER_FAILED, enterStep), so a routine loses a task, a schedule or
+//   kidRoutineTasks, triggerAction's TRIGGER_FAILED, enterStep), so a routine loses a task, a schedule or
 //   a flow step starts nothing, a deed limited to missing kids can be done by nobody; and a kid's progress
 //   (#71) that is no place in her grade's book (shared/curriculum.ts), which the draw then reads as unset
 //   (the book's pace);
@@ -24,7 +24,7 @@ import { unreadableCrons } from './cron';
 //   flow while its own start is still under way (db.ts, FLOW_CYCLE), so the action that closes the cycle
 //   starts nothing. A flow that starts itself again after an alarm (A: alarm, then A) is no cycle: the
 //   alarm waits, and then A restarts, as from a schedule;
-// - reserved-id: an assignment or a flow whose id is «alarm». A schedule, a push and «Ξεκίνα τώρα» with
+// - reserved-id: a kid's routine or a flow whose id is «alarm». A schedule, a push and «Ξεκίνα τώρα» with
 //   «alarm» always ring the plain alarm (triggerAction looks at it first), so they never start that item;
 // - and #89's crons the scheduler can't read (cron.ts).
 // Only the crons refuse a save that brings one in (refuses()); every other kind is a warning: the save goes
@@ -47,10 +47,10 @@ const NOUN: Record<Exclude<ConfigList, 'deeds'>, [string, string]> = {
   tasks: ['η εργασία', 'εργασίες'],
   routines: ['η ρουτίνα', 'ρουτίνες'],
   routineTasks: ['η εργασία ρουτίνας', 'εργασίες ρουτινών (routineTasks)'],
-  routineAssignments: ['η ανάθεση ρουτίνας', 'αναθέσεις ρουτινών (routineAssignments)'],
+  kidRoutines: ['η ρουτίνα παιδιού', 'ρουτίνες παιδιών (kidRoutines)'],
   flows: ['η ροή', 'ροές'],
   schedules: ['το πρόγραμμα', 'προγράμματα'],
-  rewards: ['το δώρο', 'δώρα'],
+  rewards: ['η ανταμοιβή', 'ανταμοιβές'],
 };
 
 type Item = { id: string; name?: string; title?: string; kind?: Deed['kind'] };
@@ -61,7 +61,7 @@ const nounOf = (list: ConfigList, item: Item): [string, string] => {
 };
 const lists = (d: DataConfig): [ConfigList, Item[]][] => [
   ['users', d.users], ['tasks', d.tasks], ['routines', d.routines], ['routineTasks', d.routineTasks],
-  ['routineAssignments', d.routineAssignments], ['flows', d.flows], ['schedules', d.schedules],
+  ['kidRoutines', d.kidRoutines], ['flows', d.flows], ['schedules', d.schedules],
   ['rewards', d.rewards], ['deeds', d.deeds ?? []],
 ];
 /** An item as the parents know it: «name» for a kid, «title» for what has one, else «id». */
@@ -88,11 +88,11 @@ function duplicateIds(d: DataConfig): CheckWarning[] {
       found.push(problem('duplicate-id', list, i, item.id, 'id', item.id, `${two} έχουν το id «${item.id}» (${label(before)}, ${label(item)}): ${why}.`));
     });
   }
-  const assignments = new Set(d.routineAssignments.map(a => a.id));
+  const kidRoutines = new Set(d.kidRoutines.map(k => k.id));
   d.flows.forEach((f, i) => {
-    if (assignments.has(f.id) && f.id !== 'alarm') {
+    if (kidRoutines.has(f.id) && f.id !== 'alarm') {
       found.push(problem('duplicate-id', 'flows', i, f.id, 'id', f.id,
-        `Η ροή «${f.id}» έχει το id μιας ανάθεσης ρουτίνας: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα την ανάθεση, η ροή δεν ξεκινά ποτέ.`));
+        `Η ροή «${f.id}» έχει το id μιας ρουτίνας παιδιού: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα τη ρουτίνα του παιδιού, η ροή δεν ξεκινά ποτέ.`));
     }
   });
   return found;
@@ -100,20 +100,20 @@ function duplicateIds(d: DataConfig): CheckWarning[] {
 
 function missingLinks(d: DataConfig): CheckWarning[] {
   const ids = (items: { id: string }[]) => new Set(items.map(x => x.id));
-  const users = ids(d.users), tasks = ids(d.tasks), routines = ids(d.routines), assignments = ids(d.routineAssignments), flows = ids(d.flows);
+  const users = ids(d.users), tasks = ids(d.tasks), routines = ids(d.routines), kidRoutines = ids(d.kidRoutines), flows = ids(d.flows);
   const routineTitle = (id: string) => `«${d.routines.find(r => r.id === id)?.title ?? id}»`;
   const found: CheckWarning[] = [];
   const missing = (list: ConfigList, i: number, id: string, field: string, value: string, message: string, rest = '') =>
     found.push(problem('missing-link', list, i, id, field, value, message, rest));
 
-  d.routineAssignments.forEach((a, i) => {
+  d.kidRoutines.forEach((a, i) => {
     if (!users.has(a.userId)) {
-      missing('routineAssignments', i, a.id, 'userId', a.userId,
-        `Η ανάθεση ρουτίνας «${a.id}» είναι για το παιδί «${a.userId}», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.`);
+      missing('kidRoutines', i, a.id, 'userId', a.userId,
+        `Η ρουτίνα παιδιού «${a.id}» είναι για το παιδί «${a.userId}», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.`);
     }
     if (!routines.has(a.routineId)) {
-      missing('routineAssignments', i, a.id, 'routineId', a.routineId,
-        `Η ανάθεση ρουτίνας «${a.id}» είναι της ρουτίνας «${a.routineId}», που δεν υπάρχει: δεν εμφανίζεται.`);
+      missing('kidRoutines', i, a.id, 'routineId', a.routineId,
+        `Η ρουτίνα παιδιού «${a.id}» είναι της ρουτίνας «${a.routineId}», που δεν υπάρχει: δεν εμφανίζεται.`);
     }
   });
   d.routineTasks.forEach((rt, i) => {
@@ -127,9 +127,9 @@ function missingLinks(d: DataConfig): CheckWarning[] {
     }
   });
   d.schedules.forEach((s, i) => {
-    if (s.targetId !== 'alarm' && !assignments.has(s.targetId) && !flows.has(s.targetId)) {
+    if (s.targetId !== 'alarm' && !kidRoutines.has(s.targetId) && !flows.has(s.targetId)) {
       missing('schedules', i, s.id, 'targetId', s.targetId,
-        `Το πρόγραμμα «${s.id}» (${s.cron}) ξεκινά το «${s.targetId}», που δεν είναι ούτε ανάθεση ρουτίνας ούτε ροή: στην ώρα του δεν ξεκινά τίποτα.`);
+        `Το πρόγραμμα «${s.id}» (${s.cron}) ξεκινά το «${s.targetId}», που δεν είναι ούτε ρουτίνα παιδιού ούτε ροή: στην ώρα του δεν ξεκινά τίποτα.`);
     }
   });
   // The schema lets a flow's steps be alarms and parallel steps only (no routine step)
@@ -137,9 +137,9 @@ function missingLinks(d: DataConfig): CheckWarning[] {
     const where = `Η ροή «${f.id}», βήμα ${n + 1},`;
     if (step.type !== 'parallel') return;
     step.actions.forEach((action, k) => {
-      if (action.type === 'routine' && !assignments.has(action.routineId)) {
-        missing('flows', i, f.id, 'steps', action.routineId,
-          `${where} ξεκινά την ανάθεση ρουτίνας «${action.routineId}», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά.`, `/${n}/actions/${k}/routineId`);
+      if (action.type === 'routine' && !kidRoutines.has(action.kidRoutineId)) {
+        missing('flows', i, f.id, 'steps', action.kidRoutineId,
+          `${where} ξεκινά τη ρουτίνα παιδιού «${action.kidRoutineId}», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά.`, `/${n}/actions/${k}/kidRoutineId`);
       }
       if (action.type === 'flow' && !flows.has(action.flowId)) {
         missing('flows', i, f.id, 'steps', action.flowId,
@@ -171,10 +171,10 @@ function missingLinks(d: DataConfig): CheckWarning[] {
 type Start = { flowId: string; step: number; action: number; afterRoutine: boolean };
 function startsAtOnce(d: DataConfig): Map<string, Start[]> {
   const byId = new Map(d.flows.map(f => [f.id, f]));
-  const assignments = new Set(d.routineAssignments.map(a => a.id));
+  const kidRoutines = new Set(d.kidRoutines.map(k => k.id));
   // What a step starts, as enterStep reads it (the schema has no routine step, the type does)
-  const starts = (s: FlowStep): FlowAction[] => s.type === 'parallel' ? s.actions : s.type === 'routine' ? [{ type: 'routine', userId: '', routineId: s.routineId }] : [];
-  const routineIn = (s: FlowStep) => starts(s).some(a => a.type === 'routine' && assignments.has(a.routineId));
+  const starts = (s: FlowStep): FlowAction[] => s.type === 'parallel' ? s.actions : s.type === 'routine' ? [s] : [];
+  const routineIn = (s: FlowStep) => starts(s).some(a => a.type === 'routine' && kidRoutines.has(a.kidRoutineId));
   // Whether a flow, or a flow it starts, has a step that `own` holds; a flow inside its own walk is refused, so it adds nothing
   const reach = (own: (s: FlowStep) => boolean) => {
     const memo = new Map<string, boolean>();
@@ -208,7 +208,7 @@ function startsAtOnce(d: DataConfig): Map<string, Start[]> {
 // One warning per cycle, at the action that closes it. With no routine on the way the engine refuses that
 // action every time, and the message says only that. With one («rr»: her routine, then «rr» again),
 // it says both outcomes: every routine skipped, the action starts nothing; one started, the cycle starts
-// over when it closes, so a routine she leaves with ✕ (or a parent ends) comes back, every time.
+// over when it closes, so a routine she leaves with ✕ (or a parent closes) comes back, every time.
 function flowCycles(d: DataConfig): CheckWarning[] {
   const edges = startsAtOnce(d);
   const index = new Map<string, number>();
@@ -231,7 +231,7 @@ function flowCycles(d: DataConfig): CheckWarning[] {
         const nothing = self ? 'αυτή η ενέργεια δεν ξεκινά τίποτα' : 'η ενέργεια που κλείνει τον κύκλο δεν ξεκινά τίποτα';
         const message = routine
           ? `${head}, μετά από ρουτίνα. Αν δεν ξεκινήσει καμία ρουτίνα (το παιδί είναι ήδη σε ρουτίνα ή την έχει τελειώσει σήμερα), ${nothing}. `
-            + `Αν ξεκινήσει, ${self ? 'η ροή' : 'ο κύκλος'} ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Τέλος» ξαναβγαίνει, κάθε φορά.`
+            + `Αν ξεκινήσει, ${self ? 'η ροή' : 'ο κύκλος'} ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Κλείσε τη ρουτίνα» ξαναβγαίνει, κάθε φορά.`
           : `${head}: ${nothing}.`;
         found.push(problem('flow-cycle', 'flows', index.get(id)!, id, 'steps', e.flowId, message, `/${e.step}/actions/${e.action}/flowId`));
       } else if (!done.has(e.flowId)) {
@@ -247,12 +247,12 @@ function flowCycles(d: DataConfig): CheckWarning[] {
 
 function reservedIds(d: DataConfig): CheckWarning[] {
   const found: CheckWarning[] = [];
-  const reserved = (list: 'routineAssignments' | 'flows', items: { id: string }[], what: string) => items.forEach((item, i) => {
+  const reserved = (list: 'kidRoutines' | 'flows', items: { id: string }[], what: string) => items.forEach((item, i) => {
     if (item.id !== 'alarm') return;
     found.push(problem('reserved-id', list, i, item.id, 'id', item.id,
-      `${capital(NOUN[list][0])} «alarm» έχει το id της απλής ειδοποίησης: ένα πρόγραμμα ή ένα push με «alarm» χτυπά την απλή ειδοποίηση, δεν ξεκινά ${what}. Χρειάζεται άλλο id.`));
+      `${capital(NOUN[list][0])} «alarm» έχει το id του απλού ξυπνητηριού: ένα πρόγραμμα ή ένα push με «alarm» χτυπά το απλό ξυπνητήρι, δεν ξεκινά ${what}. Χρειάζεται άλλο id.`));
   });
-  reserved('routineAssignments', d.routineAssignments, 'αυτή τη ρουτίνα');
+  reserved('kidRoutines', d.kidRoutines, 'αυτή τη ρουτίνα');
   reserved('flows', d.flows, 'αυτή τη ροή');
   return found;
 }
@@ -296,7 +296,6 @@ function colours(d: DataConfig): CheckWarning[] {
   };
   d.users.forEach((u, i) => check('users', i, u, 'color', u.color, `του παιδιού ${label(u)}`));
   d.routines.forEach((r, i) => check('routines', i, r, 'themeColor', r.themeColor, `της ρουτίνας ${label(r)}`));
-  // (an assignment's themeColor, in the type, is one the schema doesn't allow)
   return found;
 }
 

@@ -5,12 +5,15 @@ import { readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { Store } from '../src/store';
 import { importLegacy, verifyLegacyImport } from '../src/migrate';
-import { StateSnapshot } from '../../shared/types';
+import { Gift, Purchase, RoutineRun, RoutineRunTask, StateSnapshot } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
-// A state.json from an older deployment: no exerciseSessions/exerciseAssignments, and its deeds named as
-// chores (before #146: `choreInstances`, `choreId`).
-const legacyState: Omit<StateSnapshot, 'exerciseSessions' | 'exerciseAssignments' | 'deedInstances'> & { choreInstances: unknown[] } = {
+// A state.json from an older deployment: no exerciseSessions/exerciseAssignments, and in the names it had before
+// #146: its deeds named as chores (`choreInstances`, `choreId`), its purchases `spendings`, its gifts `starTransfers`,
+// its routine runs `routineExecutions` and the tasks done in them `taskExecutions` (with `executionId`).
+const legacyState: Pick<StateSnapshot, 'userStars'>
+  & { routineExecutions: RoutineRun[]; taskExecutions: (Omit<RoutineRunTask, 'runId'> & { executionId: string })[] }
+  & { choreInstances: unknown[]; spendings: Purchase[]; starTransfers: Gift[] } = {
   userStars: { electra: 40, iphigenia: 25 },
   routineExecutions: [{ id: uuid(1), userId: 'electra', routineId: 'r', startedAt: 's', totalStars: 30 }],
   taskExecutions: [
@@ -22,10 +25,17 @@ const legacyState: Omit<StateSnapshot, 'exerciseSessions' | 'exerciseAssignments
   choreInstances: [{ id: uuid(6), choreId: 'school-lunch', status: 'confirmed', availableAt: 'a', expiresAt: 'b', claimedBy: 'electra',
     claimedAt: 'c', attemptedAt: 'd', confirmedAt: 'e', starsAwarded: 5 }]
 };
+// The legacy file's purchases, gifts, routine runs and their tasks, as today's import reads them
+const legacyRecords = {
+  purchases: legacyState.spendings, gifts: legacyState.starTransfers, routineRuns: legacyState.routineExecutions,
+  routineRunTasks: legacyState.taskExecutions.map(({ executionId, ...t }) => ({ ...t, runId: executionId })),
+};
 const logLines = [
-  JSON.stringify({ id: 'log-1', timestamp: '2025-11-24T20:00:00.000Z', type: 'TASK_COMPLETE', details: { starsAwarded: 10 } }),
+  JSON.stringify({ id: 'log-1', timestamp: '2025-11-24T20:00:00.000Z', type: 'TASK_COMPLETE', details: { executionId: uuid(1), taskId: 't1', starsAwarded: 10 } }),
   JSON.stringify({ timestamp: '2025-11-24T20:01:00.000Z', type: 'NO_ID', details: {} }),
   JSON.stringify({ id: 'log-4', timestamp: '2025-11-24T20:02:00.000Z', type: 'CHORE_CONFIRMED', details: { instanceId: uuid(6), choreId: 'school-lunch', userId: 'electra', starsAwarded: 5 } }),
+  JSON.stringify({ id: 'log-5', timestamp: '2025-11-24T20:03:00.000Z', type: 'SPENDING_DONE', details: { spendingId: uuid(4), userId: 'electra', rewardId: 'rw', cost: 10 } }),
+  JSON.stringify({ id: 'log-6', timestamp: '2025-11-24T20:04:00.000Z', type: 'TRANSFER_REQUEST', details: { fromUserId: 'iphigenia', toUserId: 'electra', amount: 5, transferId: uuid(5) } }),
   '{"id":"log-3","timestamp":"2025-11-2', // truncated by a crash mid-append
 ];
 
@@ -48,21 +58,32 @@ test('imports every record, balance and log line, and verifies clean', () => {
 
   const snapshot = store.snapshot();
   assert.deepEqual(snapshot.userStars, legacyState.userStars);
-  assert.equal(snapshot.taskExecutions.length, 2);
-  assert.deepEqual(snapshot.taskExecutions, legacyState.taskExecutions);
+  // The routine runs and their tasks in today's names (#146 slice 3), every field as it was
+  assert.deepEqual(snapshot.routineRuns, legacyRecords.routineRuns);
+  assert.deepEqual(snapshot.routineRunTasks, legacyRecords.routineRunTasks);
+  assert.deepEqual(store.logs.get('log-1')?.details, { runId: uuid(1), taskId: 't1', starsAwarded: 10 });
   assert.deepEqual(snapshot.exerciseSessions, []);
   // The deeds in today's names (#146), every other field as it was
   assert.deepEqual(snapshot.deedInstances, [{ id: uuid(6), deedId: 'school-lunch', status: 'confirmed', availableAt: 'a', expiresAt: 'b',
     claimedBy: 'electra', claimedAt: 'c', attemptedAt: 'd', confirmedAt: 'e', starsAwarded: 5 }]);
-  assert.equal(store.logs.count(), 3);
+  // The purchases and gifts in today's names (#146), every field as it was
+  assert.deepEqual(snapshot.purchases, legacyRecords.purchases);
+  assert.deepEqual(snapshot.gifts, legacyRecords.gifts);
+  assert.equal(store.logs.count(), 5);
+  assert.deepEqual(store.logs.get('log-5')?.type, 'PURCHASE_DONE');
+  assert.deepEqual(store.logs.get('log-5')?.details, { purchaseId: uuid(4), userId: 'electra', rewardId: 'rw', cost: 10 });
+  assert.deepEqual(store.logs.get('log-6'), { id: 'log-6', timestamp: '2025-11-24T20:04:00.000Z', type: 'GIFT_MADE',
+    details: { fromUserId: 'iphigenia', toUserId: 'electra', amount: 5, giftId: uuid(5) } });
   assert.deepEqual(store.logs.get('log-4'), { id: 'log-4', timestamp: '2025-11-24T20:02:00.000Z', type: 'DEED_CONFIRMED',
     details: { instanceId: uuid(6), deedId: 'school-lunch', userId: 'electra', starsAwarded: 5 } });
 
   const v = verifyLegacyImport(store, sources);
   assert.equal(v.ok, true);
   assert.equal(v.skippedLogLines, 1);
-  assert.deepEqual(v.rows.find(r => r.name === 'taskExecutions'), { name: 'taskExecutions', source: 2, db: 2, missing: 0, changed: 0 });
+  assert.deepEqual(v.rows.find(r => r.name === 'routineRunTasks'), { name: 'routineRunTasks', source: 2, db: 2, missing: 0, changed: 0 });
+  assert.deepEqual(v.rows.find(r => r.name === 'routineRuns'), { name: 'routineRuns', source: 1, db: 1, missing: 0, changed: 0 });
   assert.deepEqual(v.rows.find(r => r.name === 'deedInstances'), { name: 'deedInstances', source: 1, db: 1, missing: 0, changed: 0 });
+  assert.deepEqual(v.rows.find(r => r.name === 'gifts'), { name: 'gifts', source: 1, db: 1, missing: 0, changed: 0 });
 
   // Originals are untouched
   assert.deepEqual([hash(sources.stateFile), hash(sources.logsFile)], before);
@@ -76,8 +97,8 @@ test('is idempotent: a second run imports nothing and never overwrites newer sta
   const second = importLegacy(store, sources);
   assert.equal(second.imported, false);
   assert.equal(store.getStars('electra'), 999);
-  assert.equal(store.taskExecutions.count(), 2);
-  assert.equal(store.logs.count(), 3);
+  assert.equal(store.routineRunTasks.count(), 2);
+  assert.equal(store.logs.count(), 5);
 });
 
 test('lines without an id get a stable id, so re-reading them is a no-op', () => {
@@ -102,14 +123,14 @@ test('an invalid state.json aborts the import without writing anything', () => {
 test('verification flags missing and altered records and balances', () => {
   const { sources, store } = setup();
   importLegacy(store, sources);
-  store.taskExecutions.deleteWhere('id = ?', uuid(2));
-  store.spendings.put({ ...legacyState.spendings[0], status: 'revoked' });
+  store.routineRunTasks.deleteWhere('id = ?', uuid(2));
+  store.purchases.put({ ...legacyRecords.purchases[0], status: 'revoked' });
   store.setStars('iphigenia', 0);
 
   const v = verifyLegacyImport(store, sources);
   assert.equal(v.ok, false);
-  assert.equal(v.rows.find(r => r.name === 'taskExecutions')?.missing, 1);
-  assert.equal(v.rows.find(r => r.name === 'spendings')?.changed, 1);
+  assert.equal(v.rows.find(r => r.name === 'routineRunTasks')?.missing, 1);
+  assert.equal(v.rows.find(r => r.name === 'purchases')?.changed, 1);
   assert.deepEqual(v.stars.find(s => s.userId === 'iphigenia'), { userId: 'iphigenia', source: 25, db: 0 });
 });
 

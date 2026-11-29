@@ -7,7 +7,7 @@ const path = require('path');
 // state.json is the legacy runtime state). Exits 1 when any file is invalid.
 // data.json in an older format is checked as the backend loads it: migrated first, in memory
 // (src/configMigrations.ts, #146), and so is state.json, in the names the legacy import gives it
-// (src/stateMigrations.ts: its chores are deeds). The example must already be in the current format.
+// (src/stateMigrations.ts: its chores are deeds, its spendings purchases and its transfers gifts). The example must already be in the current format.
 
 // Node 24 strips the modules' types itself (they import nothing)
 const { migrateData, DATA_VERSION } = require('./src/configMigrations.ts');
@@ -41,7 +41,10 @@ for (const [file, schema, required, migrate] of checks) {
         let value = read(file);
         if (migrate === 'state') {
             const migrated = migrateSnapshot(value);
-            if (migrated !== value) console.log(`- ${file} names its deeds as chores: the import reads them as deeds; checking it so`);
+            if (migrated !== value) {
+                const old = Object.keys(value).filter(k => !(k in migrated));
+                console.log(`- ${file} has the old names ${old.join(', ')}: the import reads them by today's names; checking it so`);
+            }
             value = migrated;
         } else if (migrate) {
             const migrated = migrateData(value);

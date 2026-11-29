@@ -14,7 +14,7 @@ import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadBroke, uploadNo
 // Import shared database layer
 import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
-  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolveSpending, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
+  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolvePurchase, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
   attemptDeed, confirmDeed, rejectDeed, readExercises, readExerciseCategories,
   writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startExerciseSession, submitExerciseAnswer,
   closeExerciseSession, gameResultsLeaving, getExerciseSession, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
@@ -31,8 +31,8 @@ import { check, dataSchema, exercisesSchema, stateSchema } from './schemas';
 import { cronError, nextCronRun } from './cron';
 import {
   answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
-  helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, spendingBody, SpendingBody, spendingStatusBody,
-  SpendingStatusBody, starsBody, StarsBody, timeBody, TimeBody, transferActionBody, TransferActionBody, transferBody, TransferBody,
+  helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
+  PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
   userBody, UserBody, validateCronBody, ValidateCronBody, lessonStepBody, LessonStepBody
 } from './bodies';
 import { LessonError, deleteLesson, getLesson, importLesson, lessonFile, lessonStep, restartLesson } from './lessons';
@@ -300,25 +300,25 @@ server.get('/api/history', async (request, reply) => {
   return await history({ before, limit: n, userId: userId || undefined });
 });
 
-// Spendings routes
-server.post<{ Body: SpendingBody }>('/api/spendings', { schema: { body: spendingBody } }, async (request, reply) => {
+// Purchases: a kid buys a reward, a parent hands it over or revokes it
+server.post<{ Body: PurchaseBody }>('/api/purchases', { schema: { body: purchaseBody } }, async (request, reply) => {
   const { userId, rewardId } = request.body;
   return refusable(reply, () => buyReward(userId, rewardId));
 });
 
-server.put<{ Params: Id; Body: SpendingStatusBody }>('/api/spendings/:id', { schema: { body: spendingStatusBody } }, async (request, reply) => {
+server.put<{ Params: Id; Body: PurchaseStatusBody }>('/api/purchases/:id', { schema: { body: purchaseStatusBody } }, async (request, reply) => {
   const { id } = request.params;
   const { status } = request.body;
-  return refusable(reply, () => resolveSpending(id, status));
+  return refusable(reply, () => resolvePurchase(id, status));
 });
 
-// Star Transfers routes
-server.post<{ Body: TransferBody }>('/api/transfers', { schema: { body: transferBody } }, async (request, reply) => {
+// Gifts: a kid gives stars, a parent approves or rejects, the kid may cancel
+server.post<{ Body: GiftBody }>('/api/gifts', { schema: { body: giftBody } }, async (request, reply) => {
   const { fromUserId, toUserId, amount } = request.body;
   return refusable(reply, () => createGift(fromUserId, toUserId, amount));
 });
 
-server.put<{ Params: Id; Body: TransferActionBody }>('/api/transfers/:id', { schema: { body: transferActionBody } }, async (request, reply) => {
+server.put<{ Params: Id; Body: GiftActionBody }>('/api/gifts/:id', { schema: { body: giftActionBody } }, async (request, reply) => {
   const { id } = request.params;
   const { action } = request.body;
   return refusable(reply, () => resolveGift(id, action));
@@ -398,7 +398,7 @@ server.post<{ Params: Id; Body: LessonStepBody }>('/api/lessons/:id/step', { sch
 server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/restart', { schema: { body: userBody } }, async (request, reply) =>
   lessonRoute(reply, () => restartLesson(request.params.id, request.body.userId)));
 
-// Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this routine assignment, flow or 'alarm', now.
+// Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this kid's routine, flow or 'alarm', now.
 // It answers triggerAction's result ({ skipped, runningId } when the kid is already in a routine).
 // Simulating a minute, every schedule due in it, is POST /api/debug/time.
 server.post<{ Body: PushBody }>('/api/hooks/push', { schema: { body: pushBody } }, async (request, reply) => {
@@ -409,19 +409,19 @@ server.post<{ Body: PushBody }>('/api/hooks/push', { schema: { body: pushBody } 
 
 // What kids do on a running routine or flow (see "ROUTINES AND FLOWS ON SCREEN" in db.ts).
 // Each is idempotent, so two devices reporting the same action is harmless.
-server.post('/api/executions/:executionId/tasks/:taskId/complete', async (request, reply) => {
-  const { executionId, taskId } = request.params as { executionId: string, taskId: string };
-  const result = completeTask(executionId, taskId);
+server.post('/api/routine-runs/:runId/tasks/:taskId/complete', async (request, reply) => {
+  const { runId, taskId } = request.params as { runId: string, taskId: string };
+  const result = completeTask(runId, taskId);
   return result.success ? result : reply.code(409).send(result);
 });
 
-// A parent's «Τέλος» on /parent sends { by: 'parent' } (#63): the same close, and her lane says so.
-server.post<{ Body: CloseBody }>('/api/executions/:executionId/close', {
+// A parent's close on /parent (Σήμερα) sends { by: 'parent' } (#63): the same close, and her lane says so.
+server.post<{ Body: CloseBody }>('/api/routine-runs/:runId/close', {
   schema: { body: closeBody },
   preValidation: async (request) => { request.body ??= {}; }, // no body at all: the kids' close, as before
 }, async (request) => {
-  const { executionId } = request.params as { executionId: string };
-  return { success: closeRoutine(executionId, request.body.by) };
+  const { runId } = request.params as { runId: string };
+  return { success: closeRoutine(runId, request.body.by) };
 });
 
 server.post('/api/flow-runs/:runId/steps/:stepIndex/dismiss', async (request) => {

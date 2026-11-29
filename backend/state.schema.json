@@ -3,7 +3,7 @@
   "title": "State Schema",
   "description": "Schema for state.json runtime state file",
   "type": "object",
-  "required": ["userStars", "routineExecutions", "taskExecutions", "spendings", "exerciseSessions"],
+  "required": ["userStars", "routineRuns", "routineRunTasks", "purchases", "exerciseSessions"],
   "additionalProperties": false,
   "properties": {
     "exerciseSessions": {
@@ -73,9 +73,9 @@
         }
       }
     },
-    "starTransfers": {
+    "gifts": {
       "type": "array",
-      "description": "History of star transfers between users",
+      "description": "Gifts: stars a kid gives another kid, held until a parent approves (GLOSSARY.md: Gift)",
       "items": {
         "type": "object",
         "required": ["id", "fromUserId", "toUserId", "amount", "createdAt", "status"],
@@ -84,7 +84,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the transfer"
+            "description": "UUID of the gift"
           },
           "fromUserId": {
             "type": "string",
@@ -97,20 +97,20 @@
           "amount": {
             "type": "integer",
             "minimum": 1,
-            "description": "Number of stars to transfer"
+            "description": "Number of stars given"
           },
           "createdAt": {
             "type": "string",
-            "description": "ISO timestamp when transfer was requested"
+            "description": "ISO timestamp when the gift was made"
           },
           "status": {
             "type": "string",
             "enum": ["pending", "approved", "rejected", "cancelled"],
-            "description": "Current status of the transfer"
+            "description": "Current status of the gift"
           },
           "resolvedAt": {
             "type": "string",
-            "description": "ISO timestamp when transfer was resolved (approved/rejected/cancelled)"
+            "description": "ISO timestamp when the gift was decided (approved/rejected/cancelled)"
           }
         }
       }
@@ -185,9 +185,9 @@
       },
       "additionalProperties": false
     },
-    "routineExecutions": {
+    "routineRuns": {
       "type": "array",
-      "description": "History of routine execution sessions",
+      "description": "Routine runs: every go at a kid's routine, from its start to its close (GLOSSARY.md: Routine run)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "routineId", "startedAt", "totalStars"],
@@ -196,7 +196,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the execution"
+            "description": "UUID of the run"
           },
           "userId": {
             "type": "string",
@@ -205,6 +205,10 @@
           "routineId": {
             "type": "string",
             "description": "Reference to routine ID"
+          },
+          "kidRoutineId": {
+            "type": "string",
+            "description": "The kid's routine it was started as (absent on runs from before #146 slice 3)"
           },
           "startedAt": {
             "type": "string",
@@ -222,23 +226,23 @@
         }
       }
     },
-    "taskExecutions": {
+    "routineRunTasks": {
       "type": "array",
-      "description": "History of individual task completions",
+      "description": "The tasks done in each routine run",
       "items": {
         "type": "object",
-        "required": ["id", "executionId", "taskId", "duration", "isOnTime", "completedAt"],
+        "required": ["id", "runId", "taskId", "duration", "isOnTime", "completedAt"],
         "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the task execution"
+            "description": "UUID of the task done"
           },
-          "executionId": {
+          "runId": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "Reference to routine execution ID"
+            "description": "Reference to the routine run's ID"
           },
           "taskId": {
             "type": "string",
@@ -260,9 +264,9 @@
         }
       }
     },
-    "spendings": {
+    "purchases": {
       "type": "array",
-      "description": "History of reward redemptions",
+      "description": "Purchases: rewards a kid bought, waiting for a parent to hand them over (GLOSSARY.md: Purchase)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "rewardId", "cost", "createdAt", "status"],
@@ -271,7 +275,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the spending"
+            "description": "UUID of the purchase"
           },
           "userId": {
             "type": "string",
@@ -293,7 +297,7 @@
           "status": {
             "type": "string",
             "enum": ["pending", "done", "revoked"],
-            "description": "Current status of the spending"
+            "description": "Current status of the purchase"
           },
           "resolvedAt": {
             "type": "string",

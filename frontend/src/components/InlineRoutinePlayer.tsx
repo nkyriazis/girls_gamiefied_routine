@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { type User, type Routine, type RoutineRun } from '@shared/types';
+import { type User, type KidRoutine, type RoutineRunOnScreen } from '@shared/types';
 import { RewardOverlay } from './RewardOverlay';
 import { useAppSounds } from '../hooks/useAppSounds';
 import { api } from '../api';
@@ -10,8 +10,8 @@ import { sfx, sound } from '../sound/sfx';
 
 interface InlineRoutinePlayerProps {
   user: User;
-  routine: Routine;
-  run: RoutineRun; // server state: current task, when it started, whether all are done
+  routine: KidRoutine;
+  run: RoutineRunOnScreen; // server state: current task, when it started, whether all are done
   onClose: () => void; // reward shown, or the kid pressed ✕ and said «Ναι»
 }
 
@@ -35,7 +35,7 @@ export const InlineRoutinePlayer: React.FC<InlineRoutinePlayerProps> = ({
   const currentTaskIndex = run.taskIndex;
   const currentTask = routine?.tasks[currentTaskIndex];
   const totalTasks = routine?.tasks.length || 0;
-  const isCompleted = !!run.finishedAt;
+  const isCompleted = !!run.completedAt;
 
   // The countdown runs from the server's task start, so every device (and a
   // reloaded one) shows the same time.
@@ -58,11 +58,11 @@ export const InlineRoutinePlayer: React.FC<InlineRoutinePlayerProps> = ({
     onCloseRef.current = onClose;
   });
   useEffect(() => {
-    if (!run.finishedAt) return;
+    if (!run.completedAt) return;
     playComplete();
-    const timeout = setTimeout(() => onCloseRef.current(), Math.max(0, REWARD_MS - (Date.now() - Date.parse(run.finishedAt))));
+    const timeout = setTimeout(() => onCloseRef.current(), Math.max(0, REWARD_MS - (Date.now() - Date.parse(run.completedAt))));
     return () => clearTimeout(timeout);
-  }, [run.finishedAt, playComplete]);
+  }, [run.completedAt, playComplete]);
 
   const handleNextTask = async () => {
     if (!currentTask) return;

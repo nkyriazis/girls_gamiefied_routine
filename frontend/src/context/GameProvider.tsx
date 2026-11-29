@@ -26,15 +26,15 @@ const EMPTY_STATE: AppState = {
     build: 'dev',
     config: {
         schemaVersion: DATA_SCHEMA_VERSION,
-        users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
+        users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [],
         flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
     },
     configVersion: { data: '', exercises: '' },
     configError: null,
     configWarnings: [],
     users: [],
-    spendings: [],
-    starTransfers: [],
+    purchases: [],
+    gifts: [],
     deedInstances: [],
     exerciseSessions: [],
     exerciseAssignments: [],

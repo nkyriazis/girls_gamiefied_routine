@@ -1,6 +1,6 @@
 import type {
   ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
-  ExerciseSession, HistoryPage, Spending, StarTransfer, StateSnapshot, TriggerResult
+  ExerciseSession, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
@@ -78,25 +78,25 @@ export const api = {
   pushNow: (id: string) => post<TriggerResult>('/hooks/push', { id }, 'Failed to push'),
 
   // Running routines and flows: report what the kid did; the server moves them on.
-  completeTask: (executionId: string, taskId: string) =>
-    post<{ success: boolean, starsAwarded: number }>(`/executions/${executionId}/tasks/${taskId}/complete`, {}, 'Failed to complete task'),
-  closeRoutine: (executionId: string) => post(`/executions/${executionId}/close`, {}, 'Failed to close routine'),
-  // A parent's «Τέλος» on /parent (#63): the same close; the kids' screens hear it was a parent's
-  endRoutine: (executionId: string) => post(`/executions/${executionId}/close`, { by: 'parent' }, 'Failed to end routine'),
+  completeTask: (runId: string, taskId: string) =>
+    post<{ success: boolean, starsAwarded: number }>(`/routine-runs/${runId}/tasks/${taskId}/complete`, {}, 'Failed to complete task'),
+  // Close a routine (GLOSSARY.md: Close): the kids' ✕ or reward, or a parent from Σήμερα (#63), the same close;
+  // the kids' screens hear it was a parent's
+  closeRoutine: (runId: string, by?: 'parent') => post(`/routine-runs/${runId}/close`, by ? { by } : {}, 'Failed to close routine'),
   dismissAlarm: (runId: string, stepIndex: number) => post(`/flow-runs/${runId}/steps/${stepIndex}/dismiss`, {}, 'Failed to dismiss alarm'),
 
   // Stars and rewards
   adjustStars: (userId: string, amount: number) =>
     post<{ success: boolean, newTotal: number }>(`/users/${userId}/stars`, { amount }, 'Failed to change stars'),
-  spendStars: (userId: string, rewardId: string) => post<Spending>('/spendings', { userId, rewardId }, 'Failed to spend stars'),
-  markSpendingDone: (id: string) => put<Spending>(`/spendings/${id}`, { status: 'done' }, 'Failed to update spending'),
-  revokeSpending: (id: string) => put<Spending>(`/spendings/${id}`, { status: 'revoked' }, 'Failed to revoke spending'),
+  buyReward: (userId: string, rewardId: string) => post<Purchase>('/purchases', { userId, rewardId }, 'Failed to buy the reward'),
+  handOverPurchase: (id: string) => put<Purchase>(`/purchases/${id}`, { status: 'done' }, 'Failed to hand over the purchase'),
+  revokePurchase: (id: string) => put<Purchase>(`/purchases/${id}`, { status: 'revoked' }, 'Failed to revoke the purchase'),
 
-  createTransfer: (fromUserId: string, toUserId: string, amount: number) =>
-    post<StarTransfer>('/transfers', { fromUserId, toUserId, amount }, 'Failed to create transfer'),
-  approveTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'approve' }, 'Failed to approve transfer'),
-  rejectTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'reject' }, 'Failed to reject transfer'),
-  cancelTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'cancel' }, 'Failed to cancel transfer'),
+  createGift: (fromUserId: string, toUserId: string, amount: number) =>
+    post<Gift>('/gifts', { fromUserId, toUserId, amount }, 'Failed to make the gift'),
+  approveGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'approve' }, 'Failed to approve the gift'),
+  rejectGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'reject' }, 'Failed to reject the gift'),
+  cancelGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'cancel' }, 'Failed to cancel the gift'),
 
   // What was decided, newest first: the first page, or the one after `before` (a page's `next`)
   history: (before: string | null, userId: string | null) =>

@@ -20,7 +20,7 @@ type Saving<T> =
 
 type Props<T extends { id: string }> = Saving<T> & {
     title: string;
-    addLabel: string; // "Νέο δώρο"
+    addLabel: string; // "Νέα ανταμοιβή"
     empty: string;
     items: T[];
     create: () => T;

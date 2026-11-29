@@ -11,7 +11,7 @@ tools/evidence/record.sh .evidence/52/before.mjs                          # play
 
 `dev.sh` helpers (`dev/*.js`) change the dev database only: `problem <kid> <exerciseId>` sets a kid's problem
 for today, fresh; `exercise <kid> <exerciseId>` puts any pool item in the slot of its category
-(maths, language), fresh; `plain` makes today's plain exercises fresh; `clear-runs` takes flows and routines off screen;
+(maths, language), fresh; `plain` makes today's plain exercises fresh; `clear-runs` takes flows and routines off screen (their places go, as a close does; the routine runs stay in `routine_runs` as history);
 `stars u1 100 u2 20` sets balances and clears those kids' pending gifts and rewards; `game u1,u2 math-mc-1,lang-tf-1`
 starts a group game (📚) with those questions in one round, alone: every other game, running or finished, is removed.
 `history 120` adds a busy family's purchases and gifts decided 31 to 120 days ago, older than STATE's window

@@ -9,7 +9,7 @@ import { tempDir } from './helpers';
 // the dev stack and local images, which never reload).
 const dir = tempDir();
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify({
-  users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
+  schemaVersion: 3, users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [],
   settings: { timezone: 'Europe/Athens' }
 }));
 writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));

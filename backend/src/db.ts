@@ -2,9 +2,9 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import {
-  AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineExecution, RoutineRun, Exercise, ExerciseAnswer, ExerciseAssignment,
+  AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineRun, RoutineRunOnScreen, Exercise, ExerciseAnswer, ExerciseAssignment,
   ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
-  Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Spending, StarTransfer, StateSnapshot, ActionLog, TriggerResult, User
+  Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Purchase, Gift, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
 import { calcSlip, checkCalc, checkPaint, storyWords, targetsFromMarks, type CalcLine } from '../../shared/problems';
@@ -59,13 +59,13 @@ export async function appState(): Promise<AppState> {
     configError: configError(),
     configWarnings: configWarnings(),
     users: usersView(),
-    spendings: recentSpendings(),
-    starTransfers: recentTransfers(),
+    purchases: recentPurchases(),
+    gifts: recentGifts(),
     deedInstances: getDeedsWithInstances().instances,
     exerciseSessions: exerciseSessionsOnScreen(),
     exerciseAssignments: await todaysAssignments(),
     flowRuns: flowRunsView(),
-    routineRuns: routineRunsView(),
+    routineRuns: runsOnScreen(),
     helpSeen: store.helpSeen.all().map(h => h.id),
     lessons: lessonSummaries(),
     lessonRuns: lessonRuns()
@@ -99,27 +99,27 @@ function simpleCronToTime(cron: string): string | undefined {
   return undefined;
 }
 
-// Cron of the schedule that starts a routine assignment: directly, or via a flow that runs it.
-function assignmentCron(assignmentId: string): string | null {
+// Cron of the schedule that starts a kid's routine: directly, or via a flow that runs it.
+function kidRoutineCron(kidRoutineId: string): string | null {
   const { schedules, flows } = config();
-  const direct = schedules.find(s => s.type === 'routine' && s.targetId === assignmentId);
+  const direct = schedules.find(s => s.type === 'routine' && s.targetId === kidRoutineId);
   if (direct) return direct.cron;
 
   const triggeringFlow = flows.find(f => f.steps.some(step =>
-    (step.type === 'routine' && step.routineId === assignmentId) ||
-    (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.routineId === assignmentId))
+    (step.type === 'routine' && step.kidRoutineId === kidRoutineId) ||
+    (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.kidRoutineId === kidRoutineId))
   ));
   if (!triggeringFlow) return null;
   return schedules.find(s => s.type === 'flow' && s.targetId === triggeringFlow.id)?.cron ?? null;
 }
 
-/** The tasks of a routine assignment, in order, with their durations. */
-function assignmentTasks(assignmentId: string): (ConfigTask & { durationSeconds: number })[] {
-  const { routineAssignments, routineTasks, tasks } = config();
-  const assignment = routineAssignments.find(a => a.id === assignmentId);
-  if (!assignment) return [];
+/** The tasks of a kid's routine, in order, with their durations. */
+function kidRoutineTasks(kidRoutineId: string): (ConfigTask & { durationSeconds: number })[] {
+  const { kidRoutines, routineTasks, tasks } = config();
+  const kidRoutine = kidRoutines.find(k => k.id === kidRoutineId);
+  if (!kidRoutine) return [];
   return routineTasks
-    .filter(rt => rt.routineId === assignment.routineId)
+    .filter(rt => rt.routineId === kidRoutine.routineId)
     .sort((a, b) => a.order - b.order)
     .flatMap(rt => {
       const task = tasks.find(t => t.id === rt.taskId);
@@ -127,27 +127,27 @@ function assignmentTasks(assignmentId: string): (ConfigTask & { durationSeconds:
     });
 }
 
-/** Config users with their balance, what of it is available, and their assigned routines, as clients render them. */
+/** Config users with their balance, what of it is available, and their kid's routines, as clients render them. */
 export function usersView(): User[] {
-  const { routineAssignments, routines } = config();
+  const { kidRoutines, routines } = config();
 
   return usersWithStars().map(user => ({
     ...user,
     available: getAvailableBalance(user.id),
-    routines: routineAssignments
-      .filter(a => a.userId === user.id)
-      .flatMap(assignment => {
-        const routine = routines.find(r => r.id === assignment.routineId);
+    kidRoutines: kidRoutines
+      .filter(k => k.userId === user.id)
+      .flatMap(kidRoutine => {
+        const routine = routines.find(r => r.id === kidRoutine.routineId);
         if (!routine) return [];
-        const cronExpression = assignmentCron(assignment.id) ?? undefined;
+        const cronExpression = kidRoutineCron(kidRoutine.id) ?? undefined;
         return [{
-          id: assignment.id,
+          id: kidRoutine.id,
           title: routine.title,
           scheduleTime: cronExpression ? simpleCronToTime(cronExpression) : undefined,
           cronExpression,
-          themeColor: assignment.themeColor || routine.themeColor,
+          themeColor: routine.themeColor,
           icon: routine.icon,
-          tasks: assignmentTasks(assignment.id)
+          tasks: kidRoutineTasks(kidRoutine.id)
             .map(t => ({ id: t.id, title: t.title, icon: t.icon, durationSeconds: t.durationSeconds }))
         }];
       })
@@ -240,21 +240,21 @@ export function logConfigReload(change: ConfigChange | null, { startup = false }
 const ALARM_ONLY: FlowStep[] = [{ type: 'alarm', props: { sound: 'melody' } }];
 
 /**
- * Start a routine assignment or a flow (schedule, push hook); 'alarm' shows
- * a plain alarm, always, even with an assignment or a flow of that id (#121;
+ * Start a kid's routine or a flow (schedule, push hook); 'alarm' shows
+ * a plain alarm, always, even with a kid's routine or a flow of that id (#121;
  * the config checks warn about one). A user already in a routine keeps it; a
  * running flow restarts. A flow that ended at once started nothing on screen
  * (its routines busy or done today, or a cycle refused: `cycle`).
  */
 export function triggerAction(id: string, source: string = 'unknown'): TriggerResult | null {
-  const { routineAssignments, flows } = config();
+  const { kidRoutines, flows } = config();
   return store.transaction(() => {
-    if (id !== 'alarm' && routineAssignments.some(a => a.id === id)) {
+    if (id !== 'alarm' && kidRoutines.some(k => k.id === id)) {
       const run = startRoutine(id);
       logAction(run.started ? 'TRIGGER_ROUTINE' : 'TRIGGER_ROUTINE_SKIPPED', { id, source, runId: run.id });
       return run.started
-        ? { success: true, type: 'assignment', id }
-        : { success: true, skipped: true, type: 'assignment', id, runningId: run.id };
+        ? { success: true, type: 'routine', id }
+        : { success: true, skipped: true, type: 'routine', id, runningId: run.id };
     }
     const steps = id === 'alarm' ? ALARM_ONLY : flows.find(f => f.id === id)?.steps;
     if (steps) {
@@ -273,33 +273,34 @@ export function triggerAction(id: string, source: string = 'unknown'): TriggerRe
 // A user has at most one routine on screen. A flow doesn't start a routine she
 // already finished today (#58); started by itself (push, its own schedule,
 // «Ξεκίνα τώρα» on the routine), it starts again.
-function startRoutine(assignmentId: string, flowRunId?: string): { started: boolean; id: string } {
-  const assignment = config().routineAssignments.find(a => a.id === assignmentId);
-  if (!assignment) return { started: false, id: '' };
-  closeStaleRoutines(assignment.userId);
-  const [running] = store.routineRuns.all('userId = ?', assignment.userId);
+function startRoutine(kidRoutineId: string, flowRunId?: string): { started: boolean; id: string } {
+  const kidRoutine = config().kidRoutines.find(k => k.id === kidRoutineId);
+  if (!kidRoutine) return { started: false, id: '' };
+  const { userId, routineId } = kidRoutine;
+  closeStaleRoutines(userId);
+  const [running] = runsOnScreen('userId = ?', userId);
   if (running) return { started: false, id: running.id };
   if (flowRunId) {
-    const done = finishedToday(assignment.userId, assignment.routineId);
+    const done = finishedToday(userId, routineId);
     if (done) {
-      logAction('FLOW_ROUTINE_SKIPPED', { assignmentId, userId: assignment.userId, flowRunId, reason: 'done-today', executionId: done.id });
+      logAction('FLOW_ROUTINE_SKIPPED', { kidRoutineId, userId, flowRunId, reason: 'done-today', runId: done.id });
       return { started: false, id: done.id };
     }
   }
 
   const now = new Date().toISOString();
   const id = randomUUID();
-  store.routineExecutions.put({ id, userId: assignment.userId, routineId: assignment.routineId, startedAt: now, totalStars: 0 });
-  store.routineRuns.put({ id, userId: assignment.userId, routineId: assignmentId, taskIndex: 0, taskStartedAt: now, flowRunId });
+  store.routineRuns.put({ id, userId, routineId, kidRoutineId, startedAt: now, totalStars: 0 });
+  store.routineRunPlaces.put({ id, taskIndex: 0, taskStartedAt: now, flowRunId });
   return { started: true, id };
 }
 
-// Her execution of a routine (the routine's id, not the assignment's) started today
+// Her run of a routine (the routine's id, not the kid's routine's: any kid's routine of it) started today
 // in settings.timezone, as closeStaleRoutines counts days, and finished (every task done).
 // A start she left with ✕ doesn't count. The latest, if she did it more than once.
-function finishedToday(userId: string, routineId: string): RoutineExecution | undefined {
+function finishedToday(userId: string, routineId: string): RoutineRun | undefined {
   const timezone = config().settings?.timezone || 'Europe/Athens';
-  const done = store.routineExecutions.all(
+  const done = store.routineRuns.all(
     'userId = ? AND routineId = ? AND completedAt IS NOT NULL AND startedAt >= ?',
     userId, routineId, dayStart(timezone));
   return done[done.length - 1];
@@ -340,11 +341,11 @@ function enterStep(run: FlowRun, stepIndex: number): void {
   store.flowRuns.put({ ...run, stepIndex, stepStartedAt: new Date().toISOString() });
   if (step.type === 'alarm') return; // waits for dismissAlarm
 
-  const actions = step.type === 'routine' ? [{ type: 'routine' as const, routineId: step.routineId }] : step.actions;
+  const actions = step.type === 'routine' ? [step] : step.actions;
   starting.add(run.id);
   try {
     for (const action of actions) {
-      if (action.type === 'routine') startRoutine(action.routineId, run.id);
+      if (action.type === 'routine') startRoutine(action.kidRoutineId, run.id);
       else if (startingFlows.includes(action.flowId)) {
         cyclesRefused++;
         const chain = [...startingFlows.slice(startingFlows.indexOf(action.flowId)), action.flowId];
@@ -375,7 +376,7 @@ function endFlow(run: FlowRun): void {
 function childClosed(runId: string): void {
   const run = store.flowRuns.get(runId);
   if (!run || starting.has(runId) || run.steps[run.stepIndex]?.type === 'alarm') return;
-  const waiting = store.routineRuns.all('flowRunId = ?', runId).length + store.flowRuns.all('parentRunId = ?', runId).length;
+  const waiting = store.routineRunPlaces.all('flowRunId = ?', runId).length + store.flowRuns.all('parentRunId = ?', runId).length;
   if (waiting === 0) enterStep(run, run.stepIndex + 1);
 }
 
@@ -413,23 +414,25 @@ export function dismissAlarm(runId: string, stepIndex: number): boolean {
 }
 
 /**
- * A routine left the screen (reward shown, or the kid pressed ✕), or a parent ended it from
- * /parent («Τέλος», #63): the same close, and the kids' screens hear it was a parent's, so her
- * lane says so instead of just vanishing. Repeats are no-ops.
+ * Close a routine (GLOSSARY.md: Close): it leaves the screen (reward shown, or the kid pressed ✕), or a
+ * parent closes it from /parent (Σήμερα, #63): the same close, and the kids' screens hear it was a
+ * parent's, so her lane says so instead of just vanishing. Repeats are no-ops.
  */
 export function closeRoutine(runId: string, by: 'kid' | 'parent' = 'kid'): boolean {
   const run = store.transaction(() => {
-    const run = store.routineRuns.get(runId);
-    if (run) endRoutine(run, 'ROUTINE_CLOSED');
+    const [run] = runsOnScreen('id = ?', runId);
+    if (run) closeRun(run, 'ROUTINE_CLOSED');
     return run;
   });
-  if (run && by === 'parent' && !run.finishedAt) sync.notify({ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId, userId: run.userId, routineId: run.routineId } });
+  if (run && by === 'parent' && !run.completedAt) sync.notify({ type: 'ROUTINE_CLOSED_BY_PARENT', payload: { runId, userId: run.userId, kidRoutineId: run.kidRoutineId } });
   return !!run;
 }
 
-function endRoutine(run: Omit<RoutineRun, 'totalStars'>, logType: string): void {
-  store.routineRuns.deleteWhere('id = ?', run.id);
-  logAction(logType, { runId: run.id, userId: run.userId, finished: !!run.finishedAt });
+// The close itself, by the kid, a parent or the day's end: the run leaves the screen (its place goes) and
+// stays as history, and the flow waiting for it moves on.
+function closeRun(run: RoutineRunOnScreen, logType: string): void {
+  store.routineRunPlaces.deleteWhere('id = ?', run.id);
+  logAction(logType, { runId: run.id, userId: run.userId, finished: !!run.completedAt });
   if (run.flowRunId) childClosed(run.flowRunId);
 }
 
@@ -442,12 +445,9 @@ export function closeStaleRoutines(userId?: string): number {
   return store.transaction(() => {
     const timezone = config().settings?.timezone || 'Europe/Athens';
     const today = localDateStr(timezone);
-    const runs = userId ? store.routineRuns.all('userId = ?', userId) : store.routineRuns.all();
-    const stale = runs.filter(run => {
-      const startedAt = store.routineExecutions.get(run.id)?.startedAt ?? run.taskStartedAt;
-      return localDateStr(timezone, new Date(startedAt)) < today;
-    });
-    stale.forEach(run => endRoutine(run, 'ROUTINE_CLOSED_STALE'));
+    const runs = userId ? runsOnScreen('userId = ?', userId) : runsOnScreen();
+    const stale = runs.filter(run => localDateStr(timezone, new Date(run.startedAt)) < today);
+    stale.forEach(run => closeRun(run, 'ROUTINE_CLOSED_STALE'));
     return stale.length;
   });
 }
@@ -463,16 +463,16 @@ function flowRunsView(): FlowRun[] {
  * sub-flows, up to the next alarm (it has its own), in config order. Empty: everyone.
  */
 function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
-  const { users, routineAssignments, flows } = config();
+  const { users, kidRoutines, flows } = config();
   const kids = new Set<string>();
   const seen = new Set<string>(); // sub-flows walked, so a flow that starts itself ends
   const walk = (steps: readonly FlowStep[], from: number): void => {
     for (const step of steps.slice(from)) {
       if (step.type === 'alarm') return;
-      const actions = step.type === 'routine' ? [{ type: 'routine' as const, routineId: step.routineId }] : step.actions;
+      const actions = step.type === 'routine' ? [step] : step.actions;
       for (const action of actions) {
         if (action.type === 'routine') {
-          const userId = routineAssignments.find(a => a.id === action.routineId)?.userId;
+          const userId = kidRoutines.find(k => k.id === action.kidRoutineId)?.userId;
           if (userId) kids.add(userId);
         } else if (!seen.has(action.flowId)) {
           seen.add(action.flowId);
@@ -486,9 +486,18 @@ function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
   return users.map(u => u.id).filter(id => kids.has(id));
 }
 
-/** Routine runs as clients render them, with the stars earned so far. */
-function routineRunsView(): RoutineRun[] {
-  return store.routineRuns.all().map(run => ({ ...run, totalStars: store.routineExecutions.get(run.id)?.totalStars ?? 0 }));
+/**
+ * The routine runs on screen (each with its place), in the order they came on screen, optionally only those
+ * matching an SQL condition on routine_runs (`userId = ?`, `id = ?`). What clients render (AppState.routineRuns).
+ */
+export function runsOnScreen(where = '1', ...params: (string | number)[]): RoutineRunOnScreen[] {
+  const places = new Map(store.routineRunPlaces.all().map(p => [p.id, p]));
+  if (!places.size) return [];
+  const runs = new Map(store.routineRuns.all(`id IN (SELECT id FROM routine_run_places) AND (${where})`, ...params).map(r => [r.id, r]));
+  return [...places.values()].flatMap(({ id, ...place }) => {
+    const run = runs.get(id);
+    return run?.kidRoutineId ? [{ ...run, kidRoutineId: run.kidRoutineId, ...place }] : [];
+  });
 }
 
 export type TaskCompletion =
@@ -502,10 +511,9 @@ export type TaskCompletion =
  */
 export function completeTask(runId: string, taskId: string): TaskCompletion {
   return store.transaction(() => {
-    const run = store.routineRuns.get(runId);
-    const execution = store.routineExecutions.get(runId);
-    if (!run || !execution || run.finishedAt) return { success: false, error: 'Routine is not running' };
-    const tasks = assignmentTasks(run.routineId);
+    const [run] = runsOnScreen('id = ?', runId);
+    if (!run || run.completedAt) return { success: false, error: 'Routine is not running' };
+    const tasks = kidRoutineTasks(run.kidRoutineId);
     const task = tasks[run.taskIndex];
     if (!task || task.id !== taskId) return { success: false, error: 'Not the current task' };
 
@@ -513,22 +521,19 @@ export function completeTask(runId: string, taskId: string): TaskCompletion {
     const duration = Math.round((now.getTime() - new Date(run.taskStartedAt).getTime()) / 1000);
     const isOnTime = duration <= task.durationSeconds;
     const stars = isOnTime ? (task.stars || 0) : (task.lateStars ?? 0);
-    store.taskExecutions.put({ id: randomUUID(), executionId: runId, taskId, duration, isOnTime, completedAt: now.toISOString() });
+    store.routineRunTasks.put({ id: randomUUID(), runId, taskId, duration, isOnTime, completedAt: now.toISOString() });
     const last = run.taskIndex + 1 >= tasks.length;
-    store.routineExecutions.put({
-      ...execution, totalStars: (execution.totalStars || 0) + stars, ...(last ? { completedAt: now.toISOString() } : {})
-    });
-    store.routineRuns.put(last
-      ? { ...run, finishedAt: now.toISOString() }
-      : { ...run, taskIndex: run.taskIndex + 1, taskStartedAt: now.toISOString() });
-    if (stars > 0) awardStars(execution.userId, stars);
-    logAction('TASK_COMPLETE', { executionId: runId, taskId, starsAwarded: stars, userId: execution.userId, duration, isOnTime });
+    const { taskIndex, taskStartedAt, flowRunId, ...stored } = run;
+    store.routineRuns.put({ ...stored, totalStars: (run.totalStars || 0) + stars, ...(last ? { completedAt: now.toISOString() } : {}) });
+    if (!last) store.routineRunPlaces.put({ id: runId, taskIndex: taskIndex + 1, taskStartedAt: now.toISOString(), flowRunId });
+    if (stars > 0) awardStars(run.userId, stars);
+    logAction('TASK_COMPLETE', { runId, taskId, starsAwarded: stars, userId: run.userId, duration, isOnTime });
     return { success: true, starsAwarded: stars };
   });
 }
 
 // ============================================
-// STARS, SPENDINGS, TRANSFERS
+// STARS, PURCHASES, GIFTS
 // ============================================
 
 function byNewest(a: { createdAt: string }, b: { createdAt: string }) {
@@ -540,16 +545,16 @@ function byNewest(a: { createdAt: string }, b: { createdAt: string }) {
 // rewards by id. Both read their whole table (no index on the time): fine at a family's rate.
 const historyCutoff = () => new Date(Date.now() - HISTORY_DAYS * 864e5).toISOString();
 
-export function recentSpendings(): Spending[] {
-  return store.spendings.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ? OR id IN (
+export function recentPurchases(): Purchase[] {
+  return store.purchases.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ? OR id IN (
       SELECT id FROM (
         SELECT id, ROW_NUMBER() OVER (PARTITION BY userId ORDER BY COALESCE(resolvedAt, createdAt) DESC, id DESC) AS n
-        FROM spendings WHERE status = 'done'
+        FROM purchases WHERE status = 'done'
       ) WHERE n <= ?)`, historyCutoff(), LAST_REWARDS_GIVEN).sort(byNewest);
 }
 
-export function recentTransfers(): StarTransfer[] {
-  return store.starTransfers.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ?`, historyCutoff()).sort(byNewest);
+export function recentGifts(): Gift[] {
+  return store.gifts.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ?`, historyCutoff()).sort(byNewest);
 }
 
 export const HISTORY_PAGE = 30;
@@ -557,7 +562,7 @@ export const HISTORY_PAGE = 30;
 // The cursor of a page: the last entry's time and id ("<at>|<id>"); the next page starts below it.
 const cursorOf = (e: HistoryEntry) => `${e.at}|${entryId(e)}`;
 const entryId = (e: HistoryEntry) =>
-  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'deed' ? e.instance : e.assignment).id;
+  (e.kind === 'purchase' ? e.purchase : e.kind === 'gift' ? e.gift : e.kind === 'deed' ? e.instance : e.assignment).id;
 const newestFirst = (a: HistoryEntry, b: HistoryEntry) =>
   a.at !== b.at ? (a.at < b.at ? 1 : -1) : entryId(a) < entryId(b) ? 1 : entryId(a) > entryId(b) ? -1 : 0;
 
@@ -577,10 +582,10 @@ export async function history({ before, limit = HISTORY_PAGE, userId }: { before
     return table.all(`id IN (SELECT id FROM ${table.name} WHERE ${where} ORDER BY ${time} DESC, id DESC LIMIT ?)`, ...params);
   };
   const entries: HistoryEntry[] = [
-    ...page(store.spendings, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', 'userId = ?')
-      .map(spending => ({ kind: 'spending' as const, at: spending.resolvedAt ?? spending.createdAt, spending })),
-    ...page(store.starTransfers, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', '? IN (fromUserId, toUserId)')
-      .map(transfer => ({ kind: 'transfer' as const, at: transfer.resolvedAt ?? transfer.createdAt, transfer })),
+    ...page(store.purchases, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', 'userId = ?')
+      .map(purchase => ({ kind: 'purchase' as const, at: purchase.resolvedAt ?? purchase.createdAt, purchase })),
+    ...page(store.gifts, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', '? IN (fromUserId, toUserId)')
+      .map(gift => ({ kind: 'gift' as const, at: gift.resolvedAt ?? gift.createdAt, gift })),
     ...page(store.deedInstances, "status IN ('confirmed', 'rejected')", 'COALESCE(confirmedAt, rejectedAt, availableAt)', 'claimedBy = ?')
       .map(instance => ({ kind: 'deed' as const, at: instance.confirmedAt ?? instance.rejectedAt ?? instance.availableAt, instance })),
     ...page(store.exerciseAssignments, "status = 'completed'", 'COALESCE(completedAt, assignedAt)', 'userId = ?')
@@ -614,7 +619,7 @@ export class StarsError extends Error {
 }
 
 function promisedStars(userId: string): number {
-  return store.starTransfers
+  return store.gifts
     .all("fromUserId = ? AND status = 'pending'", userId)
     .reduce((sum, t) => sum + t.amount, 0);
 }
@@ -626,7 +631,7 @@ export function getAvailableBalance(userId: string): number {
 
 function knownUser(userId: string): UserWithStars {
   const user = findUser(userId);
-  if (!user) throw new StarsError(404, 'User not found');
+  if (!user) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
   return user;
 }
 
@@ -668,81 +673,81 @@ export function takeStars(userId: string, amount: number): { success: boolean; n
 }
 
 /** A kid buys a reward: it waits for a parent (pending) and is paid now from her available stars. */
-export function buyReward(userId: string, rewardId: string): Spending {
+export function buyReward(userId: string, rewardId: string): Purchase {
   const user = findUser(userId);
   const reward = config().rewards.find(r => r.id === rewardId);
-  if (!user || !reward) throw new StarsError(404, 'User or Reward not found');
-  const spending: Spending = {
+  if (!user || !reward) throw new StarsError(404, 'Δεν βρέθηκε το παιδί ή η ανταμοιβή');
+  const purchase: Purchase = {
     id: randomUUID(), userId, rewardId, cost: reward.cost, createdAt: new Date().toISOString(), status: 'pending'
   };
   const newBalance = store.transaction(() => {
     const balance = spendAvailable(user, reward.cost);
-    store.spendings.put(spending);
+    store.purchases.put(purchase);
     return balance;
   });
-  logAction('SPEND_STARS', { userId, rewardId, cost: reward.cost, newBalance });
-  return spending;
+  logAction('PURCHASE_MADE', { userId, rewardId, cost: reward.cost, newBalance });
+  return purchase;
 }
 
 /** A parent marks a reward given (done) or revokes it, which refunds its stars. */
-export function resolveSpending(id: string, status: Spending['status']): Spending {
-  const spending = store.spendings.get(id);
-  if (!spending) throw new StarsError(404, 'Spending not found');
+export function resolvePurchase(id: string, status: Purchase['status']): Purchase {
+  const purchase = store.purchases.get(id);
+  if (!purchase) throw new StarsError(404, 'Η αγορά δεν βρέθηκε');
   if (status !== 'done' && status !== 'revoked') throw new StarsError(400, 'Invalid status');
-  if (spending.status === 'revoked') throw new StarsError(400, 'Spending is already revoked');
-  const updated: Spending = { ...spending, status, resolvedAt: new Date().toISOString() };
+  if (purchase.status === 'revoked') throw new StarsError(400, 'Η αγορά έχει ήδη ακυρωθεί');
+  const updated: Purchase = { ...purchase, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
-    if (status === 'revoked' && findUser(spending.userId)) addStars(spending.userId, spending.cost);
-    store.spendings.put(updated);
+    if (status === 'revoked' && findUser(purchase.userId)) addStars(purchase.userId, purchase.cost);
+    store.purchases.put(updated);
   });
-  logAction(`SPENDING_${status.toUpperCase()}`, { spendingId: id, userId: spending.userId, rewardId: spending.rewardId, cost: spending.cost });
+  logAction(`PURCHASE_${status.toUpperCase()}`, { purchaseId: id, userId: purchase.userId, rewardId: purchase.rewardId, cost: purchase.cost });
   return updated;
 }
 
 /** A kid gives stars to another: they stay hers, promised, until a parent approves or rejects. */
-export function createGift(fromUserId: string, toUserId: string, amount: number): StarTransfer {
+export function createGift(fromUserId: string, toUserId: string, amount: number): Gift {
   const from = findUser(fromUserId);
-  if (!from || !findUser(toUserId)) throw new StarsError(404, 'User not found');
-  if (fromUserId === toUserId) throw new StarsError(400, 'Cannot transfer stars to yourself');
+  if (!from || !findUser(toUserId)) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
+  if (fromUserId === toUserId) throw new StarsError(400, 'Ένα παιδί δεν δίνει αστέρια στον εαυτό του');
   if (!Number.isInteger(amount) || amount <= 0) throw new StarsError(400, 'Amount must be positive');
-  const transfer: StarTransfer = {
+  const gift: Gift = {
     id: randomUUID(), fromUserId, toUserId, amount, createdAt: new Date().toISOString(), status: 'pending'
   };
   store.transaction(() => {
     const available = getAvailableBalance(fromUserId);
     if (available < amount) throw new StarsError(400, `${from.name}: διαθέσιμα ⭐ ${available}, χρειάζονται ⭐ ${amount}`);
-    store.starTransfers.put(transfer);
+    store.gifts.put(gift);
   });
-  logAction('TRANSFER_REQUEST', { fromUserId, toUserId, amount, transferId: transfer.id });
-  return transfer;
+  logAction('GIFT_MADE', { fromUserId, toUserId, amount, giftId: gift.id });
+  return gift;
 }
 
 /** A parent approves or rejects a gift, or the kid cancels it. Approving moves the stars, if the sender still has them. */
-export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel'): StarTransfer {
-  const transfer = store.starTransfers.get(id);
-  if (!transfer) throw new StarsError(404, 'Transfer not found');
-  if (transfer.status !== 'pending') throw new StarsError(400, 'Transfer is already resolved');
+export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel'): Gift {
+  const gift = store.gifts.get(id);
+  if (!gift) throw new StarsError(404, 'Το δώρο αστεριών δεν βρέθηκε');
+  if (gift.status !== 'pending') throw new StarsError(400, 'Το δώρο αστεριών έχει ήδη αποφασιστεί');
   const outcomes = { approve: 'approved', reject: 'rejected', cancel: 'cancelled' } as const;
   const status = outcomes[action];
   if (!status) throw new StarsError(400, 'Invalid action');
   // Approving moves the stars, so both kids must still be in the config. Cancelling or rejecting
   // moves none and only releases the promise: it works for a kid who has left the config too (#47).
-  const from = findUser(transfer.fromUserId);
-  if (status === 'approved' && (!from || !findUser(transfer.toUserId))) throw new StarsError(404, 'User not found');
+  const from = findUser(gift.fromUserId);
+  if (status === 'approved' && (!from || !findUser(gift.toUserId))) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
 
-  const resolved: StarTransfer = { ...transfer, status, resolvedAt: new Date().toISOString() };
+  const resolved: Gift = { ...gift, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
     if (status === 'approved' && from) {
       // The promise was checked when the gift was made; only a whole-state write can have broken it since.
-      if (store.getStars(from.id) < transfer.amount) {
-        throw new StarsError(400, `${from.name}: δεν υπάρχουν πια ⭐ ${transfer.amount} για αυτό το δώρο`);
+      if (store.getStars(from.id) < gift.amount) {
+        throw new StarsError(400, `${from.name}: δεν υπάρχουν πια ⭐ ${gift.amount} για αυτό το δώρο`);
       }
-      addStars(transfer.fromUserId, -transfer.amount);
-      addStars(transfer.toUserId, transfer.amount);
+      addStars(gift.fromUserId, -gift.amount);
+      addStars(gift.toUserId, gift.amount);
     }
-    store.starTransfers.put(resolved);
+    store.gifts.put(resolved);
   });
-  logAction(`TRANSFER_${status.toUpperCase()}`, { transferId: id, fromUserId: transfer.fromUserId, toUserId: transfer.toUserId, amount: transfer.amount });
+  logAction(`GIFT_${status.toUpperCase()}`, { giftId: id, fromUserId: gift.fromUserId, toUserId: gift.toUserId, amount: gift.amount });
   return resolved;
 }
 
@@ -792,7 +797,7 @@ export function replaceState(state: StateSnapshot, { version, source = 'api' }: 
       // Nothing written; logged after the transaction (a throw in it would roll the entry back too)
       return { stale: current };
     }
-    const cleared = { flowRuns: store.flowRuns.count(), routineRuns: store.routineRuns.count() };
+    const cleared = { flowRuns: store.flowRuns.count(), routineRuns: store.routineRunPlaces.count() };
     store.replaceState(state);
     const after = store.snapshot();
     const kids = [...new Set([...Object.keys(before.userStars), ...Object.keys(after.userStars)])];

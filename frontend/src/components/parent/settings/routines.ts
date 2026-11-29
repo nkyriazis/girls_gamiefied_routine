@@ -1,11 +1,11 @@
-import type { ConfigRoutine, ConfigTask, DataConfig, RoutineAssignment, RoutineRun, RoutineTask } from '@shared/types';
+import type { ConfigRoutine, ConfigTask, ConfigKidRoutine, DataConfig, RoutineRunOnScreen, RoutineTask } from '@shared/types';
 import { describeCron } from '../cron.ts';
 import { asFormIcon, newId, THEME_COLORS, uniqueId } from './model.ts';
 
 // The routine and task forms (#36), as pure functions over the config.
 // A routine lives in three lists of data.json: `routines` (name, icon, colour), `routineTasks` (its tasks,
-// one row each, with an order and a duration in seconds) and `routineAssignments` (one per kid who has it;
-// schedules and flows start a kid's routine by that assignment's id). The form edits a draft of the three,
+// one row each, with an order and a duration in seconds) and `kidRoutines` (one per kid who has it; schedules
+// and flows start a kid's routine by its id). The form edits a draft of the three,
 // and a save writes them back together, changing only that routine's rows and leaving every row nobody
 // touched as it was, object for object.
 
@@ -17,24 +17,24 @@ export interface DraftTask {
 
 export interface RoutineDraft extends ConfigRoutine {
     tasks: DraftTask[]; // in order
-    kids: string[]; // user ids that have it (one assignment each)
+    kids: string[]; // user ids that have it (one kid's routine each)
 }
 
-export type RoutineLists = Pick<DataConfig, 'routines' | 'routineTasks' | 'routineAssignments'>;
+export type RoutineLists = Pick<DataConfig, 'routines' | 'routineTasks' | 'kidRoutines'>;
 
 export const DEFAULT_SECONDS = 300;
 
 const rowsOf = (config: DataConfig, routineId: string) =>
     config.routineTasks.filter(rt => rt.routineId === routineId).sort((a, b) => a.order - b.order); // stable: ties keep the file order
 
-const assignmentsOf = (config: DataConfig, routineId: string) => config.routineAssignments.filter(a => a.routineId === routineId);
+const kidRoutinesOf = (config: DataConfig, routineId: string) => config.kidRoutines.filter(k => k.routineId === routineId);
 
 export function routineDraft(config: DataConfig, routineId: string): RoutineDraft {
     const routine = config.routines.find(r => r.id === routineId) ?? { id: routineId, title: routineId, themeColor: '', icon: { type: 'emoji', value: '' } };
     return {
         ...routine,
         tasks: rowsOf(config, routineId).map(rt => ({ rtId: rt.id, taskId: rt.taskId, seconds: rt.durationSeconds })),
-        kids: [...new Set(assignmentsOf(config, routineId).map(a => a.userId))],
+        kids: [...new Set(kidRoutinesOf(config, routineId).map(a => a.userId))],
     };
 }
 
@@ -60,14 +60,14 @@ export function moveTask(draft: RoutineDraft, index: number, delta: -1 | 1): Rou
 
 export const removeTaskAt = (draft: RoutineDraft, index: number): RoutineDraft => ({ ...draft, tasks: draft.tasks.filter((_, i) => i !== index) });
 
-// Every id a start can name (POST /api/hooks/push, a schedule, a flow): a new assignment's id must be none of
-// them, or it would shadow a flow (triggerAction looks for an assignment first) or be shadowed itself.
+// Every id a start can name (POST /api/hooks/push, a schedule, a flow): a new kid's routine's id must be none
+// of them, or it would shadow a flow (triggerAction looks for a kid's routine first) or be shadowed itself.
 function startIds(config: DataConfig): string[] {
-    const ids = ['alarm', ...config.routineAssignments.map(a => a.id), ...config.flows.map(f => f.id), ...config.schedules.map(s => s.targetId)];
+    const ids = ['alarm', ...config.kidRoutines.map(k => k.id), ...config.flows.map(f => f.id), ...config.schedules.map(s => s.targetId)];
     for (const flow of config.flows) {
         for (const step of flow.steps) {
-            if (step.type === 'routine') ids.push(step.routineId);
-            if (step.type === 'parallel') for (const a of step.actions) ids.push(a.type === 'routine' ? a.routineId : a.flowId);
+            if (step.type === 'routine') ids.push(step.kidRoutineId);
+            if (step.type === 'parallel') for (const a of step.actions) ids.push(a.type === 'routine' ? a.kidRoutineId : a.flowId);
         }
     }
     return ids;
@@ -103,7 +103,7 @@ function draftRows(config: DataConfig, draft: RoutineDraft): RoutineTask[] {
 
 // The three lists with the draft saved in them. Only this routine's entries change: its rows fill the
 // places its old rows had in the file (extra ones after the last, or at the end), a kid who keeps the
-// routine keeps her assignment and its id (schedules and flows name it), a newly ticked kid gets
+// routine keeps her kid's routine and its id (schedules and flows name it), a newly ticked kid gets
 // `${userId}-${routineId}`, suffixed if that is taken.
 export function applyRoutine(config: DataConfig, draft: RoutineDraft, isNew: boolean): RoutineLists {
     const old = isNew ? undefined : config.routines.find(r => r.id === draft.id);
@@ -130,47 +130,47 @@ export function applyRoutine(config: DataConfig, draft: RoutineDraft, isNew: boo
     }
 
     const taken = new Set(startIds(config));
-    const had = new Set(assignmentsOf(config, draft.id).map(a => a.userId));
-    const added: RoutineAssignment[] = draft.kids.filter(userId => !had.has(userId)).map(userId => {
+    const had = new Set(kidRoutinesOf(config, draft.id).map(a => a.userId));
+    const added: ConfigKidRoutine[] = draft.kids.filter(userId => !had.has(userId)).map(userId => {
         const id = uniqueId(`${userId}-${draft.id}`, taken);
         taken.add(id);
         return { id, userId, routineId: draft.id };
     });
-    const kept = config.routineAssignments.filter(a => a.routineId !== draft.id || draft.kids.includes(a.userId));
-    const routineAssignments = added.length || kept.length !== config.routineAssignments.length ? [...kept, ...added] : config.routineAssignments;
+    const kept = config.kidRoutines.filter(k => k.routineId !== draft.id || draft.kids.includes(k.userId));
+    const kidRoutines = added.length || kept.length !== config.kidRoutines.length ? [...kept, ...added] : config.kidRoutines;
 
-    return { routines, routineTasks, routineAssignments };
+    return { routines, routineTasks, kidRoutines };
 }
 
 export function removeRoutine(config: DataConfig, routineId: string): RoutineLists {
     return {
         routines: config.routines.filter(r => r.id !== routineId),
         routineTasks: config.routineTasks.filter(rt => rt.routineId !== routineId),
-        routineAssignments: config.routineAssignments.filter(a => a.routineId !== routineId),
+        kidRoutines: config.kidRoutines.filter(k => k.routineId !== routineId),
     };
 }
 
 // --- What a kid's routine hangs on, and what the forms refuse ---
 
-// The flows that start an assignment, in a step of their own or in a parallel one
-function flowsStarting(config: DataConfig, assignmentId: string): string[] {
+// The flows that start a kid's routine, in a step of their own or in a parallel one
+function flowsStarting(config: DataConfig, kidRoutineId: string): string[] {
     return config.flows.filter(f => f.steps.some(step =>
-        (step.type === 'routine' && step.routineId === assignmentId)
-        || (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.routineId === assignmentId)),
+        (step.type === 'routine' && step.kidRoutineId === kidRoutineId)
+        || (step.type === 'parallel' && step.actions.some(a => a.type === 'routine' && a.kidRoutineId === kidRoutineId)),
     )).map(f => f.id);
 }
 
 export interface KidNote { userId: string; text: string; locked: boolean }
 
 // One line per kid who has the routine in the draft: when it starts for her, or that nothing starts it.
-// `locked`: she can't be unticked, because a schedule or a flow starts it (they name her assignment: remove
+// `locked`: she can't be unticked, because a schedule or a flow starts it (they name her kid's routine: remove
 // that first) or she is in it on screen now (her run would be left without its routine).
-export function kidNotes(config: DataConfig, runs: RoutineRun[], draft: RoutineDraft): KidNote[] {
+export function kidNotes(config: DataConfig, runs: RoutineRunOnScreen[], draft: RoutineDraft): KidNote[] {
     const kids = [...config.users.map(u => u.id).filter(id => draft.kids.includes(id)), ...draft.kids.filter(id => !config.users.some(u => u.id === id))];
     return kids.map(userId => {
         const name = config.users.find(u => u.id === userId)?.name ?? userId;
-        const ids = assignmentsOf(config, draft.id).filter(a => a.userId === userId).map(a => a.id);
-        const running = runs.some(r => ids.includes(r.routineId));
+        const ids = kidRoutinesOf(config, draft.id).filter(a => a.userId === userId).map(a => a.id);
+        const running = runs.some(r => ids.includes(r.kidRoutineId));
         const schedules = config.schedules.filter(s => s.type === 'routine' && ids.includes(s.targetId));
         const flows = [...new Set(ids.flatMap(id => flowsStarting(config, id)))];
         const sentences: string[] = [];
@@ -194,13 +194,13 @@ export function kidNotes(config: DataConfig, runs: RoutineRun[], draft: RoutineD
 
 // Whether the draft unticks a kid who can't be unticked now, by the live config and runs (a schedule
 // or a run may have come since the sheet opened, when her chip was still free).
-export function dropsLockedKid(config: DataConfig, runs: RoutineRun[], draft: RoutineDraft): boolean {
+export function dropsLockedKid(config: DataConfig, runs: RoutineRunOnScreen[], draft: RoutineDraft): boolean {
     return kidNotes(config, runs, routineDraft(config, draft.id)).some(n => n.locked && !draft.kids.includes(n.userId));
 }
 
 // Why the routine can't be deleted now, or null: a kid can't lose it. The sheet shows why above, in
 // her note (kidNotes), so this names the kids.
-export function routineLock(config: DataConfig, runs: RoutineRun[], routineId: string): string | null {
+export function routineLock(config: DataConfig, runs: RoutineRunOnScreen[], routineId: string): string | null {
     const locked = kidNotes(config, runs, routineDraft(config, routineId)).filter(n => n.locked);
     const names = locked.map(n => config.users.find(u => u.id === n.userId)?.name ?? n.userId);
     return locked.length ? `Δεν διαγράφεται ακόμα. Πρώτα να μπορούν να βγουν από αυτήν: ${names.join(', ')} (δες πιο πάνω γιατί).` : null;
@@ -208,9 +208,9 @@ export function routineLock(config: DataConfig, runs: RoutineRun[], routineId: s
 
 // The kids who have this routine on screen now. Its task list is then locked: the run counts tasks by
 // position (taskIndex), so a task added, removed or moved would put her on another task or past the end.
-export function runningKids(config: DataConfig, runs: RoutineRun[], routineId: string): string[] {
-    const ids = assignmentsOf(config, routineId).map(a => a.id);
-    return [...new Set(runs.filter(r => ids.includes(r.routineId)).map(r => r.userId))];
+export function runningKids(config: DataConfig, runs: RoutineRunOnScreen[], routineId: string): string[] {
+    const ids = kidRoutinesOf(config, routineId).map(a => a.id);
+    return [...new Set(runs.filter(r => ids.includes(r.kidRoutineId)).map(r => r.userId))];
 }
 
 // The routines a task is in, by title

@@ -11,7 +11,7 @@ import { applyOp, checkCalc, checkPaint, paintSentences, paintStrays, readCalcul
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [
     { id: 'u1', name: 'A', avatar: icon, color: 'red', grade: 5 },
     { id: 'u2', name: 'B', avatar: icon, color: 'blue', grade: 3 },
@@ -19,7 +19,7 @@ const cfg: DataConfig = {
     { id: 'u4', name: 'D', avatar: icon, color: 'gold', grade: 3, forgiveness: 'unforgiving' },
     { id: 'u5', name: 'E', avatar: icon, color: 'pink', grade: 5, forgiveness: 'unforgiving', problemReading: 'paint' }
   ],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [],
   settings: { timezone: 'Europe/Athens', exercisesPerDay: 2, extraProblemsPerDay: 2 }
 };
 

@@ -10,9 +10,9 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 100, icon }, { id: 'tv', title: 'TV', cost: 50, icon }],
   settings: { timezone: 'Europe/Athens' }
 };
@@ -30,8 +30,8 @@ const { store, StarsError } = db;
 
 const stars = (id: string) => store.getStars(id);
 function scene(u1: number, u2 = 20) {
-  store.starTransfers.deleteWhere('1');
-  store.spendings.deleteWhere('1');
+  store.gifts.deleteWhere('1');
+  store.purchases.deleteWhere('1');
   store.setStars('u1', u1);
   store.setStars('u2', u2);
 }
@@ -41,7 +41,7 @@ test('a purchase cannot spend stars promised in a pending gift, and nothing chan
   scene(100); db.createGift('u1', 'u2', 100);
   assert.throws(() => db.buyReward('u1', 'park'), refused(/^Ηλέκτρα: διαθέσιμα ⭐ 0 · ⭐ 100 περιμένουν σε δώρο/));
   assert.equal(stars('u1'), 100);
-  assert.equal(store.spendings.count(), 0);
+  assert.equal(store.purchases.count(), 0);
 });
 
 test('a parent cannot take away stars promised in a pending gift, and nothing changes', () => {
@@ -65,7 +65,7 @@ test('approving a gift the sender no longer has stars for is refused, and the gi
   const gift = db.createGift('u1', 'u2', 100);
   store.setStars('u1', 30); // only a whole-state write (admin state editor) can do this
   assert.throws(() => db.resolveGift(gift.id, 'approve'), refused(/^Ηλέκτρα: δεν υπάρχουν πια ⭐ 100 για αυτό το δώρο$/));
-  assert.equal(store.starTransfers.get(gift.id)?.status, 'pending');
+  assert.equal(store.gifts.get(gift.id)?.status, 'pending');
   assert.deepEqual([stars('u1'), stars('u2')], [30, 20]);
   assert.equal(db.resolveGift(gift.id, 'reject').status, 'rejected');
   assert.equal(stars('u1'), 30);
@@ -82,7 +82,7 @@ test('within the available stars everything still works', () => {
   assert.throws(() => db.createGift('u1', 'u2', 1), refused(/^Ηλέκτρα: διαθέσιμα ⭐ 0, χρειάζονται ⭐ 1$/));
   db.resolveGift(gift.id, 'approve');
   assert.deepEqual([stars('u1'), stars('u2')], [0, 60]);
-  db.resolveSpending(tv.id, 'revoked'); // refunds
+  db.resolvePurchase(tv.id, 'revoked'); // refunds
   assert.equal(stars('u1'), 50);
   assert.equal(db.awardStars('u1', 5).newTotal, 55);
 });
@@ -102,7 +102,7 @@ test('awardStars only adds; taking away is takeStars', () => {
 test('a gift to (or from) a kid no longer in the config can be cancelled or rejected, not approved', () => {
   scene(100);
   const gift = (id: string, fromUserId: string, toUserId: string) =>
-    store.starTransfers.put({ id, fromUserId, toUserId, amount: 5, createdAt: new Date().toISOString(), status: 'pending' });
+    store.gifts.put({ id, fromUserId, toUserId, amount: 5, createdAt: new Date().toISOString(), status: 'pending' });
   const available = () => db.usersView().find(u => u.id === 'u1')?.available;
   gift('to-gone', 'u1', 'u-gone');
   assert.equal(available(), 95);
@@ -114,4 +114,23 @@ test('a gift to (or from) a kid no longer in the config can be cancelled or reje
   gift('from-gone', 'u-gone', 'u2');
   assert.equal(db.resolveGift('from-gone', 'reject').status, 'rejected');
   assert.deepEqual([stars('u1'), stars('u2')], [100, 20]);
+});
+
+// The parent's toast shows a refusal's message as it comes (#146): a purchase or a gift refused for what it is,
+// not for the stars, says why in Greek, in the glossary's words, never «Spending not found» or «Transfer…».
+test('a purchase or gift refused for what it is says why in Greek', () => {
+  scene(200);
+  const greek = (status: 400 | 404, message: RegExp) => (err: unknown) =>
+    err instanceof StarsError && err.status === status && message.test(err.message) && !/[A-Za-z]/.test(err.message);
+  assert.throws(() => db.resolvePurchase('nope', 'done'), greek(404, /^Η αγορά δεν βρέθηκε$/));
+  const tv = db.buyReward('u1', 'tv');
+  db.resolvePurchase(tv.id, 'revoked');
+  assert.throws(() => db.resolvePurchase(tv.id, 'done'), greek(400, /^Η αγορά έχει ήδη ακυρωθεί$/));
+  assert.throws(() => db.buyReward('u1', 'nope'), greek(404, /^Δεν βρέθηκε το παιδί ή η ανταμοιβή$/));
+  assert.throws(() => db.resolveGift('nope', 'approve'), greek(404, /^Το δώρο αστεριών δεν βρέθηκε$/));
+  const gift = db.createGift('u1', 'u2', 5);
+  db.resolveGift(gift.id, 'approve');
+  assert.throws(() => db.resolveGift(gift.id, 'cancel'), greek(400, /^Το δώρο αστεριών έχει ήδη αποφασιστεί$/));
+  assert.throws(() => db.createGift('u1', 'u1', 5), greek(400, /^Ένα παιδί δεν δίνει αστέρια στον εαυτό του$/));
+  assert.throws(() => db.createGift('u1', 'nobody', 5), greek(404, /^Δεν βρέθηκε το παιδί$/));
 });

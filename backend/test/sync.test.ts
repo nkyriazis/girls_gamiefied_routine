@@ -14,13 +14,13 @@ class FakeClient implements Client {
   states() { return this.received.flatMap(m => (m.type === 'STATE' ? [m.payload] : [])); }
 }
 
-// A tiny AppState whose only varying part is the number of spendings.
+// A tiny AppState whose only varying part is the number of purchases.
 function stateWith(n: number): AppState {
   return {
     build: 'dev',
-    config: { schemaVersion: 2, users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
-    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
-    spendings: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
+    config: { schemaVersion: 3, users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
+    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
+    purchases: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };
 }
 
@@ -34,11 +34,11 @@ test('a connecting client gets the current state', async () => {
   const client = new FakeClient();
   sync.connect(client);
   await settle();
-  assert.deepEqual(client.states().map(s => s.spendings.length), [3]);
+  assert.deepEqual(client.states().map(s => s.purchases.length), [3]);
   n = 4;
   sync.changed();
   await settle();
-  assert.deepEqual(client.states().map(s => s.spendings.length), [3, 4]);
+  assert.deepEqual(client.states().map(s => s.purchases.length), [3, 4]);
 });
 
 test('changes in the same turn go out as one snapshot, to open clients only', async () => {
@@ -56,7 +56,7 @@ test('changes in the same turn go out as one snapshot, to open clients only', as
   n = 3; sync.changed();
   await settle();
   assert.equal(builds, 1);
-  assert.deepEqual(open.states().map(s => s.spendings.length), [0, 3]);
+  assert.deepEqual(open.states().map(s => s.purchases.length), [0, 3]);
   assert.equal(closed.received.length, 0);
 });
 
@@ -82,7 +82,7 @@ test('a change during a slow build is followed by a snapshot of the final state;
   release(); await settle();
   release(); await settle();
   assert.equal(maxRunning, 1);
-  const counts = client.states().map(s => s.spendings.length);
+  const counts = client.states().map(s => s.purchases.length);
   assert.equal(counts[counts.length - 1], 2, `last snapshot must be the final state, got ${counts}`);
 });
 
@@ -103,17 +103,17 @@ test('a disconnected client gets nothing more; events and heartbeats go out imme
 test('the store reports every runtime-state write, and only those', () => {
   let changes = 0;
   const store = new Store(path.join(tempDir(), 'test.db'), () => { changes++; });
-  const spending = { id: uuid(1), userId: 'u1', rewardId: 'r', cost: 5, createdAt: 't', status: 'pending' as const };
+  const purchase = { id: uuid(1), userId: 'u1', rewardId: 'r', cost: 5, createdAt: 't', status: 'pending' as const };
 
   const expect = (n: number, what: string) => { assert.equal(changes, n, what); changes = 0; };
-  store.spendings.put(spending); expect(1, 'put');
-  store.spendings.insertNew(spending); expect(0, 'insertNew that inserts nothing');
+  store.purchases.put(purchase); expect(1, 'put');
+  store.purchases.insertNew(purchase); expect(0, 'insertNew that inserts nothing');
   store.setStars('u1', 7); expect(1, 'setStars');
   store.deedInstances.deleteWhere('id = ?', 'missing'); expect(0, 'delete that deletes nothing');
-  store.spendings.deleteWhere('id = ?', uuid(1)); expect(1, 'delete');
+  store.purchases.deleteWhere('id = ?', uuid(1)); expect(1, 'delete');
   store.appendLog({ id: uuid(2), timestamp: 't', type: 'X', details: {} }); expect(0, 'action log');
   store.replaceState({
-    userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
+    userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
     deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   assert.ok(changes > 0, 'replaceState');

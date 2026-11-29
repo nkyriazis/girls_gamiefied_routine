@@ -12,10 +12,10 @@ import { tempDir } from './helpers';
 // a step that isn't where she is changes nothing. Through server.inject, on this file's own data and library.
 const dir = tempDir();
 const cfg: DataConfig = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: [{ id: 'u1', name: 'Α', avatar: { type: 'emoji', value: '👧' }, color: 'gold', grade: 5 },
     { id: 'u2', name: 'Β', avatar: { type: 'emoji', value: '👧' }, color: 'gold', grade: 5, adhd: true }], tasks: [], routines: [], routineTasks: [],
-  routineAssignments: [], flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
+  kidRoutines: [], flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
 writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));
