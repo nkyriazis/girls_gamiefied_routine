@@ -12,10 +12,12 @@ interface GlobalAlarmProps {
 }
 
 export const GlobalAlarm: React.FC<GlobalAlarmProps> = ({ flowId, users, alarmProps = {}, onDismiss }) => {
+  // An alarm with no title or icon of its own (the plain «alarm» of a push or «Ξεκίνα τώρα») is the alarm by
+  // its word (GLOSSARY.md: Alarm), never a notice's word and its bell (a notice is of something that happened elsewhere)
   const {
-    title = 'Ειδοποίηση',
+    title = 'Ξυπνητήρι',
     message,
-    icon = '🔔',
+    icon = '⏰',
     dismissText = 'Εντάξει!'
   } = alarmProps;
 

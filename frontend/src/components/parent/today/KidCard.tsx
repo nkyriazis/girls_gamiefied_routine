@@ -36,7 +36,7 @@ export function KidCard({ user, run, onOpen }: { user: User; run?: RoutineRunOnS
             {progress && run && !run.completedAt && (
                 <ConfirmButton key={run.id} className="p-btn danger p-kid-end"
                     onConfirm={() => feedback.run(() => api.closeRoutine(run.id, 'parent'), 'Η ρουτίνα έκλεισε')}>
-                    Τέλος
+                    Κλείσε τη ρουτίνα
                 </ConfirmButton>
             )}
         </div>
