@@ -3,7 +3,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import {
   AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineRun, RoutineRunOnScreen, Exercise, ExerciseAnswer, ExerciseAssignment,
-  ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
+  ExerciseAssignmentWithExercise, Category, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
   Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Purchase, Gift, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
@@ -1059,7 +1059,7 @@ export function readExercises(): Exercise[] {
   return exercisesFile().exercises;
 }
 
-export function readExerciseCategories(): ExerciseCategoryDef[] {
+export function readCategories(): Category[] {
   const { categories, exercises } = exercisesFile();
   if (categories && categories.length > 0) {
     return categories;

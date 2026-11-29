@@ -159,18 +159,19 @@ export interface DeedWithInstance extends Deed {
 
 // --- School Exercises System ---
 
-export interface ExerciseCategoryDef {
+// A group of the group game's questions (GLOSSARY.md: Category), listed in exercises.json's `categories`
+export interface Category {
   id: string;
   label: string;
   icon?: IconValue;
 }
 
-export type ExerciseCategory = string; // Will reference ExerciseCategoryDef.id
+export type CategoryId = string; // a Category's id
 
 export interface BaseExercise {
   id: string;
   type: string;
-  category: ExerciseCategory;
+  category: CategoryId;
   title: string;
   body?: string;
   figure?: IconValue;

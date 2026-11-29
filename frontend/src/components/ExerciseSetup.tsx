@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SmartIcon } from './SmartIcon';
 import { api, ApiError } from '../api';
-import type { ExerciseCategoryDef, User } from '@shared/types';
+import type { Category, User } from '@shared/types';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
 import { gameSetupTour } from './ExerciseSetup.help';
@@ -16,7 +16,7 @@ interface ExerciseSetupProps {
 }
 
 export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, onStart }) => {
-  const [categories, setCategories] = useState<ExerciseCategoryDef[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]); // array of category IDs
   const [totalRounds, setTotalRounds] = useState(3);
@@ -28,7 +28,7 @@ export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, on
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const cats = await api.getExerciseCategories();
+        const cats = await api.getCategories();
         setCategories(cats);
         // Initially select all categories
         setSelectedCategories(cats.map(c => c.id));

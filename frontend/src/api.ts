@@ -1,5 +1,5 @@
 import type {
-  ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
+  ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, Category,
   ExerciseSession, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
@@ -155,7 +155,7 @@ export const api = {
 
   // Exercises
   getExercises: (category?: string) => get<Exercise[]>(category ? `/exercises?category=${category}` : '/exercises', 'Failed to fetch exercises'),
-  getExerciseCategories: () => get<ExerciseCategoryDef[]>('/exercises/categories', 'Failed to fetch exercise categories'),
+  getCategories: () => get<Category[]>('/exercises/categories', 'Failed to fetch the categories'),
   startExerciseSession: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) =>
     post<ExerciseSession>('/exercises/sessions', { playerIds, categories, totalRounds, questionsPerRound }, 'Failed to start exercise session'),
   submitExerciseAnswer: (sessionId: string, userId: string, exerciseId: string, answer: unknown) =>

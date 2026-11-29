@@ -15,7 +15,7 @@ import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadBroke, uploadNo
 import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
   readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolvePurchase, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
-  attemptDeed, confirmDeed, rejectDeed, readExercises, readExerciseCategories,
+  attemptDeed, confirmDeed, rejectDeed, readExercises, readCategories,
   writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startExerciseSession, submitExerciseAnswer,
   closeExerciseSession, gameResultsLeaving, getExerciseSession, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
   logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, startExtraProblem, usersView,
@@ -645,7 +645,7 @@ server.get('/api/exercises', async (request, reply) => {
 });
 
 server.get('/api/exercises/categories', async (request, reply) => {
-  return readExerciseCategories();
+  return readCategories();
 });
 
 server.get('/api/exercises/schema', async (request, reply) => {
