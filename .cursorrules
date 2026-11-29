@@ -11,5 +11,6 @@ The agent rules, the same as CLAUDE.md «Agent rules» (change them there, then 
    chunks, `<type>(<scope>): <subject>` (types: feat, fix, docs, refactor, test, chore; scopes: backend, frontend, shared,
    docker, config).
 4. If the data model changes, update `shared/types.ts` and the matching JSON schema in `backend/*.schema.json`
-   (state: `state.schema.json` and the store.ts migration too; data.json: the `DATA_MIGRATIONS` step, `schemaVersion`,
-   `DATA_SCHEMA_VERSION` and data.example.json), or validation will reject the data.
+   (state: `state.schema.json` and the store.ts migration too, and a `stateMigrations.ts` step when a snapshot's names
+   change; data.json: the `DATA_MIGRATIONS` step, `schemaVersion`, `DATA_SCHEMA_VERSION` and data.example.json), or
+   validation will reject the data.
