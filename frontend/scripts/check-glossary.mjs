@@ -32,6 +32,11 @@ const FRONTEND = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(FRONTEND, '..');
 const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice('frontend/'.length)) : path.join(ROOT, rel));
 
+const GAME_NAMES = [
+  'shared/types.ts', 'shared/groupGame.ts', 'backend/src/db.ts', 'backend/src/store.ts', 'backend/src/server.ts', 'backend/src/bodies.ts',
+  'frontend/src/api.ts', 'frontend/src/context/GameProvider.tsx', 'frontend/src/components/Dashboard.tsx',
+  'frontend/src/components/GroupGameScreen.tsx', 'frontend/src/components/GroupGameSetup.tsx', 'backend/test/groupGame.test.ts',
+];
 const ENFORCED = [
   {
     term: 'Achievement',
@@ -183,7 +188,9 @@ const ENFORCED = [
   },
   // The group game (#146 slice 4). Its English words (exercise session, school exercises, and `session` bare: the
   // code's session, sessionId, currentSession said the old name) are checked in all the code, as every term's are.
-  { term: 'Group game', scope: [], owns: [] },
+  // `session` is checked where the group game lives: elsewhere the word is the browser's (sessionStorage, #147's
+  // per-tab memory), which is no group game
+  { term: 'Group game', scope: [], owns: [], uses: { session: { word: 'session', in: GAME_NAMES, names: [], strings: [] } } },
   {
     term: 'Category',
     // «μάθημα» is the lesson's word: never a category's. Where categories are named: the game's setup and screen
@@ -257,7 +264,7 @@ const rules = ENFORCED.map(rule => {
   return {
     ...rule,
     scope, // file → its parts, or null for the whole file
-    english: entry.avoid.filter(a => a.checkable && !a.greek).map(a => a.word),
+    english: entry.avoid.filter(a => a.checkable && !a.greek && !rule.uses?.[a.word]).map(a => a.word), // an item with `uses` is checked only that way
     greek: entry.avoid.filter(a => a.checkable && a.greek).map(a => a.word),
   };
 }).filter(Boolean);
@@ -323,6 +330,7 @@ for (const rel of files) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }
       for (const [use, u] of Object.entries(rule.uses ?? {})) {
+        if (u.in && !u.in.includes(rel)) continue;
         for (const name of namesOf(kind, text)) {
           if (words(name).some(w => w.startsWith(u.word)) && !u.names.includes(name)) {
             problems.push(`${rel}:${line} ${kind} name «${name}» says ${u.word}: ${rule.term}, _Avoid_ ${use} (the household kind's own names are listed in check-glossary.mjs)`);
