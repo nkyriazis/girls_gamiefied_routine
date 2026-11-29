@@ -11,8 +11,8 @@ const db = new DatabaseSync('/app/routine.db');
 const PREFIX = 'cafe0000-0000-4000-8000-';
 const arg = process.argv[2];
 if (arg === 'undo') {
-  const s = db.prepare('DELETE FROM spendings WHERE id LIKE ?').run(PREFIX + '%').changes;
-  const t = db.prepare('DELETE FROM star_transfers WHERE id LIKE ?').run(PREFIX + '%').changes;
+  const s = db.prepare('DELETE FROM purchases WHERE id LIKE ?').run(PREFIX + '%').changes;
+  const t = db.prepare('DELETE FROM gifts WHERE id LIKE ?').run(PREFIX + '%').changes;
   console.log('removed', s, 'purchases and', t, 'gifts');
   process.exit(0);
 }
@@ -23,13 +23,13 @@ const kids = users.map(u => u.id);
 if (kids.length < 2 || !rewards.length) { console.error('needs two kids and a reward in data.json'); process.exit(1); }
 const ago = d => new Date(Date.now() - d * 864e5).toISOString();
 const id = n => PREFIX + String(n).padStart(12, '0');
-const spend = db.prepare(`INSERT OR REPLACE INTO spendings (id, userId, rewardId, cost, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)`);
-const give = db.prepare(`INSERT OR REPLACE INTO star_transfers (id, fromUserId, toUserId, amount, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+const buy = db.prepare(`INSERT OR REPLACE INTO purchases (id, userId, rewardId, cost, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+const give = db.prepare(`INSERT OR REPLACE INTO gifts (id, fromUserId, toUserId, amount, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)`);
 let s = 0, t = 0;
 db.exec('BEGIN');
 for (let d = 31; d <= days; d++) {
   const kid = kids[d % 2], other = kids[(d + 1) % 2], reward = rewards[d % rewards.length];
-  spend.run(id(2 * d), kid, reward.id, reward.cost, ago(d + 0.5), d % 7 ? 'done' : 'revoked', ago(d)); s++;
+  buy.run(id(2 * d), kid, reward.id, reward.cost, ago(d + 0.5), d % 7 ? 'done' : 'revoked', ago(d)); s++;
   if (d % 2 === 0) { give.run(id(2 * d + 1), kid, other, 5, ago(d + 0.6), d % 10 ? 'approved' : 'rejected', ago(d + 0.1)); t++; }
 }
 db.exec('COMMIT');

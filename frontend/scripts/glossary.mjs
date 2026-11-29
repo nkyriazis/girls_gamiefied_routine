@@ -58,10 +58,25 @@ export function stem(word) {
   return cut !== f && cut.length >= 4 ? cut : f;
 }
 
-/** The words of `text` that are a form of `word` (they start with its stem). */
-export const formsIn = (text, word) => {
-  const s = stem(word);
-  return words(text).filter(w => w.startsWith(s));
+/**
+ * The words of `text` that are a form of `word` (they start with its stem). `given` is the stem to look for
+ * instead, where stem() would keep too much: «δώρο» keeps its ending (a 3-letter stem is too short to cut to),
+ * so it would miss «Δώρα»; given «δωρ», it finds both. A phrase («Κέρδισε αστέρια») is found word by word in a
+ * row, each word by its stem, and comes back as the words it matched.
+ */
+export const formsIn = (text, word, given) => {
+  const found = words(text);
+  const parts = words(word);
+  if (parts.length <= 1) {
+    const s = given ? fold(given) : stem(word);
+    return found.filter(w => w.startsWith(s));
+  }
+  const stems = parts.map(stem);
+  const out = [];
+  for (let i = 0; i + stems.length <= found.length; i++) {
+    if (stems.every((s, j) => found[i + j].startsWith(s))) out.push(found.slice(i, i + stems.length).join(' '));
+  }
+  return out;
 };
 
 /**

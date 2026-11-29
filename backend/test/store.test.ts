@@ -11,6 +11,11 @@ function openStore() {
   return { file, store: new Store(file) };
 }
 
+/** Undo #146's store migration (slice 2) on a closed database: the purchases' and gifts' tables by their old names. */
+function beforeStore(raw: DatabaseSync): void {
+  raw.exec('ALTER TABLE purchases RENAME TO spendings; ALTER TABLE gifts RENAME TO star_transfers;');
+}
+
 /** Undo #146's migration on a closed database: the deeds' table as it was before, chore_instances. */
 function beforeDeeds(raw: DatabaseSync): void {
   raw.exec(`ALTER TABLE deed_instances RENAME COLUMN deedId TO choreId; ALTER TABLE deed_instances RENAME TO chore_instances;
@@ -45,6 +50,51 @@ const OLD_DEEDS = {
   /** The rows as the store reads them after the migration: deedId for choreId, no NULLs. */
   migrated() {
     return OLD_DEEDS.rows.map(({ choreId, ...r }) => Object.fromEntries(Object.entries({ ...r, deedId: choreId }).filter(([, v]) => v !== null)));
+  },
+};
+
+/** What piserve's database holds before #146's store slice: purchases and gifts under their old tables, a log
+ * that names them so, and the gift form's tour played under its old id. */
+const OLD_STORE = {
+  purchases: [
+    { id: uuid(11), userId: 'u1', rewardId: 'rew-tv', cost: 50, createdAt: '2026-11-01T08:00:00.000Z', status: 'done', resolvedAt: '2026-11-01T09:00:00.000Z' },
+    { id: uuid(10), userId: 'u2', rewardId: 'rew-sweet', cost: 30, createdAt: '2026-11-02T08:00:00.000Z', status: 'pending', resolvedAt: null },
+    { id: uuid(12), userId: 'u1', rewardId: 'rew-sweet', cost: 30, createdAt: '2026-11-03T08:00:00.000Z', status: 'revoked', resolvedAt: '2026-11-03T09:00:00.000Z' },
+  ],
+  gifts: [
+    { id: uuid(21), fromUserId: 'u2', toUserId: 'u1', amount: 5, createdAt: '2026-11-01T08:00:00.000Z', status: 'approved', resolvedAt: '2026-11-01T10:00:00.000Z' },
+    { id: uuid(20), fromUserId: 'u1', toUserId: 'u2', amount: 10, createdAt: '2026-11-02T08:00:00.000Z', status: 'pending', resolvedAt: null },
+  ],
+  logs: [
+    { id: 's1', timestamp: '2026-11-01T08:00:00.000Z', type: 'SPEND_STARS', details: { userId: 'u1', rewardId: 'rew-tv', cost: 50, newBalance: 70 } },
+    { id: 's2', timestamp: '2026-11-01T09:00:00.000Z', type: 'SPENDING_DONE', details: { spendingId: uuid(11), userId: 'u1', rewardId: 'rew-tv', cost: 50 } },
+    { id: 's3', timestamp: '2026-11-01T09:30:00.000Z', type: 'SPENDING_REVOKED', details: { spendingId: uuid(12), userId: 'u1', rewardId: 'rew-sweet', cost: 30 } },
+    { id: 's4', timestamp: '2026-11-01T10:00:00.000Z', type: 'TRANSFER_REQUEST', details: { fromUserId: 'u2', toUserId: 'u1', amount: 5, transferId: uuid(21) } },
+    { id: 's5', timestamp: '2026-11-01T10:30:00.000Z', type: 'TRANSFER_APPROVED', details: { transferId: uuid(21), fromUserId: 'u2', toUserId: 'u1', amount: 5 } },
+    { id: 's6', timestamp: '2026-11-01T11:00:00.000Z', type: 'TRANSFER_REJECTED', details: { transferId: uuid(22), fromUserId: 'u1', toUserId: 'u2', amount: 3 } },
+    { id: 's7', timestamp: '2026-11-01T11:30:00.000Z', type: 'TRANSFER_CANCELLED', details: { transferId: uuid(23), fromUserId: 'u1', toUserId: 'u2', amount: 2 } },
+    { id: 's8', timestamp: '2026-11-01T12:00:00.000Z', type: 'AWARD_STARS', details: { userId: 'u1', amount: 5, newBalance: 75 } },
+  ],
+  // The gift form's tour (store-transfer) moves to its new id; her history's (store-activity) stays as it was
+  // The old tables, gone after the migration
+  tables: ['spendings', 'star_transfers'],
+  helpSeen: ['store@u1', 'store-transfer@u1', 'store-activity@u1', 'store-transfer@u2', 'store-transferred@u1'],
+  // …after the migration, sorted (another tour whose id only starts like it stays too)
+  helpSeenAfter: ['store-activity@u1', 'store-gift@u1', 'store-gift@u2', 'store-transferred@u1', 'store@u1'],
+  /** Write them into a database taken back before the store slice; each table's ids and rowids, in rowid order. */
+  write(raw: DatabaseSync) {
+    const buy = raw.prepare('INSERT INTO spendings (id, userId, rewardId, cost, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    for (const r of OLD_STORE.purchases) buy.run(...Object.values(r));
+    const give = raw.prepare('INSERT INTO star_transfers (id, fromUserId, toUserId, amount, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    for (const r of OLD_STORE.gifts) give.run(...Object.values(r));
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    for (const l of OLD_STORE.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+    const seen = raw.prepare('INSERT INTO help_seen (id, seenAt) VALUES (?, ?)');
+    for (const id of OLD_STORE.helpSeen) seen.run(id, 't');
+    return {
+      purchases: raw.prepare('SELECT id, rowid FROM spendings ORDER BY rowid').all(),
+      gifts: raw.prepare('SELECT id, rowid FROM star_transfers ORDER BY rowid').all(),
+    };
   },
 };
 
@@ -90,9 +140,10 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (three migrations back: #136's column, the lessons' table after it, and #146's deeds)
+  // (four migrations back: #136's column, the lessons' table after it, #146's deeds and its store)
+  beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 3}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 4}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -109,8 +160,9 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 2}`);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 3}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -129,8 +181,9 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  raw.exec(`PRAGMA user_version = ${version - 2}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -154,6 +207,48 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   after.close();
 });
 
+// #146 (store): a purchase and a gift by their glossary names. piserve's database holds them in spendings and
+// star_transfers, with a log that names them so: after the migration every row is in purchases or gifts, every
+// field as it was, in its rowid (the snapshot reads by rowid, #98); the log's entries and their ids say PURCHASE_
+// and GIFT_; the gift form's played tour has its new id; and nothing else moves.
+test('a database from before the store slice moves its purchases and gifts row by row, and its log and tours follow', () => {
+  const { file, store } = openStore();
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeStore(raw);
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const rowids = OLD_STORE.write(raw);
+  raw.close();
+
+  const reopened = new Store(file);
+  const noNulls = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null));
+  assert.deepEqual(reopened.purchases.all().map(p => ({ ...p })), OLD_STORE.purchases.map(noNulls), 'every purchase, every field, in rowid order');
+  assert.deepEqual(reopened.gifts.all().map(g => ({ ...g })), OLD_STORE.gifts.map(noNulls), 'every gift, every field, in rowid order');
+  assert.deepEqual(reopened.snapshot().purchases.map(p => p.id), OLD_STORE.purchases.map(p => p.id));
+  const [s1, s2, s3, s4, s5, s6, s7, s8] = OLD_STORE.logs;
+  assert.deepEqual(reopened.recentLogs(20).reverse(), [
+    { ...s1, type: 'PURCHASE_MADE' },
+    { ...s2, type: 'PURCHASE_DONE', details: { purchaseId: uuid(11), userId: 'u1', rewardId: 'rew-tv', cost: 50 } },
+    { ...s3, type: 'PURCHASE_REVOKED', details: { purchaseId: uuid(12), userId: 'u1', rewardId: 'rew-sweet', cost: 30 } },
+    { ...s4, type: 'GIFT_MADE', details: { fromUserId: 'u2', toUserId: 'u1', amount: 5, giftId: uuid(21) } },
+    { ...s5, type: 'GIFT_APPROVED', details: { giftId: uuid(21), fromUserId: 'u2', toUserId: 'u1', amount: 5 } },
+    { ...s6, type: 'GIFT_REJECTED', details: { giftId: uuid(22), fromUserId: 'u1', toUserId: 'u2', amount: 3 } },
+    { ...s7, type: 'GIFT_CANCELLED', details: { giftId: uuid(23), fromUserId: 'u1', toUserId: 'u2', amount: 2 } },
+    s8, // not about a purchase or a gift: as it was
+  ]);
+  assert.deepEqual(reopened.helpSeen.all().map(h => h.id).sort(), OLD_STORE.helpSeenAfter, 'only the gift form\'s tour moves');
+  // And the tables work under their new names
+  reopened.purchases.put({ id: uuid(13), userId: 'u2', rewardId: 'rew-tv', cost: 50, createdAt: 'c', status: 'pending' });
+  assert.equal(reopened.purchases.all("status = 'pending'").length, 2);
+  reopened.close();
+  const after = new DatabaseSync(file);
+  assert.deepEqual(after.prepare(`SELECT id, rowid FROM purchases WHERE id != '${uuid(13)}' ORDER BY rowid`).all(), rowids.purchases, 'each purchase keeps its rowid');
+  assert.deepEqual(after.prepare('SELECT id, rowid FROM gifts ORDER BY rowid').all(), rowids.gifts, 'each gift keeps its rowid');
+  assert.equal((after.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN (?, ?)').get(...OLD_STORE.tables) as { n: number }).n, 0, 'the old tables are gone');
+  after.close();
+});
+
 test('hasHistory: a new database has none; any star, run, log or seen tour is history', () => {
   const { store } = openStore();
   assert.equal(store.hasHistory(), false);
@@ -169,13 +264,13 @@ test('hasHistory: a new database has none; any star, run, log or seen tour is hi
 
 test('put replaces, insertNew never overwrites', () => {
   const { store } = openStore();
-  const spending = { id: uuid(1), userId: 'u1', rewardId: 'r', cost: 5, createdAt: 't', status: 'pending' as const };
-  store.spendings.put(spending);
-  store.spendings.put({ ...spending, status: 'done' });
-  assert.equal(store.spendings.get(uuid(1))?.status, 'done');
-  assert.equal(store.spendings.insertNew({ ...spending, status: 'revoked' }), false);
-  assert.equal(store.spendings.get(uuid(1))?.status, 'done');
-  assert.equal(store.spendings.count(), 1);
+  const purchase = { id: uuid(1), userId: 'u1', rewardId: 'r', cost: 5, createdAt: 't', status: 'pending' as const };
+  store.purchases.put(purchase);
+  store.purchases.put({ ...purchase, status: 'done' });
+  assert.equal(store.purchases.get(uuid(1))?.status, 'done');
+  assert.equal(store.purchases.insertNew({ ...purchase, status: 'revoked' }), false);
+  assert.equal(store.purchases.get(uuid(1))?.status, 'done');
+  assert.equal(store.purchases.count(), 1);
 });
 
 test('transactions roll back on error and nest into the outer one', () => {
@@ -218,7 +313,7 @@ test('replaceState swaps all runtime state but keeps the log', () => {
   const state: StateSnapshot = {
     userStars: { u1: 7 },
     routineExecutions: [{ id: uuid(1), userId: 'u1', routineId: 'r', startedAt: 's', totalStars: 7, completedAt: 'c' }],
-    taskExecutions: [], spendings: [], starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    taskExecutions: [], purchases: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   store.replaceState(state);
   assert.deepEqual(store.snapshot(), state);

@@ -64,6 +64,58 @@ const ENFORCED = [
       },
     },
   },
+  // The store (#146 slice 2). Purchase and Gift: their English _Avoid_ words (spending, redemption, transfer)
+  // are checked in all the code, as every term's are; the rest below is where the Greek words live.
+  { term: 'Purchase', scope: [], owns: [] },
+  {
+    term: 'Gift',
+    // «δώρο» is the gift's: a reward called «δώρο» reads as stars given (GLOSSARY.md: Reward, _Avoid_ «δώρο»).
+    // So the word lives only where a gift is: the gift form and the kid's history with their owl, the store's
+    // two buttons and their bubbles, the inbox's gift card and its empty line, the parents' stars sheet and
+    // history, and the server's refusals about a gift. The stem is given: stem() keeps «δώρο» whole.
+    scope: [
+      'frontend/src/components/store/GiftForm.tsx', 'frontend/src/components/store/GiftForm.help.ts',
+      'frontend/src/components/store/KidHistory.tsx', 'frontend/src/components/store/KidHistory.help.ts',
+      'frontend/src/components/store/kidHistory.ts',
+      { file: 'frontend/src/components/store/StoreModal.tsx', parts: ['store.gift', 'store.history'] },
+      { file: 'frontend/src/components/store/StoreModal.help.ts', parts: ['store.gift', 'store.history'] },
+      { file: 'frontend/src/components/parent/today/InboxCard.tsx', parts: ['GiftCard'] },
+      { file: 'frontend/src/components/deedKinds.ts', parts: ['INBOX_EMPTY'] },
+      'frontend/src/components/parent/today/StarsSheet.tsx', 'frontend/src/components/parent/history/HistoryView.tsx',
+      { file: 'backend/src/db.ts', parts: ['spendAvailable', 'resolveGift'] },
+    ],
+    owns: [{ word: 'δώρο', stem: 'δωρ' }],
+  },
+  {
+    term: 'Reward',
+    // The store's rewards, the parents' form for them and the warnings' noun for one
+    scope: [
+      'frontend/src/components/store/Rewards.tsx', { file: 'frontend/src/components/store/StoreModal.help.ts', parts: ['store.rewards'] },
+      'frontend/src/components/parent/settings/RewardsEditor.tsx', { file: 'backend/src/configChecks.ts', parts: ['NOUN'] },
+    ],
+    owns: [],
+    avoidStems: { 'δώρο': 'δωρ' },
+  },
+  {
+    term: "Kid's history",
+    // A kid's own screen and its popups, with their owl
+    scope: [
+      'frontend/src/components/store/StoreModal.tsx', 'frontend/src/components/store/StoreModal.help.ts',
+      'frontend/src/components/store/KidHistory.tsx', 'frontend/src/components/store/KidHistory.help.ts',
+      'frontend/src/components/store/kidHistory.ts',
+    ],
+    owns: [],
+  },
+  {
+    term: 'Daily set',
+    // Where her exercises are listed: her own screen's ✏️ column and the exercises drawer, with their owl
+    scope: [
+      'frontend/src/components/store/StoreModal.tsx', 'frontend/src/components/store/StoreModal.help.ts',
+      'frontend/src/components/ExercisesDrawer.tsx', 'frontend/src/components/ExercisesDrawer.help.ts',
+      'frontend/src/components/UserExercises.tsx',
+    ],
+    owns: [],
+  },
 ];
 
 // Where the code is, and what may name the old words: the migrations that rename them
@@ -78,9 +130,10 @@ const EXEMPT = [
 // A declaration (a variable or a function) that holds the old names on purpose: a migration, or a test's old data
 const EXEMPT_NODES = {
   'backend/src/store.ts': ['MIGRATIONS'],
-  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS'],
-  'backend/test/migrate.test.ts': ['legacyState', 'logLines'],
-  'backend/test/stateSave.test.ts': ['beforeDeeds'],
+  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE'],
+  'backend/test/migrate.test.ts': ['legacyState', 'legacyRecords', 'logLines'],
+  'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore'],
+  'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES'],
 };
 // Where the kids' and parents' strings are written: the frontend's, and the server's that the parents' page shows
 const STRINGS = ['frontend/src', 'shared', 'backend/src'];
@@ -103,6 +156,10 @@ const rules = ENFORCED.map(rule => {
     return null;
   }
   for (const a of entry.avoid.filter(a => !a.checkable && !rule.uses?.[a.word])) problems.push(`${rule.term}: say how to check «${a.word}» (it is not a word: give it \`uses\`)`);
+  for (const [word, given] of Object.entries(rule.avoidStems ?? {})) {
+    if (!entry.avoid.some(a => a.greek && a.word === word)) problems.push(`${rule.term}: «${word}» is not one of its _Avoid_ words, which ENFORCED gives a stem`);
+    if (!stemIn(word, given).length) problems.push(`${rule.term}: «${word}» doesn't start with its stem «${given}»`);
+  }
   for (const w of rule.owns) {
     if (!formsIn(entry.text, w.word).length) problems.push(`${rule.term}: its entry doesn't name «${w.word}», which ENFORCED says it owns`);
     if (!stemIn(w.word, w.stem).length) problems.push(`${rule.term}: «${w.word}» doesn't start with its stem «${w.stem}»`);
@@ -191,7 +248,7 @@ for (const rel of files) {
       if (kind !== 'string' || !onScreen) continue;
       if (inScope) {
         for (const word of rule.greek) {
-          for (const w of formsIn(text, word)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ «${word}»`);
+          for (const w of formsIn(text, word, rule.avoidStems?.[word])) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ «${word}»`);
         }
       } else {
         for (const { stem } of rule.owns) {

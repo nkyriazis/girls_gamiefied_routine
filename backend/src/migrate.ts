@@ -18,7 +18,7 @@ import { Store } from './store';
 export const LEGACY_IMPORT_KEY = 'legacy_import';
 
 const COLLECTIONS = [
-  'routineExecutions', 'taskExecutions', 'spendings', 'starTransfers',
+  'routineExecutions', 'taskExecutions', 'purchases', 'gifts',
   'deedInstances', 'exerciseSessions', 'exerciseAssignments'
 ] as const;
 
@@ -41,11 +41,12 @@ export interface LegacyData {
  */
 export function readLegacyState(file: string): StateSnapshot {
   const empty: StateSnapshot = {
-    userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [],
-    starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    userStars: {}, routineExecutions: [], taskExecutions: [], purchases: [],
+    gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   if (!existsSync(file)) return empty;
-  // Written before #146, a file names its deeds as chores: brought to today's names first
+  // Written before #146, a file names its deeds as chores, its purchases spendings and its gifts transfers:
+  // brought to today's names first
   const state = { ...empty, ...(migrateSnapshot(JSON.parse(readFileSync(file, 'utf-8'))) as object) };
   const error = check(stateSchema, state, `${file} failed schema validation`);
   if (error) throw new Error(`${error.message}: ${JSON.stringify(error.errors)}`);

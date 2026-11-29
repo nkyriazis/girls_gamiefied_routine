@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import {
   AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineExecution, RoutineRun, Exercise, ExerciseAnswer, ExerciseAssignment,
   ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
-  Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Spending, StarTransfer, StateSnapshot, ActionLog, TriggerResult, User
+  Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Purchase, Gift, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
 import { calcSlip, checkCalc, checkPaint, storyWords, targetsFromMarks, type CalcLine } from '../../shared/problems';
@@ -59,8 +59,8 @@ export async function appState(): Promise<AppState> {
     configError: configError(),
     configWarnings: configWarnings(),
     users: usersView(),
-    spendings: recentSpendings(),
-    starTransfers: recentTransfers(),
+    purchases: recentPurchases(),
+    gifts: recentGifts(),
     deedInstances: getDeedsWithInstances().instances,
     exerciseSessions: exerciseSessionsOnScreen(),
     exerciseAssignments: await todaysAssignments(),
@@ -528,7 +528,7 @@ export function completeTask(runId: string, taskId: string): TaskCompletion {
 }
 
 // ============================================
-// STARS, SPENDINGS, TRANSFERS
+// STARS, PURCHASES, GIFTS
 // ============================================
 
 function byNewest(a: { createdAt: string }, b: { createdAt: string }) {
@@ -540,16 +540,16 @@ function byNewest(a: { createdAt: string }, b: { createdAt: string }) {
 // rewards by id. Both read their whole table (no index on the time): fine at a family's rate.
 const historyCutoff = () => new Date(Date.now() - HISTORY_DAYS * 864e5).toISOString();
 
-export function recentSpendings(): Spending[] {
-  return store.spendings.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ? OR id IN (
+export function recentPurchases(): Purchase[] {
+  return store.purchases.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ? OR id IN (
       SELECT id FROM (
         SELECT id, ROW_NUMBER() OVER (PARTITION BY userId ORDER BY COALESCE(resolvedAt, createdAt) DESC, id DESC) AS n
-        FROM spendings WHERE status = 'done'
+        FROM purchases WHERE status = 'done'
       ) WHERE n <= ?)`, historyCutoff(), LAST_REWARDS_GIVEN).sort(byNewest);
 }
 
-export function recentTransfers(): StarTransfer[] {
-  return store.starTransfers.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ?`, historyCutoff()).sort(byNewest);
+export function recentGifts(): Gift[] {
+  return store.gifts.all(`status = 'pending' OR COALESCE(resolvedAt, createdAt) > ?`, historyCutoff()).sort(byNewest);
 }
 
 export const HISTORY_PAGE = 30;
@@ -557,7 +557,7 @@ export const HISTORY_PAGE = 30;
 // The cursor of a page: the last entry's time and id ("<at>|<id>"); the next page starts below it.
 const cursorOf = (e: HistoryEntry) => `${e.at}|${entryId(e)}`;
 const entryId = (e: HistoryEntry) =>
-  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'deed' ? e.instance : e.assignment).id;
+  (e.kind === 'purchase' ? e.purchase : e.kind === 'gift' ? e.gift : e.kind === 'deed' ? e.instance : e.assignment).id;
 const newestFirst = (a: HistoryEntry, b: HistoryEntry) =>
   a.at !== b.at ? (a.at < b.at ? 1 : -1) : entryId(a) < entryId(b) ? 1 : entryId(a) > entryId(b) ? -1 : 0;
 
@@ -577,10 +577,10 @@ export async function history({ before, limit = HISTORY_PAGE, userId }: { before
     return table.all(`id IN (SELECT id FROM ${table.name} WHERE ${where} ORDER BY ${time} DESC, id DESC LIMIT ?)`, ...params);
   };
   const entries: HistoryEntry[] = [
-    ...page(store.spendings, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', 'userId = ?')
-      .map(spending => ({ kind: 'spending' as const, at: spending.resolvedAt ?? spending.createdAt, spending })),
-    ...page(store.starTransfers, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', '? IN (fromUserId, toUserId)')
-      .map(transfer => ({ kind: 'transfer' as const, at: transfer.resolvedAt ?? transfer.createdAt, transfer })),
+    ...page(store.purchases, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', 'userId = ?')
+      .map(purchase => ({ kind: 'purchase' as const, at: purchase.resolvedAt ?? purchase.createdAt, purchase })),
+    ...page(store.gifts, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', '? IN (fromUserId, toUserId)')
+      .map(gift => ({ kind: 'gift' as const, at: gift.resolvedAt ?? gift.createdAt, gift })),
     ...page(store.deedInstances, "status IN ('confirmed', 'rejected')", 'COALESCE(confirmedAt, rejectedAt, availableAt)', 'claimedBy = ?')
       .map(instance => ({ kind: 'deed' as const, at: instance.confirmedAt ?? instance.rejectedAt ?? instance.availableAt, instance })),
     ...page(store.exerciseAssignments, "status = 'completed'", 'COALESCE(completedAt, assignedAt)', 'userId = ?')
@@ -614,7 +614,7 @@ export class StarsError extends Error {
 }
 
 function promisedStars(userId: string): number {
-  return store.starTransfers
+  return store.gifts
     .all("fromUserId = ? AND status = 'pending'", userId)
     .reduce((sum, t) => sum + t.amount, 0);
 }
@@ -626,7 +626,7 @@ export function getAvailableBalance(userId: string): number {
 
 function knownUser(userId: string): UserWithStars {
   const user = findUser(userId);
-  if (!user) throw new StarsError(404, 'User not found');
+  if (!user) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
   return user;
 }
 
@@ -668,81 +668,81 @@ export function takeStars(userId: string, amount: number): { success: boolean; n
 }
 
 /** A kid buys a reward: it waits for a parent (pending) and is paid now from her available stars. */
-export function buyReward(userId: string, rewardId: string): Spending {
+export function buyReward(userId: string, rewardId: string): Purchase {
   const user = findUser(userId);
   const reward = config().rewards.find(r => r.id === rewardId);
-  if (!user || !reward) throw new StarsError(404, 'User or Reward not found');
-  const spending: Spending = {
+  if (!user || !reward) throw new StarsError(404, 'Δεν βρέθηκε το παιδί ή η ανταμοιβή');
+  const purchase: Purchase = {
     id: randomUUID(), userId, rewardId, cost: reward.cost, createdAt: new Date().toISOString(), status: 'pending'
   };
   const newBalance = store.transaction(() => {
     const balance = spendAvailable(user, reward.cost);
-    store.spendings.put(spending);
+    store.purchases.put(purchase);
     return balance;
   });
-  logAction('SPEND_STARS', { userId, rewardId, cost: reward.cost, newBalance });
-  return spending;
+  logAction('PURCHASE_MADE', { userId, rewardId, cost: reward.cost, newBalance });
+  return purchase;
 }
 
 /** A parent marks a reward given (done) or revokes it, which refunds its stars. */
-export function resolveSpending(id: string, status: Spending['status']): Spending {
-  const spending = store.spendings.get(id);
-  if (!spending) throw new StarsError(404, 'Spending not found');
+export function resolvePurchase(id: string, status: Purchase['status']): Purchase {
+  const purchase = store.purchases.get(id);
+  if (!purchase) throw new StarsError(404, 'Η αγορά δεν βρέθηκε');
   if (status !== 'done' && status !== 'revoked') throw new StarsError(400, 'Invalid status');
-  if (spending.status === 'revoked') throw new StarsError(400, 'Spending is already revoked');
-  const updated: Spending = { ...spending, status, resolvedAt: new Date().toISOString() };
+  if (purchase.status === 'revoked') throw new StarsError(400, 'Η αγορά έχει ήδη ακυρωθεί');
+  const updated: Purchase = { ...purchase, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
-    if (status === 'revoked' && findUser(spending.userId)) addStars(spending.userId, spending.cost);
-    store.spendings.put(updated);
+    if (status === 'revoked' && findUser(purchase.userId)) addStars(purchase.userId, purchase.cost);
+    store.purchases.put(updated);
   });
-  logAction(`SPENDING_${status.toUpperCase()}`, { spendingId: id, userId: spending.userId, rewardId: spending.rewardId, cost: spending.cost });
+  logAction(`PURCHASE_${status.toUpperCase()}`, { purchaseId: id, userId: purchase.userId, rewardId: purchase.rewardId, cost: purchase.cost });
   return updated;
 }
 
 /** A kid gives stars to another: they stay hers, promised, until a parent approves or rejects. */
-export function createGift(fromUserId: string, toUserId: string, amount: number): StarTransfer {
+export function createGift(fromUserId: string, toUserId: string, amount: number): Gift {
   const from = findUser(fromUserId);
-  if (!from || !findUser(toUserId)) throw new StarsError(404, 'User not found');
-  if (fromUserId === toUserId) throw new StarsError(400, 'Cannot transfer stars to yourself');
+  if (!from || !findUser(toUserId)) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
+  if (fromUserId === toUserId) throw new StarsError(400, 'Ένα παιδί δεν δίνει αστέρια στον εαυτό του');
   if (!Number.isInteger(amount) || amount <= 0) throw new StarsError(400, 'Amount must be positive');
-  const transfer: StarTransfer = {
+  const gift: Gift = {
     id: randomUUID(), fromUserId, toUserId, amount, createdAt: new Date().toISOString(), status: 'pending'
   };
   store.transaction(() => {
     const available = getAvailableBalance(fromUserId);
     if (available < amount) throw new StarsError(400, `${from.name}: διαθέσιμα ⭐ ${available}, χρειάζονται ⭐ ${amount}`);
-    store.starTransfers.put(transfer);
+    store.gifts.put(gift);
   });
-  logAction('TRANSFER_REQUEST', { fromUserId, toUserId, amount, transferId: transfer.id });
-  return transfer;
+  logAction('GIFT_MADE', { fromUserId, toUserId, amount, giftId: gift.id });
+  return gift;
 }
 
 /** A parent approves or rejects a gift, or the kid cancels it. Approving moves the stars, if the sender still has them. */
-export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel'): StarTransfer {
-  const transfer = store.starTransfers.get(id);
-  if (!transfer) throw new StarsError(404, 'Transfer not found');
-  if (transfer.status !== 'pending') throw new StarsError(400, 'Transfer is already resolved');
+export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel'): Gift {
+  const gift = store.gifts.get(id);
+  if (!gift) throw new StarsError(404, 'Το δώρο αστεριών δεν βρέθηκε');
+  if (gift.status !== 'pending') throw new StarsError(400, 'Το δώρο αστεριών έχει ήδη αποφασιστεί');
   const outcomes = { approve: 'approved', reject: 'rejected', cancel: 'cancelled' } as const;
   const status = outcomes[action];
   if (!status) throw new StarsError(400, 'Invalid action');
   // Approving moves the stars, so both kids must still be in the config. Cancelling or rejecting
   // moves none and only releases the promise: it works for a kid who has left the config too (#47).
-  const from = findUser(transfer.fromUserId);
-  if (status === 'approved' && (!from || !findUser(transfer.toUserId))) throw new StarsError(404, 'User not found');
+  const from = findUser(gift.fromUserId);
+  if (status === 'approved' && (!from || !findUser(gift.toUserId))) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
 
-  const resolved: StarTransfer = { ...transfer, status, resolvedAt: new Date().toISOString() };
+  const resolved: Gift = { ...gift, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
     if (status === 'approved' && from) {
       // The promise was checked when the gift was made; only a whole-state write can have broken it since.
-      if (store.getStars(from.id) < transfer.amount) {
-        throw new StarsError(400, `${from.name}: δεν υπάρχουν πια ⭐ ${transfer.amount} για αυτό το δώρο`);
+      if (store.getStars(from.id) < gift.amount) {
+        throw new StarsError(400, `${from.name}: δεν υπάρχουν πια ⭐ ${gift.amount} για αυτό το δώρο`);
       }
-      addStars(transfer.fromUserId, -transfer.amount);
-      addStars(transfer.toUserId, transfer.amount);
+      addStars(gift.fromUserId, -gift.amount);
+      addStars(gift.toUserId, gift.amount);
     }
-    store.starTransfers.put(resolved);
+    store.gifts.put(resolved);
   });
-  logAction(`TRANSFER_${status.toUpperCase()}`, { transferId: id, fromUserId: transfer.fromUserId, toUserId: transfer.toUserId, amount: transfer.amount });
+  logAction(`GIFT_${status.toUpperCase()}`, { giftId: id, fromUserId: gift.fromUserId, toUserId: gift.toUserId, amount: gift.amount });
   return resolved;
 }
 

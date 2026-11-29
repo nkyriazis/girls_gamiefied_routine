@@ -10,21 +10,46 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const renameKey = (o: Record<string, unknown>, from: string, to: string, value: (v: unknown) => unknown = v => v) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => (k === from ? [to, value(v)] : [k, v])));
 
+/** Each item of a list, renamed in place by `rename` (anything that isn't a list of objects is left alone). */
+const eachItem = (rename: (item: Record<string, unknown>) => Record<string, unknown>) => (list: unknown) =>
+  (Array.isArray(list) ? list.map(i => (isObject(i) ? rename(i) : i)) : list);
+
+// The snapshot's renames, oldest first, each the work of one slice of #146 and each on its own: it applies when
+// the old key is there and the new one isn't, so a snapshot from before any of them, or from between two,
+// loads alike. A new rename is appended here (and to store.ts's MIGRATIONS for the table).
+const SNAPSHOT_RENAMES: { from: string; to: string; item?: (item: Record<string, unknown>) => Record<string, unknown> }[] = [
+  // A chore and an achievement are both deeds: each one's `choreId` is its `deedId`
+  { from: 'choreInstances', to: 'deedInstances', item: i => renameKey(i, 'choreId', 'deedId') },
+  // The store's records by the glossary's names (Purchase, Gift)
+  { from: 'spendings', to: 'purchases' },
+  { from: 'starTransfers', to: 'gifts' },
+];
+
 /**
- * A state snapshot in today's shape. #146: a chore and an achievement are both deeds, so `choreInstances` is
- * `deedInstances` and each one's `choreId` its `deedId` (store.ts's migration does the same to the table).
+ * A state snapshot in today's shape (SNAPSHOT_RENAMES; store.ts's migrations do the same to the tables).
  * Anything else, a snapshot already new included, comes back as it was, for the schema to judge.
  */
 export function migrateSnapshot(value: unknown): unknown {
-  if (!isObject(value) || !('choreInstances' in value) || 'deedInstances' in value) return value;
-  return renameKey(value, 'choreInstances', 'deedInstances', list => (Array.isArray(list)
-    ? list.map(i => (isObject(i) ? renameKey(i, 'choreId', 'deedId') : i))
-    : list));
+  if (!isObject(value)) return value;
+  return SNAPSHOT_RENAMES.reduce<Record<string, unknown>>((o, r) => (r.from in o && !(r.to in o)
+    ? renameKey(o, r.from, r.to, r.item ? eachItem(r.item) : undefined)
+    : o), value);
 }
 
-/** An action log entry in today's names: CHORE_* is DEED_*, and its details' `choreId` is `deedId` (as store.ts's migration). */
+// The action log's old names (store.ts's migrations rename the stored ones the same way): a type, or a prefix
+// of types, and the details' id it carries
+const LOG_RENAMES: { type: string | RegExp; to: (type: string) => string; id?: [string, string] }[] = [
+  { type: /^CHORE_/, to: t => `DEED_${t.slice('CHORE_'.length)}`, id: ['choreId', 'deedId'] },
+  { type: 'SPEND_STARS', to: () => 'PURCHASE_MADE' },
+  { type: /^SPENDING_/, to: t => `PURCHASE_${t.slice('SPENDING_'.length)}`, id: ['spendingId', 'purchaseId'] },
+  { type: 'TRANSFER_REQUEST', to: () => 'GIFT_MADE', id: ['transferId', 'giftId'] },
+  { type: /^TRANSFER_/, to: t => `GIFT_${t.slice('TRANSFER_'.length)}`, id: ['transferId', 'giftId'] },
+];
+
+/** An action log entry in today's names (LOG_RENAMES): CHORE_* is DEED_*, SPENDING_* PURCHASE_*, TRANSFER_* GIFT_*. */
 export function migrateLogEntry<T extends { type: string; details: unknown }>(entry: T): T {
-  if (!entry.type.startsWith('CHORE_')) return entry;
-  const details = isObject(entry.details) && 'choreId' in entry.details ? renameKey(entry.details, 'choreId', 'deedId') : entry.details;
-  return { ...entry, type: `DEED_${entry.type.slice('CHORE_'.length)}`, details };
+  const r = LOG_RENAMES.find(l => (typeof l.type === 'string' ? l.type === entry.type : l.type.test(entry.type)));
+  if (!r) return entry;
+  const details = r.id && isObject(entry.details) && r.id[0] in entry.details ? renameKey(entry.details, r.id[0], r.id[1]) : entry.details;
+  return { ...entry, type: r.to(entry.type), details };
 }

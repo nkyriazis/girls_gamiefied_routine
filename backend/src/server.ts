@@ -14,7 +14,7 @@ import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadBroke, uploadNo
 // Import shared database layer
 import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
-  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolveSpending, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
+  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolvePurchase, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
   attemptDeed, confirmDeed, rejectDeed, readExercises, readExerciseCategories,
   writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startExerciseSession, submitExerciseAnswer,
   closeExerciseSession, gameResultsLeaving, getExerciseSession, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
@@ -31,8 +31,8 @@ import { check, dataSchema, exercisesSchema, stateSchema } from './schemas';
 import { cronError, nextCronRun } from './cron';
 import {
   answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
-  helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, spendingBody, SpendingBody, spendingStatusBody,
-  SpendingStatusBody, starsBody, StarsBody, timeBody, TimeBody, transferActionBody, TransferActionBody, transferBody, TransferBody,
+  helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
+  PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
   userBody, UserBody, validateCronBody, ValidateCronBody, lessonStepBody, LessonStepBody
 } from './bodies';
 import { LessonError, deleteLesson, getLesson, importLesson, lessonFile, lessonStep, restartLesson } from './lessons';
@@ -300,25 +300,25 @@ server.get('/api/history', async (request, reply) => {
   return await history({ before, limit: n, userId: userId || undefined });
 });
 
-// Spendings routes
-server.post<{ Body: SpendingBody }>('/api/spendings', { schema: { body: spendingBody } }, async (request, reply) => {
+// Purchases: a kid buys a reward, a parent hands it over or revokes it
+server.post<{ Body: PurchaseBody }>('/api/purchases', { schema: { body: purchaseBody } }, async (request, reply) => {
   const { userId, rewardId } = request.body;
   return refusable(reply, () => buyReward(userId, rewardId));
 });
 
-server.put<{ Params: Id; Body: SpendingStatusBody }>('/api/spendings/:id', { schema: { body: spendingStatusBody } }, async (request, reply) => {
+server.put<{ Params: Id; Body: PurchaseStatusBody }>('/api/purchases/:id', { schema: { body: purchaseStatusBody } }, async (request, reply) => {
   const { id } = request.params;
   const { status } = request.body;
-  return refusable(reply, () => resolveSpending(id, status));
+  return refusable(reply, () => resolvePurchase(id, status));
 });
 
-// Star Transfers routes
-server.post<{ Body: TransferBody }>('/api/transfers', { schema: { body: transferBody } }, async (request, reply) => {
+// Gifts: a kid gives stars, a parent approves or rejects, the kid may cancel
+server.post<{ Body: GiftBody }>('/api/gifts', { schema: { body: giftBody } }, async (request, reply) => {
   const { fromUserId, toUserId, amount } = request.body;
   return refusable(reply, () => createGift(fromUserId, toUserId, amount));
 });
 
-server.put<{ Params: Id; Body: TransferActionBody }>('/api/transfers/:id', { schema: { body: transferActionBody } }, async (request, reply) => {
+server.put<{ Params: Id; Body: GiftActionBody }>('/api/gifts/:id', { schema: { body: giftActionBody } }, async (request, reply) => {
   const { id } = request.params;
   const { action } = request.body;
   return refusable(reply, () => resolveGift(id, action));

@@ -503,7 +503,7 @@
     },
     "rewards": {
       "type": "array",
-      "description": "Redeemable rewards with star costs",
+      "description": "Rewards a kid can buy with stars (GLOSSARY.md: Reward)",
       "items": {
         "type": "object",
         "required": ["id", "title", "icon", "cost"],
@@ -539,7 +539,7 @@
           "cost": {
             "type": "integer",
             "minimum": 1,
-            "description": "Star cost to redeem"
+            "description": "Stars a purchase of it costs"
           }
         }
       }

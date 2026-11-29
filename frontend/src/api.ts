@@ -1,6 +1,6 @@
 import type {
   ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
-  ExerciseSession, HistoryPage, Spending, StarTransfer, StateSnapshot, TriggerResult
+  ExerciseSession, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
@@ -88,15 +88,15 @@ export const api = {
   // Stars and rewards
   adjustStars: (userId: string, amount: number) =>
     post<{ success: boolean, newTotal: number }>(`/users/${userId}/stars`, { amount }, 'Failed to change stars'),
-  spendStars: (userId: string, rewardId: string) => post<Spending>('/spendings', { userId, rewardId }, 'Failed to spend stars'),
-  markSpendingDone: (id: string) => put<Spending>(`/spendings/${id}`, { status: 'done' }, 'Failed to update spending'),
-  revokeSpending: (id: string) => put<Spending>(`/spendings/${id}`, { status: 'revoked' }, 'Failed to revoke spending'),
+  buyReward: (userId: string, rewardId: string) => post<Purchase>('/purchases', { userId, rewardId }, 'Failed to buy the reward'),
+  handOverPurchase: (id: string) => put<Purchase>(`/purchases/${id}`, { status: 'done' }, 'Failed to hand over the purchase'),
+  revokePurchase: (id: string) => put<Purchase>(`/purchases/${id}`, { status: 'revoked' }, 'Failed to revoke the purchase'),
 
-  createTransfer: (fromUserId: string, toUserId: string, amount: number) =>
-    post<StarTransfer>('/transfers', { fromUserId, toUserId, amount }, 'Failed to create transfer'),
-  approveTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'approve' }, 'Failed to approve transfer'),
-  rejectTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'reject' }, 'Failed to reject transfer'),
-  cancelTransfer: (id: string) => put<StarTransfer>(`/transfers/${id}`, { action: 'cancel' }, 'Failed to cancel transfer'),
+  createGift: (fromUserId: string, toUserId: string, amount: number) =>
+    post<Gift>('/gifts', { fromUserId, toUserId, amount }, 'Failed to make the gift'),
+  approveGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'approve' }, 'Failed to approve the gift'),
+  rejectGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'reject' }, 'Failed to reject the gift'),
+  cancelGift: (id: string) => put<Gift>(`/gifts/${id}`, { action: 'cancel' }, 'Failed to cancel the gift'),
 
   // What was decided, newest first: the first page, or the one after `before` (a page's `next`)
   history: (before: string | null, userId: string | null) =>

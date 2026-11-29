@@ -39,6 +39,23 @@ test('a word is found in its other forms, and not inside another word', () => {
   assert.deepEqual(formsIn('ebonus', 'bonus'), []);
 });
 
+test('an _Avoid_ word may be given its stem: «δώρο» keeps its ending, so «δωρ» finds «Δώρα» too', () => {
+  assert.equal(stem('δώρο'), 'δωρο', 'a 3-letter stem is too short to cut to');
+  assert.deepEqual(formsIn('Δώρα', 'δώρο'), [], 'what the cut stem alone misses');
+  assert.deepEqual(formsIn('Δώρα · Νέο δώρο', 'δώρο', 'δωρ'), ['δωρα', 'δωρο']);
+  assert.deepEqual(formsIn('Εξαργυρώσεις', 'Εξαργύρωση'), ['εξαργυρωσεις']);
+});
+
+test('an _Avoid_ phrase is found word by word in a row, in any of its forms', () => {
+  assert.deepEqual(formsIn('Κέρδισε αστέρια', 'Κέρδισε αστέρια'), ['κερδισε αστερια']);
+  assert.deepEqual(formsIn('✏️ Κερδίστε 3 αστέρια!', 'Κέρδισε αστέρια'), ['κερδιστε αστερια']);
+  assert.deepEqual(formsIn('Κέρδισε ένα αστέρι', 'Κέρδισε αστέρια'), [], 'not in a row');
+  assert.deepEqual(formsIn('Τα αστέρια σου', 'Κέρδισε αστέρια'), [], 'one word of it alone');
+  // The glossary reads it as one Greek item
+  const terms = parseGlossary(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  assert.deepEqual(terms.get('Daily set').avoid, [{ word: 'Κέρδισε αστέρια', greek: true, checkable: true }]);
+});
+
 test('a term owns its words by an explicit stem: every form of «επιτυχία» is the achievement\'s, «απέτυχε» is not', () => {
   for (const w of ['επιτυχώς', 'Επιτυχής', 'επιτυχημένα', 'Επιτυχία!', 'επιτυχίες']) assert.deepEqual(stemIn(w, 'επιτυχ').length, 1, w);
   assert.deepEqual(stemIn('Το πέτυχα! Το πέτυχες!', 'πετυχ'), ['πετυχα', 'πετυχες']);
