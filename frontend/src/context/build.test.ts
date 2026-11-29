@@ -3,10 +3,10 @@
 // then the page reloads into it, once per build per tab. 'dev' (the dev stack, a local image) never reloads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crashReloads, decide, reloadedFor, remember, servedBuild, type Memory } from './build.ts';
+import { crashReloads, decide, HOLD_MAX_MS, reloadedFor, remember, servedBuild, type Memory } from './build.ts';
 
-const at = (mine: string, server: string, served?: string, reloadedFor: string | null = null) =>
-    decide({ mine, server, served, reloadedFor });
+const at = (mine: string, server: string, served?: string, reloadedFor: string | null = null, heldFor = 0) =>
+    decide({ mine, server, served, reloadedFor, heldFor });
 
 // A tab's sessionStorage
 const tab = (): Memory => {
@@ -41,6 +41,17 @@ test('a tab reloads at most once per build: after that it applies as before #147
     assert.equal(at('a1', 'b2', 'b2', 'b2'), 'apply');
     // An earlier reload, for another build, doesn't count
     assert.equal(at('a1', 'c3', 'c3', 'b2'), 'reload');
+});
+
+test('the hold ends: after HOLD_MAX_MS of nginx serving another build the page applies, as before #147', () => {
+    // Only one image moved (a rollback of one, a half-pulled release): holding for good would freeze the page
+    assert.equal(at('a1', 'b2', 'a1', null, HOLD_MAX_MS - 1), 'hold');
+    assert.equal(at('a1', 'b2', 'a1', null, HOLD_MAX_MS), 'apply');
+    assert.equal(at('a1', 'b2', undefined, null, HOLD_MAX_MS), 'apply');
+    // nginx catching up later still reloads
+    assert.equal(at('a1', 'b2', 'b2', null, 10 * HOLD_MAX_MS), 'reload');
+    // A deploy moves nginx within seconds: the bound is far above that
+    assert.ok(HOLD_MAX_MS >= 60_000);
 });
 
 test('a crash reloads once per build, whatever reloaded the tab before', () => {

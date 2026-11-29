@@ -11,7 +11,9 @@ import { decide, fetchServed, pageBuild, reloadedFor, reloadFor } from './build'
 //
 // Only a STATE from this page's own build is rendered (#147, build.ts): one from another build (a release
 // landed) is held, the last screen stays, and the page reloads as soon as nginx serves that build, asked
-// at every STATE and every CHECK_MS meanwhile. Events are dropped while a STATE is held.
+// at every STATE and every CHECK_MS meanwhile. Events are dropped while a STATE is held. While nginx serves
+// another build for longer than HOLD_MAX_MS (only one image moved), the page applies that build's STATEs, as
+// before #147, so it never freezes on its last screen; it still reloads once nginx serves that build.
 
 const RECONNECT_DELAY_MS = 3000;
 // The server sends at least a heartbeat every 10 s. Silence for longer means
@@ -64,6 +66,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         const mine = pageBuild();
         let held: AppState | null = null; // the latest STATE from another build
+        let holding: { build: string; since: number } | null = null; // since when STATEs from that build came
         let checkTimer: ReturnType<typeof setTimeout> | undefined;
         let checking = false;
         let reloading = false;
@@ -82,7 +85,8 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const served = await fetchServed();
             checking = false;
             if (!held || stopped) return;
-            const verdict = decide({ mine, server: held.build, served, reloadedFor: reloadedFor('release') });
+            const heldFor = holding ? Date.now() - holding.since : 0;
+            const verdict = decide({ mine, server: held.build, served, reloadedFor: reloadedFor('release'), heldFor });
             if (verdict === 'reload') {
                 reloading = true;
                 if (await reloadFor(held.build, 'release')) return;
@@ -117,9 +121,12 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 alive();
                 const message: ServerMessage = JSON.parse(data);
                 if (message.type === 'STATE') {
-                    if (decide({ mine, server: message.payload.build, served: undefined, reloadedFor: null }) === 'apply') {
+                    const build = message.payload.build;
+                    if (decide({ mine, server: build, served: undefined, reloadedFor: null, heldFor: 0 }) === 'apply') {
+                        holding = null;
                         apply(message.payload);
                     } else {
+                        if (holding?.build !== build) holding = { build, since: Date.now() };
                         held = message.payload;
                         void check();
                     }
