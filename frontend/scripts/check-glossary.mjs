@@ -6,7 +6,7 @@
 //     the schemas and the example configs, and the stylesheets' selectors and custom properties (cut into
 //     words: `bonusOpen`, `.bonus-fab`, `--bonus-glow`, 'home.bonus' all say bonus).
 //     Comments aren't code. Migrations name the old words on purpose and are exempt (EXEMPT).
-//   - a Greek _Avoid_ word («…») is in no string of the files where the term lives (`scope`: its screens,
+//   - a Greek _Avoid_ word («…») is in no string of the places where the term lives (`scope`: its screens,
 //     the kids' and the parents', and the owl's lines), in any of its forms (`stem` in glossary.mjs).
 //   - its own UI words (`owns`, each with the stem its forms start with, which its entry must name) are in no
 //     string outside its scope: one word means one thing on every screen («Επιτυχία!» for a gift that went
@@ -15,14 +15,16 @@
 //     the names a word may still stand in (the rest mean the other use), and what no string may hold.
 //     Strings are read wherever a screen's words are written: frontend/src, and shared and backend/src, whose
 //     messages reach the parents' page as they come (configChecks.ts's and cron.ts's warnings, the refusals).
+// A term's place (`scope`) is a whole file, or only some parts of one where the file holds other words too
+// (`{ file, parts }`, each part a declaration, or a help anchor's tour step and the element placed with it): the
+// home screen's 🌟 button and its step are the achievement's, the rest of the home screen and its tour are not.
 // What no check can see is which noun a sentence gives an item: «Η δουλειά «X»» for an achievement reads as
 // the chore's word. So whatever names a deeds[] item takes its noun from shared/deedKinds.ts, by its kind.
 // A Greek word can't be checked everywhere when it is also another term's word («Έξτρα» is the extra
 // problems'), which is why the Greek words are checked in the term's own files.
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
-import { cssNames, formsIn, parseGlossary, stemIn, words } from './glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, stemIn, words } from './glossary.mjs';
 
 // Paths are the repo's (frontend/src/…); in the dev container the frontend is /app and the repo's other
 // folders are mounted beside it (docker-compose.dev.yml), so frontend/ is this script's parent wherever it runs
@@ -33,11 +35,15 @@ const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice(
 const ENFORCED = [
   {
     term: 'Achievement',
-    // The kinds' nouns (shared), the 🌟 button and drawer, the owl there, the parents' inbox card and deeds list
+    // The kinds' words (KIND_NOUNS, KIND_WORDS), the deeds drawer and its owl, the 🌟 button and its home tour
+    // step, the parents' deed card and deeds list. Only those parts of the home screen and the inbox, which hold
+    // other words: «Επιτυχία!» on a gift card or anywhere else on the home screen is a slip.
     scope: [
       'shared/deedKinds.ts', 'frontend/src/components/deedKinds.ts', 'frontend/src/components/deedKinds.test.ts', 'frontend/src/components/DeedsDrawer.tsx', 'frontend/src/components/DeedsDrawer.help.ts',
-      'frontend/src/components/Dashboard.tsx', 'frontend/src/components/Dashboard.help.ts',
-      'frontend/src/components/parent/today/InboxCard.tsx', 'frontend/src/components/parent/settings/DeedsEditor.tsx',
+      { file: 'frontend/src/components/Dashboard.tsx', parts: ['home.achievements'] },
+      { file: 'frontend/src/components/Dashboard.help.ts', parts: ['home.achievements'] },
+      { file: 'frontend/src/components/parent/today/InboxCard.tsx', parts: ['DeedCard'] },
+      'frontend/src/components/parent/settings/DeedsEditor.tsx',
     ],
     owns: [{ word: 'επιτυχία', stem: 'επιτυχ' }, { word: 'πέτυχα', stem: 'πετυχ' }],
   },
@@ -101,9 +107,11 @@ const rules = ENFORCED.map(rule => {
     if (!formsIn(entry.text, w.word).length) problems.push(`${rule.term}: its entry doesn't name «${w.word}», which ENFORCED says it owns`);
     if (!stemIn(w.word, w.stem).length) problems.push(`${rule.term}: «${w.word}» doesn't start with its stem «${w.stem}»`);
   }
-  for (const f of rule.scope) if (!fs.existsSync(abs(f))) problems.push(`${rule.term}: ${f} is in its scope but not here`);
+  const scope = new Map(rule.scope.map(p => (typeof p === 'string' ? [p, null] : [p.file, p.parts])));
+  for (const f of scope.keys()) if (!fs.existsSync(abs(f))) problems.push(`${rule.term}: ${f} is in its scope but not here`);
   return {
     ...rule,
+    scope, // file → its parts, or null for the whole file
     english: entry.avoid.filter(a => a.checkable && !a.greek).map(a => a.word),
     greek: entry.avoid.filter(a => a.checkable && a.greek).map(a => a.word),
   };
@@ -121,7 +129,9 @@ files.push(...DATA.filter(f => fs.existsSync(abs(f))));
 const SKIP = [/^frontend\/src\/help\/voice\//];
 
 let texts = 0;
-// Each text: where it is, what it is (an identifier, a key or a string), its text
+// The parts of a file some term's scope names, and those seen in it (a part gone from the file is a problem)
+const partsIn = rel => [...new Set(rules.flatMap(r => r.scope.get(rel) ?? []))];
+// Each text: where it is, what it is (an identifier, a key or a string), its text, and the part it is in
 function* textsOf(rel) {
   const src = fs.readFileSync(abs(rel), 'utf8');
   if (rel.endsWith('.css')) {
@@ -142,20 +152,9 @@ function* textsOf(rel) {
     yield* visit(JSON.parse(src), '');
     return;
   }
-  const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, rel.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const skipNodes = EXEMPT_NODES[rel] ?? [];
-  const out = [];
-  const at = node => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-  const visit = node => {
-    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)
-      && skipNodes.includes(node.name.text)) return;
-    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) out.push({ line: at(node), kind: 'identifier', text: node.text });
-    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)
-      || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) out.push({ line: at(node), kind: 'string', text: node.text });
-    else if (ts.isJsxText(node)) out.push({ line: at(node), kind: 'string', text: node.text });
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
+  const parts = partsIn(rel);
+  const { texts: out, found } = codeTexts(src, rel, { skip: EXEMPT_NODES[rel] ?? [], parts });
+  for (const p of parts.filter(p => !found.includes(p))) problems.push(`${rel}: no «${p}» here, which a term's scope names as a part (check-glossary.mjs)`);
   yield* out;
 }
 
@@ -170,10 +169,11 @@ function namesOf(kind, text) {
 for (const rel of files) {
   if (EXEMPT.some(e => e.test(rel)) || SKIP.some(s => s.test(rel))) continue;
   const onScreen = STRINGS.some(d => rel.startsWith(`${d}/`));
-  for (const { line, kind, text } of textsOf(rel)) {
+  for (const { line, kind, text, part } of textsOf(rel)) {
     texts++;
     for (const rule of rules) {
-      const inScope = rule.scope.includes(rel);
+      const parts = rule.scope.get(rel);
+      const inScope = parts === null || (parts !== undefined && part !== undefined && parts.includes(part));
       for (const word of rule.english) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }

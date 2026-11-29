@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error: a plain .mjs script, without types
-import { cssNames, formsIn, parseGlossary, stem, stemIn, words } from '../scripts/glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, stem, stemIn, words } from '../scripts/glossary.mjs';
 
 // check-glossary (#146) reads GLOSSARY.md and cuts the code into words: what it reads, and how.
 
@@ -58,4 +58,35 @@ test('a stylesheet gives its selectors and custom properties, not its comments o
     { kind: 'selector', text: '@media (max-width: 600px)', line: 3 },
     { kind: 'selector', text: '.chore-card', line: 3 },
   ]);
+});
+
+test('a term may live in parts of a file: a declaration, or a help anchor\'s step and the element placed with it', () => {
+  // The home screen holds the 🌟 button and its tour step, and other words: only those two are the achievement's
+  const src = `
+const steps = [
+  { el: 'home.chores', title: 'Επιτυχία!' },
+  { el: 'home.achievements', title: 'Επιτυχίες', text: 'Πατάς «Το πέτυχα!»' },
+];
+function Home() {
+  return <div>
+    <button {...help('home.achievements')} aria-label="Επιτυχίες">🌟<span>{n}</span></button>
+    <p>Αποθηκεύτηκε επιτυχώς</p>
+  </div>;
+}
+const KIND_WORDS = { achievement: { one: 'Επιτυχία' } };
+const OLD = { kind: 'bonus' };
+`;
+  const { texts, found } = codeTexts(src, 'Home.tsx', { skip: ['OLD'], parts: ['home.achievements', 'KIND_WORDS', 'gone'] });
+  const partOf = (text: string) => texts.find((t: { text: string }) => t.text === text)?.part;
+  assert.equal(partOf('Επιτυχίες'), 'home.achievements');
+  assert.equal(partOf('Πατάς «Το πέτυχα!»'), 'home.achievements');
+  assert.equal(partOf('Επιτυχία'), 'KIND_WORDS');
+  assert.equal(partOf('Επιτυχία!'), undefined, 'another step of the same tour is not the part');
+  assert.equal(partOf('Αποθηκεύτηκε επιτυχώς'), undefined, 'the rest of the screen is not the part');
+  // The element placed with the anchor, children and attributes too
+  assert.ok(texts.some((t: { text: string; part?: string }) => t.text === '🌟' && t.part === 'home.achievements'));
+  assert.equal(texts.filter((t: { text: string; part?: string }) => t.text === 'Επιτυχίες' && t.part === 'home.achievements').length, 2);
+  assert.ok(!texts.some((t: { text: string }) => t.text === 'bonus'), 'a skipped declaration gives nothing');
+  // A part the scope names and the file doesn't hold is told
+  assert.deepEqual(found.sort(), ['KIND_WORDS', 'home.achievements']);
 });

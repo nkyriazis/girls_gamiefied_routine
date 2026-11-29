@@ -1,5 +1,6 @@
 // GLOSSARY.md read for check-glossary.mjs (#146): each term's entry, its _Avoid_ words, and how a text is cut
 // into words to look for them. Pure functions, tested in src/glossary.test.ts.
+import ts from 'typescript';
 
 /** Lower case, no accents: «Έξτρα» and «εξτρα» are the same word. */
 export const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('el');
@@ -91,4 +92,50 @@ export function cssNames(css) {
     } else out.push({ kind: 'property', text: m[2], line: lineAt(m.index) });
   }
   return out;
+}
+
+/** The name a node declares (a variable or a function), if it declares one. */
+const declared = node => ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)
+  ? node.name.text : undefined);
+
+/** The help anchor a node stands for: a tour step `{ el: 'x', … }`, or a JSX element placed with `{...help('x')}`. */
+function anchorOf(node) {
+  if (ts.isObjectLiteralExpression(node)) {
+    const el = node.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText() === 'el');
+    return el && ts.isStringLiteralLike(el.initializer) ? el.initializer.text : undefined;
+  }
+  const attrs = ts.isJsxElement(node) ? node.openingElement.attributes : ts.isJsxSelfClosingElement(node) ? node.attributes : undefined;
+  for (const a of attrs?.properties ?? []) {
+    const call = ts.isJsxSpreadAttribute(a) ? a.expression : undefined;
+    if (call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === 'help'
+      && call.arguments[0] && ts.isStringLiteralLike(call.arguments[0])) return call.arguments[0].text;
+  }
+  return undefined;
+}
+
+/**
+ * A TypeScript file's names and strings, each { line, kind ('identifier' or 'string'), text, part }. `skip`
+ * names declarations left out whole (a migration's old names). `parts` names the parts of the file a term
+ * lives in, each a declaration (`KIND_WORDS`, `DeedCard`) or a help anchor (the tour step `{ el: 'x' }` and
+ * the element placed with `{...help('x')}`): `part` is the one a text is inside, if any. `found` lists the
+ * parts seen, so a part that is gone from the file can be told.
+ */
+export function codeTexts(src, rel, { skip = [], parts = [] } = {}) {
+  const sf = ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true, rel.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const texts = [];
+  const found = new Set();
+  const at = node => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+  const visit = (node, part) => {
+    const name = declared(node);
+    if (name && skip.includes(name)) return;
+    const mine = [name, anchorOf(node)].find(p => p !== undefined && parts.includes(p));
+    if (mine !== undefined) found.add(mine);
+    const inside = part ?? mine;
+    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) texts.push({ line: at(node), kind: 'identifier', text: node.text, part: inside });
+    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)
+      || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) texts.push({ line: at(node), kind: 'string', text: node.text, part: inside });
+    ts.forEachChild(node, child => visit(child, inside));
+  };
+  visit(sf, undefined);
+  return { texts, found: [...found] };
 }
