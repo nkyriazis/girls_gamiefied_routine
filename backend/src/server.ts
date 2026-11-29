@@ -14,15 +14,16 @@ import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadBroke, uploadNo
 // Import shared database layer
 import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
-  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolveSpending, createGift, resolveGift, StarsError, UPLOADS_DIR, getChoresWithInstances, claimChore,
-  attemptChore, confirmChore, rejectChore, readExercises, readExerciseCategories,
+  readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolveSpending, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
+  attemptDeed, confirmDeed, rejectDeed, readExercises, readExerciseCategories,
   writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startExerciseSession, submitExerciseAnswer,
-  closeExerciseSession, gameResultsLeaving, getExerciseSession, generateChoreInstances, expireChores, cleanupOldChoreInstances,
+  closeExerciseSession, gameResultsLeaving, getExerciseSession, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
   logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, startExtraProblem, usersView,
   stateText, replaceState, StateConflict, logConfigReload, ensureDailyAssignments, markHelpSeen, resetHelp, cronDue
 } from './db';
 import { config, configError, configWarnings, dataConfig, exercisesConfig, reloadConfig, seedConfig, watchConfig } from './config';
 import { importLegacy } from './migrate';
+import { migrateSnapshot } from './stateMigrations';
 import { HEARTBEAT_MS } from './sync';
 import { BACKUP_CRON, BACKUP_DIR, BACKUP_TIMEOUT_MS, DB_FILE, LOGS_FILE, STATE_FILE } from './paths';
 import { BackupJob, scheduleBackups } from './backupSchedule';
@@ -79,26 +80,26 @@ async function checkSchedules(date: Date) {
     }
   }
   
-  // Generate new chore instances based on their cron schedules
+  // Generate new deed instances based on their cron schedules
   try {
-    const newInstances = generateChoreInstances();
+    const newInstances = generateDeedInstances();
     if (newInstances.length > 0) {
-      console.log(`Generated ${newInstances.length} new chore instance(s)`);
+      console.log(`Generated ${newInstances.length} new deed instance(s)`);
     }
   } catch (err) {
-    console.error('Error generating chore instances:', err);
-    logAction('CHORE_GENERATION_ERROR', { error: (err as Error).message });
+    console.error('Error generating deed instances:', err);
+    logAction('DEED_GENERATION_ERROR', { error: (err as Error).message });
   }
   
-  // Expire overdue chores
+  // Expire overdue deeds
   try {
-    const { expired, notified } = expireChores();
+    const { expired, notified } = expireDeeds();
     if (expired.length > 0) {
-      console.log(`Expired ${expired.length} chore(s), notified ${notified.length} user(s)`);
+      console.log(`Expired ${expired.length} deed(s), notified ${notified.length} user(s)`);
     }
   } catch (err) {
-    console.error('Error expiring chores:', err);
-    logAction('CHORE_EXPIRATION_ERROR', { error: (err as Error).message });
+    console.error('Error expiring deeds:', err);
+    logAction('DEED_EXPIRATION_ERROR', { error: (err as Error).message });
   }
   
   // Stop alarms that rang too long, and close routines left open on an earlier day
@@ -123,13 +124,13 @@ async function checkSchedules(date: Date) {
   // Cleanup old instances once per hour (at minute 0)
   if (new Date().getMinutes() === 0) {
     try {
-      const removed = cleanupOldChoreInstances();
+      const removed = cleanupOldDeedInstances();
       if (removed > 0) {
-        console.log(`Cleaned up ${removed} old chore instance(s)`);
+        console.log(`Cleaned up ${removed} old deed instance(s)`);
       }
     } catch (err) {
-      console.error('Error cleaning up chore instances:', err);
-      logAction('CHORE_CLEANUP_ERROR', { error: (err as Error).message });
+      console.error('Error cleaning up deed instances:', err);
+      logAction('DEED_CLEANUP_ERROR', { error: (err as Error).message });
     }
   }
 }
@@ -199,24 +200,24 @@ server.get('/api/rewards', async (request, reply) => {
   }
 });
 
-// Chores routes
-server.get('/api/chores', async (request, reply) => {
+// Deeds routes
+server.get('/api/deeds', async (request, reply) => {
   try {
     const { userId } = request.query as { userId?: string };
-    const { chores, instances } = getChoresWithInstances(userId);
-    return { chores, instances };
+    const { deeds, instances } = getDeedsWithInstances(userId);
+    return { deeds, instances };
   } catch (error) {
     request.log.error(error);
     return reply.code(500).send({ error: 'Internal Server Error', details: (error as Error).message });
   }
 });
 
-server.post<{ Params: InstanceId; Body: ClaimBody }>('/api/chores/:instanceId/claim', { schema: { body: claimBody } }, async (request, reply) => {
+server.post<{ Params: InstanceId; Body: ClaimBody }>('/api/deeds/:instanceId/claim', { schema: { body: claimBody } }, async (request, reply) => {
   try {
     const { instanceId } = request.params;
     const { userId } = request.body;
 
-    const instance = claimChore(instanceId, userId);
+    const instance = claimDeed(instanceId, userId);
     return instance;
   } catch (error) {
     request.log.error(error);
@@ -231,11 +232,11 @@ server.post<{ Params: InstanceId; Body: ClaimBody }>('/api/chores/:instanceId/cl
   }
 });
 
-server.post('/api/chores/:instanceId/attempt', async (request, reply) => {
+server.post('/api/deeds/:instanceId/attempt', async (request, reply) => {
   try {
     const { instanceId } = request.params as { instanceId: string };
     
-    const instance = attemptChore(instanceId);
+    const instance = attemptDeed(instanceId);
     return instance;
   } catch (error) {
     request.log.error(error);
@@ -250,12 +251,12 @@ server.post('/api/chores/:instanceId/attempt', async (request, reply) => {
   }
 });
 
-server.post<{ Params: InstanceId; Body: ConfirmBody }>('/api/chores/:instanceId/confirm', { schema: { body: confirmBody } }, async (request, reply) => {
+server.post<{ Params: InstanceId; Body: ConfirmBody }>('/api/deeds/:instanceId/confirm', { schema: { body: confirmBody } }, async (request, reply) => {
   try {
     const { instanceId } = request.params;
     const { stars } = request.body;
 
-    const instance = confirmChore(instanceId, stars);
+    const instance = confirmDeed(instanceId, stars);
     return instance;
   } catch (error) {
     request.log.error(error);
@@ -271,11 +272,11 @@ server.post<{ Params: InstanceId; Body: ConfirmBody }>('/api/chores/:instanceId/
   }
 });
 
-server.post('/api/chores/:instanceId/reject', async (request, reply) => {
+server.post('/api/deeds/:instanceId/reject', async (request, reply) => {
   try {
     const { instanceId } = request.params as { instanceId: string };
     
-    const instance = rejectChore(instanceId);
+    const instance = rejectDeed(instanceId);
     return instance;
   } catch (error) {
     request.log.error(error);
@@ -529,7 +530,7 @@ server.post<{ Body: ValidateCronBody }>('/api/admin/validate-cron', { schema: { 
 // Admin: Validate state against schema
 server.post('/api/admin/validate-state', async (request, reply) => {
   try {
-    const error = check(stateSchema, request.body, 'Invalid state');
+    const error = check(stateSchema, migrateSnapshot(request.body), 'Invalid state');
     return error ? { valid: false, errors: error.errors } : { valid: true };
   } catch (error) {
     request.log.error(error);
@@ -786,13 +787,15 @@ server.get('/api/admin/state', async (request, reply) => {
 // changed since, a 409 that writes nothing (#98). None: not checked. `?source=advanced`: the editor, for the
 // log; else 'api'.
 server.post('/api/admin/state', async (request, reply) => {
-  const error = check(stateSchema, request.body, 'State validation failed');
+  // A snapshot saved before a rename (#146: chores as deeds) is brought forward first, so it loads as it was
+  const state = migrateSnapshot(request.body);
+  const error = check(stateSchema, state, 'State validation failed');
   if (error) {
     return reply.code(400).send({ error: error.message, errors: error.errors });
   }
   const { version, source } = request.query as { version?: string; source?: string };
   try {
-    const saved = replaceState(request.body as StateSnapshot, {
+    const saved = replaceState(state as StateSnapshot, {
       version: version || undefined,
       source: source === 'advanced' ? 'advanced' : 'api',
     });

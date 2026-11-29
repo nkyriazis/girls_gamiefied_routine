@@ -1,7 +1,7 @@
-import type { CheckWarning, Chore, ConfigList, ConfigWarning, CronWarning, DataConfig, FlowAction, FlowStep } from '../../shared/types';
+import type { CheckWarning, Deed, ConfigList, ConfigWarning, CronWarning, DataConfig, FlowAction, FlowStep } from '../../shared/types';
 import { THEME_COLOR_TOKENS } from '../../shared/themeColours';
 import { hasCurriculum, isPosition, SUBJECTS } from '../../shared/curriculum';
-import { capital, choreNamed, KIND_NOUNS, kindOf } from '../../shared/choreKinds';
+import { capital, deedNamed, KIND_NOUNS, kindOf } from '../../shared/deedKinds';
 import { unreadableCrons } from './cron';
 
 // What data.json can have that data.schema.json can't see: the rules of data.json's ConfigFile (config.ts).
@@ -13,10 +13,10 @@ import { unreadableCrons } from './cron';
 //   is one too (unless both are «alarm»: reserved-id says it);
 // - missing-link: an id that names nothing. The backend skips it without a word (usersView,
 //   assignmentTasks, triggerAction's TRIGGER_FAILED, enterStep), so a routine loses a task, a schedule or
-//   a flow step starts nothing, a chore limited to missing kids can be done by nobody; and a kid's progress
+//   a flow step starts nothing, a deed limited to missing kids can be done by nobody; and a kid's progress
 //   (#71) that is no place in her grade's book (shared/curriculum.ts), which the draw then reads as unset
 //   (the book's pace);
-// - blank: a kid's name, or a task's, routine's, reward's or chore's title, that is only spaces (the
+// - blank: a kid's name, or a task's, routine's, reward's or deed's title, that is only spaces (the
 //   schema's minLength lets «  » through);
 // - colour: a kid's or a routine's colour that is none (isColour), which the kids' screen
 //   then draws without one;
@@ -32,7 +32,7 @@ import { unreadableCrons } from './cron';
 // with any of them still loads. A new check goes here, with its case in test/configChecks.test.ts.
 
 /** The one kind a save that brings it in is refused for: a cron the scheduler can't read (#89). */
-export const refuses = (w: ConfigWarning): w is CronWarning => w.kind === 'schedule' || w.kind === 'chore';
+export const refuses = (w: ConfigWarning): w is CronWarning => w.kind === 'schedule' || w.kind === 'deed';
 
 /** Every problem the rules find in `data`, the most harmful kinds first. */
 export function configProblems(data: DataConfig): ConfigWarning[] {
@@ -40,9 +40,9 @@ export function configProblems(data: DataConfig): ConfigWarning[] {
     ...unreadableCrons(data), ...colours(data)];
 }
 
-// How a list's item is named in a message: its noun (with its article) and the plural for the list. A chores[]
-// item is named by its kind instead (shared/choreKinds.ts): an achievement is no «δουλειά».
-const NOUN: Record<Exclude<ConfigList, 'chores'>, [string, string]> = {
+// How a list's item is named in a message: its noun (with its article) and the plural for the list. A deeds[]
+// item is named by its kind instead (shared/deedKinds.ts): an achievement is no «δουλειά».
+const NOUN: Record<Exclude<ConfigList, 'deeds'>, [string, string]> = {
   users: ['το παιδί', 'παιδιά'],
   tasks: ['η εργασία', 'εργασίες'],
   routines: ['η ρουτίνα', 'ρουτίνες'],
@@ -53,16 +53,16 @@ const NOUN: Record<Exclude<ConfigList, 'chores'>, [string, string]> = {
   rewards: ['το δώρο', 'δώρα'],
 };
 
-type Item = { id: string; name?: string; title?: string; kind?: Chore['kind'] };
+type Item = { id: string; name?: string; title?: string; kind?: Deed['kind'] };
 const nounOf = (list: ConfigList, item: Item): [string, string] => {
-  if (list !== 'chores') return NOUN[list];
+  if (list !== 'deeds') return NOUN[list];
   const { the, many } = KIND_NOUNS[kindOf(item)];
   return [the, many];
 };
 const lists = (d: DataConfig): [ConfigList, Item[]][] => [
   ['users', d.users], ['tasks', d.tasks], ['routines', d.routines], ['routineTasks', d.routineTasks],
   ['routineAssignments', d.routineAssignments], ['flows', d.flows], ['schedules', d.schedules],
-  ['rewards', d.rewards], ['chores', d.chores ?? []],
+  ['rewards', d.rewards], ['deeds', d.deeds ?? []],
 ];
 /** An item as the parents know it: «name» for a kid, «title» for what has one, else «id». */
 const label = (item: Item) => `«${item.name ?? item.title ?? item.id}»`;
@@ -79,7 +79,7 @@ function duplicateIds(d: DataConfig): CheckWarning[] {
       const before = first.get(item.id);
       if (!before) return void first.set(item.id, item);
       // Two of a kind, or one of each: «Μια δουλειά και μια επιτυχία»
-      const two = list === 'chores' && kindOf(before) !== kindOf(item)
+      const two = list === 'deeds' && kindOf(before) !== kindOf(item)
         ? `Μια ${KIND_NOUNS[kindOf(before)].one} και μια ${KIND_NOUNS[kindOf(item)].one}`
         : `Δύο ${nounOf(list, item)[1]}`;
       const why = list === 'users'
@@ -147,18 +147,18 @@ function missingLinks(d: DataConfig): CheckWarning[] {
       }
     });
   }));
-  (d.chores ?? []).forEach((c, i) => {
+  (d.deeds ?? []).forEach((c, i) => {
     const eligible = c.eligibleUsers ?? [];
     const nobody = eligible.length > 0 && eligible.every(u => !users.has(u));
     eligible.forEach((u, k) => {
       if (users.has(u)) return;
-      missing('chores', i, c.id, 'eligibleUsers', u, nobody
-        ? `${choreNamed(c)} είναι μόνο για ${eligible.length === 1 ? 'το παιδί' : 'τα παιδιά'} ${eligible.map(x => `«${x}»`).join(', ')}, που δεν ${eligible.length === 1 ? 'υπάρχει' : 'υπάρχουν'}: κανένα παιδί δεν μπορεί να πάρει τα αστέρια της.`
-        : `${choreNamed(c)} είναι και για το παιδί «${u}», που δεν υπάρχει (τα άλλα παιδιά της την έχουν κανονικά).`, `/${k}`);
+      missing('deeds', i, c.id, 'eligibleUsers', u, nobody
+        ? `${deedNamed(c)} είναι μόνο για ${eligible.length === 1 ? 'το παιδί' : 'τα παιδιά'} ${eligible.map(x => `«${x}»`).join(', ')}, που δεν ${eligible.length === 1 ? 'υπάρχει' : 'υπάρχουν'}: κανένα παιδί δεν μπορεί να πάρει τα αστέρια της.`
+        : `${deedNamed(c)} είναι και για το παιδί «${u}», που δεν υπάρχει (τα άλλα παιδιά της την έχουν κανονικά).`, `/${k}`);
     });
   });
-  // The same chore's every kid missing: one problem per kid would say «nobody» twice; keep the first
-  return found.filter((w, i) => !(w.list === 'chores' && found.findIndex(x => x.list === 'chores' && x.id === w.id && x.message === w.message) !== i));
+  // The same deed's every kid missing: one problem per kid would say «nobody» twice; keep the first
+  return found.filter((w, i) => !(w.list === 'deeds' && found.findIndex(x => x.list === 'deeds' && x.id === w.id && x.message === w.message) !== i));
 }
 
 // The flows a flow starts while its own start is still under way, with where (db.ts, startFlow, which

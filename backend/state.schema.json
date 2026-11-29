@@ -50,7 +50,7 @@
     },
     "exerciseAssignments": {
       "type": "array",
-      "description": "Per-user daily school exercise assignments (chore-like)",
+      "description": "Per-user daily school exercise assignments (like the deed instances)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "exerciseId", "date", "status", "attempts", "assignedAt"],
@@ -115,47 +115,47 @@
         }
       }
     },
-    "choreInstances": {
+    "deedInstances": {
       "type": "array",
-      "description": "Chore instance lifecycle tracking",
+      "description": "Deed instance lifecycle tracking (chores and achievements)",
       "items": {
         "type": "object",
-        "required": ["id", "choreId", "status", "availableAt", "expiresAt"],
+        "required": ["id", "deedId", "status", "availableAt", "expiresAt"],
         "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the chore instance"
+            "description": "UUID of the deed instance"
           },
-          "choreId": {
+          "deedId": {
             "type": "string",
-            "description": "Reference to chore ID"
+            "description": "Reference to the deed id (data.json deeds[])"
           },
           "status": {
             "type": "string",
             "enum": ["available", "claimed", "attempted", "confirmed", "rejected", "expired"],
-            "description": "Current status of the chore instance"
+            "description": "Current status of the deed instance"
           },
           "availableAt": {
             "type": "string",
-            "description": "ISO timestamp when chore became available"
+            "description": "ISO timestamp when the deed became available"
           },
           "expiresAt": {
             "type": "string",
-            "description": "ISO timestamp when chore expires"
+            "description": "ISO timestamp when the deed expires"
           },
           "claimedBy": {
             "type": "string",
-            "description": "User ID who claimed this chore"
+            "description": "User ID who claimed this deed"
           },
           "claimedAt": {
             "type": "string",
-            "description": "ISO timestamp when chore was claimed"
+            "description": "ISO timestamp when the deed was claimed"
           },
           "attemptedAt": {
             "type": "string",
-            "description": "ISO timestamp when user marked chore as done"
+            "description": "ISO timestamp when user marked the deed as done"
           },
           "confirmedAt": {
             "type": "string",
@@ -168,7 +168,7 @@
           "starsAwarded": {
             "type": "integer",
             "minimum": 0,
-            "description": "Stars awarded for this chore (can differ from defaultStars)"
+            "description": "Stars awarded for this deed (can differ from defaultStars)"
           }
         }
       }

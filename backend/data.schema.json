@@ -10,9 +10,9 @@
       "const": 2,
       "description": "The file's format version. A file without it is version 1: the backend migrates an older file to this version when it loads it (backend/src/configMigrations.ts), keeping the old one beside as data.json.pre-v2-<stamp>"
     },
-    "chores": {
+    "deeds": {
       "type": "array",
-      "description": "Chores (jobs around the house) and achievements (things done outside the app), which kids report done and a parent confirms for stars",
+      "description": "Deeds: chores (jobs around the house) and achievements (things done outside the app), which kids report done and a parent confirms for stars",
       "items": {
         "type": "object",
         "required": ["id", "title", "icon", "defaultStars", "availabilityCron", "expirationHours"],
@@ -21,12 +21,12 @@
           "id": {
             "type": "string",
             "pattern": "^[a-zA-Z0-9-_]+$",
-            "description": "Unique chore identifier"
+            "description": "Unique deed identifier"
           },
           "title": {
             "type": "string",
             "minLength": 1,
-            "description": "Display name for the chore"
+            "description": "Display name for the deed"
           },
           "icon": {
             "type": "object",
@@ -48,21 +48,21 @@
           "defaultStars": {
             "type": "integer",
             "minimum": 1,
-            "description": "Default star reward for completing chore"
+            "description": "Default star reward for the deed"
           },
           "availabilityCron": {
             "type": "string",
             "pattern": "^[\\d\\*\\-,/]+ [\\d\\*\\-,/]+ [\\d\\*\\-,/]+ [\\d\\*\\-,/]+ [\\d\\*\\-,/]+$",
-            "description": "Cron expression for when chore becomes available (5 fields: minute hour day month weekday)"
+            "description": "Cron expression for when the deed becomes available (5 fields: minute hour day month weekday)"
           },
           "expirationHours": {
             "type": "number",
             "minimum": 0.5,
-            "description": "Hours after availability when chore expires if not completed"
+            "description": "Hours after availability when the deed expires if not completed"
           },
           "eligibleUsers": {
             "type": "array",
-            "description": "Optional list of user IDs who can claim this chore. If omitted, all users can claim.",
+            "description": "Optional list of user IDs who can claim this deed. If omitted, all users can claim.",
             "items": {
               "type": "string",
               "description": "Reference to user ID"

@@ -6,10 +6,12 @@ const path = require('path');
 // and this install's own files when present (data.json and exercises.json are git-ignored;
 // state.json is the legacy runtime state). Exits 1 when any file is invalid.
 // data.json in an older format is checked as the backend loads it: migrated first, in memory
-// (src/configMigrations.ts, #146). The example must already be in the current format.
+// (src/configMigrations.ts, #146), and so is state.json, in the names the legacy import gives it
+// (src/stateMigrations.ts: its chores are deeds). The example must already be in the current format.
 
-// Node 24 strips the module's types itself (it imports nothing)
+// Node 24 strips the modules' types itself (they import nothing)
 const { migrateData, DATA_VERSION } = require('./src/configMigrations.ts');
+const { migrateSnapshot } = require('./src/stateMigrations.ts');
 
 // Don't validate formats strictly (date-time format is not critical for our test)
 const ajv = new Ajv({ allErrors: true, validateFormats: false, discriminator: true });
@@ -23,7 +25,7 @@ const checks = [
     ['exercises.example.json', 'exercises.schema.json', true],
     ['data.json', 'data.schema.json', false, true],
     ['exercises.json', 'exercises.schema.json', false],
-    ['state.json', 'state.schema.json', false],
+    ['state.json', 'state.schema.json', false, 'state'],
 ];
 
 console.log('Testing JSON schemas against existing files...\n');
@@ -37,7 +39,11 @@ for (const [file, schema, required, migrate] of checks) {
     try {
         const validate = ajv.getSchema(schema);
         let value = read(file);
-        if (migrate) {
+        if (migrate === 'state') {
+            const migrated = migrateSnapshot(value);
+            if (migrated !== value) console.log(`- ${file} names its deeds as chores: the import reads them as deeds; checking it so`);
+            value = migrated;
+        } else if (migrate) {
             const migrated = migrateData(value);
             if (migrated.from !== migrated.to) {
                 console.log(`- ${file} is format v${migrated.from}: the backend migrates it to v${migrated.to} when it loads; checking it migrated`);

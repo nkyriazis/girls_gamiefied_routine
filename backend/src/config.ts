@@ -69,7 +69,7 @@ export interface ExercisesConfig {
 const EMPTY_DATA: DataConfig = {
   schemaVersion: DATA_SCHEMA_VERSION,
   users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
-  flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
+  flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 const EMPTY_EXERCISES: ExercisesConfig = { categories: [], exercises: [] };
 

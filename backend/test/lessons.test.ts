@@ -15,7 +15,7 @@ const cfg: DataConfig = {
   schemaVersion: 2,
   users: [{ id: 'u1', name: 'Α', avatar: { type: 'emoji', value: '👧' }, color: 'gold', grade: 5 },
     { id: 'u2', name: 'Β', avatar: { type: 'emoji', value: '👧' }, color: 'gold', grade: 5, adhd: true }], tasks: [], routines: [], routineTasks: [],
-  routineAssignments: [], flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
+  routineAssignments: [], flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
 writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));

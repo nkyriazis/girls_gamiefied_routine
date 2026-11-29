@@ -9,24 +9,24 @@ import { GlobalAlarm } from './GlobalAlarm';
 import { alarmSoundKey, useAlarmSound } from '../hooks/useAlarmSound';
 import { SmartIcon } from './SmartIcon';
 import { StoreModal } from './StoreModal';
-import { ChoresDrawer } from './ChoresDrawer';
+import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
 import { useTouchDevice } from '../hooks/useTouchDevice';
 import { ExerciseSetup } from './ExerciseSetup';
 import { ExerciseGame } from './ExerciseGame';
 import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
-import { openCount } from './choreKinds';
+import { openCount } from './deedKinds';
 import { help } from '../help/anchors';
 import { sound } from '../sound/sfx';
 import { HelpCover, HelpScreen } from '../help/HelpProvider';
 import { homeTour, routineTour } from './Dashboard.help';
 
-// Toast for a chore outcome (from a server event)
-interface ChoreNotification {
+// Toast for a deed's outcome (from a server event)
+interface DeedNotification {
   id: string;
   type: 'expired' | 'confirmed' | 'rejected';
-  choreTitle: string;
+  deedTitle: string;
   userId?: string;
   starsAwarded?: number;
 }
@@ -44,16 +44,16 @@ type ActiveItem =
   | { type: 'routine'; key: string; order: number; run: RoutineRun; user: User; routine: Routine }
   | { type: 'ended'; key: string; order: number; user: User; routine: Routine };
 type AlarmItem = Extract<ActiveItem, { type: 'alarm' }>;
-const CHORE_TOAST_TYPE = { CHORE_CONFIRMED: 'confirmed', CHORE_REJECTED: 'rejected', CHORE_EXPIRED: 'expired' } as const;
+const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected', DEED_EXPIRED: 'expired' } as const;
 
 export const Dashboard: React.FC = () => {
   const {
-    users, rewards, spendings, starTransfers, chores, choreInstances,
+    users, rewards, spendings, starTransfers, deeds, deedInstances,
     exerciseSessions, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
-  const [choreNotifications, setChoreNotifications] = useState<ChoreNotification[]>([]);
-  const dismissChoreNotification = useCallback((id: string) => {
-    setChoreNotifications(prev => prev.filter(n => n.id !== id));
+  const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
+  const dismissDeedNotification = useCallback((id: string) => {
+    setDeedNotifications(prev => prev.filter(n => n.id !== id));
   }, []);
   const [ended, setEnded] = useState<Ended[]>([]);
   const isTouchDevice = useTouchDevice();
@@ -63,7 +63,7 @@ export const Dashboard: React.FC = () => {
   const [storeUserId, setStoreUserId] = useState<string | null>(null);
   const storeUser = users.find(u => u.id === storeUserId) || null;
 
-  // Chores Drawer State
+  // The chores drawer (🧹), one of the two deed drawers
   const [choresOpen, setChoresOpen] = useState(false);
   
   // Achievements Drawer State
@@ -78,14 +78,14 @@ export const Dashboard: React.FC = () => {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
 
-  // Each side button's badge: its kind's chores still open (choreKinds.ts)
-  const activeChoresCount = useMemo(() => openCount('chore', choreInstances, chores), [choreInstances, chores]);
-  const activeAchievementsCount = useMemo(() => openCount('achievement', choreInstances, chores), [choreInstances, chores]);
+  // Each side button's badge: its kind's deeds still open (deedKinds.ts)
+  const activeChoresCount = useMemo(() => openCount('chore', deedInstances, deeds), [deedInstances, deeds]);
+  const activeAchievementsCount = useMemo(() => openCount('achievement', deedInstances, deeds), [deedInstances, deeds]);
 
   // The daily sets still to do (the drawer counts the same; extra problems are apart)
   const pendingExercisesCount = useMemo(() => waitingCount(exerciseAssignments), [exerciseAssignments]);
 
-  // Server events: a parent ended a routine, or the chore toasts
+  // Server events: a parent ended a routine, or the deed toasts
   useEffect(() => subscribe(event => {
     if (event.type === 'ROUTINE_ENDED_BY_PARENT') {
       const { runId } = event.payload;
@@ -93,19 +93,19 @@ export const Dashboard: React.FC = () => {
       setTimeout(() => setEnded(prev => prev.filter(e => e.runId !== runId)), ENDED_MS);
       return;
     }
-    // A chore was confirmed, rejected or expired. An event this bundle doesn't know shows nothing
-    if (!(event.type in CHORE_TOAST_TYPE)) return;
-    const { instanceId, choreTitle, userId } = event.payload;
-    const notification: ChoreNotification = {
+    // A chore or an achievement was confirmed, rejected or expired. An event this bundle doesn't know shows nothing
+    if (!(event.type in DEED_TOAST_TYPE)) return;
+    const { instanceId, deedTitle, userId } = event.payload;
+    const notification: DeedNotification = {
       id: `${event.type}-${instanceId}`,
-      type: CHORE_TOAST_TYPE[event.type],
-      choreTitle: choreTitle || '',
+      type: DEED_TOAST_TYPE[event.type],
+      deedTitle: deedTitle || '',
       userId,
-      starsAwarded: event.type === 'CHORE_CONFIRMED' ? event.payload.starsAwarded : undefined
+      starsAwarded: event.type === 'DEED_CONFIRMED' ? event.payload.starsAwarded : undefined
     };
-    setChoreNotifications(prev => [...prev.filter(n => n.id !== notification.id), notification]);
-    setTimeout(() => dismissChoreNotification(notification.id), TOAST_MS);
-  }), [subscribe, dismissChoreNotification]);
+    setDeedNotifications(prev => [...prev.filter(n => n.id !== notification.id), notification]);
+    setTimeout(() => dismissDeedNotification(notification.id), TOAST_MS);
+  }), [subscribe, dismissDeedNotification]);
 
   // Check for URL push parameter
   useEffect(() => {
@@ -307,15 +307,15 @@ export const Dashboard: React.FC = () => {
         </motion.button>
       )}
 
-      {/* Chores Drawer */}
-      <ChoresDrawer
+      {/* The chores drawer (🧹) */}
+      <DeedsDrawer
         isOpen={choresOpen}
         onClose={() => setChoresOpen(false)}
         kind="chore"
       />
 
       {/* Achievements Drawer */}
-      <ChoresDrawer
+      <DeedsDrawer
         isOpen={achievementsOpen}
         onClose={() => setAchievementsOpen(false)}
         kind="achievement"
@@ -352,10 +352,10 @@ export const Dashboard: React.FC = () => {
       </AnimatePresence>
       </HelpCover>
 
-      {/* Toast Notifications for Chores */}
+      {/* Toast Notifications for deeds */}
       <div className="toast-container">
         <AnimatePresence>
-          {choreNotifications.map(notification => {
+          {deedNotifications.map(notification => {
             const user = users.find(u => u.id === notification.userId);
             return (
               <motion.div
@@ -365,14 +365,14 @@ export const Dashboard: React.FC = () => {
                 animate={{ opacity: 1, x: 0, y: 0 }}
                 exit={{ opacity: 0, x: 100 }}
                 {...sound('close')}
-                onClick={() => dismissChoreNotification(notification.id)}
+                onClick={() => dismissDeedNotification(notification.id)}
               >
                 {notification.type === 'expired' && (
                   <>
                     <span className="toast-icon">⏰</span>
                     <span className="toast-text">
                       {user ? `${user.name}: ` : ''}
-                      «{notification.choreTitle}» έληξε!
+                      «{notification.deedTitle}» έληξε!
                     </span>
                   </>
                 )}
@@ -381,7 +381,7 @@ export const Dashboard: React.FC = () => {
                     <span className="toast-icon">✓</span>
                     <span className="toast-text">
                       {user ? `${user.name}: ` : ''}
-                      «{notification.choreTitle}» +{notification.starsAwarded}⭐
+                      «{notification.deedTitle}» +{notification.starsAwarded}⭐
                     </span>
                   </>
                 )}
@@ -390,7 +390,7 @@ export const Dashboard: React.FC = () => {
                     <span className="toast-icon">✗</span>
                     <span className="toast-text">
                       {user ? `${user.name}: ` : ''}
-                      «{notification.choreTitle}» απορρίφθηκε
+                      «{notification.deedTitle}» απορρίφθηκε
                     </span>
                   </>
                 )}
@@ -547,7 +547,7 @@ export const Dashboard: React.FC = () => {
           /* The side buttons' column (60 px each, every --fab-step), its second at --fab-at:
              at 800 px tall and more the middle of the screen, as always; on shorter screens
              it moves up and closes up, between the top right corner and the dock. That corner
-             holds the chore toasts (3.5rem each, 0.5rem apart, from top 1rem): --fab-top leaves
+             holds the deed toasts (3.5rem each, 0.5rem apart, from top 1rem): --fab-top leaves
              room for one toast and a gap. More toasts stack over the
              column for their 5 s, as they always did on short screens. */
           --fab: 60px;

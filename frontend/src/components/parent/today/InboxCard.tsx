@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../../../api';
-import { KIND_WORDS, kindOf } from '../../choreKinds';
+import { KIND_WORDS, kindOf } from '../../deedKinds';
 import { SmartIcon } from '../../SmartIcon';
 import { useFeedback } from '../useFeedback';
 import { Ago, Avatar, ConfirmButton, Stars } from '../ui';
@@ -11,7 +11,7 @@ export function InboxCard({ item }: { item: InboxItem }) {
     switch (item.kind) {
         case 'transfer': return <TransferCard item={item} />;
         case 'spending': return <SpendingCard item={item} />;
-        case 'chore': return <ChoreCard item={item} />;
+        case 'deed': return <DeedCard item={item} />;
     }
 }
 
@@ -58,13 +58,13 @@ function SpendingCard({ item: { spending: s, user, reward, at } }: { item: Extra
     );
 }
 
-function ChoreCard({ item: { instance, chore, user, at } }: { item: Extract<InboxItem, { kind: 'chore' }> }) {
+function DeedCard({ item: { instance, deed, user, at } }: { item: Extract<InboxItem, { kind: 'deed' }> }) {
     const { run } = useFeedback();
-    const [stars, setStars] = useState(chore?.defaultStars ?? 0);
-    const words = KIND_WORDS[chore ? kindOf(chore) : 'chore'];
+    const [stars, setStars] = useState(deed?.defaultStars ?? 0);
+    const words = KIND_WORDS[deed ? kindOf(deed) : 'chore'];
     return (
-        <Card icon={chore ? <SmartIcon value={chore.icon} size={44} /> : '🧹'} at={at}
-            kind={words.one} title={chore?.title ?? instance.choreId}
+        <Card icon={deed ? <SmartIcon value={deed.icon} size={44} /> : '🧹'} at={at}
+            kind={words.one} title={deed?.title ?? instance.deedId}
             who={user && <><Avatar icon={user.avatar} color={user.color} size={24} /> {user.name}</>}
             stars={
                 <span className="p-stepper">
@@ -73,8 +73,8 @@ function ChoreCard({ item: { instance, chore, user, at } }: { item: Extract<Inbo
                     <button type="button" aria-label="Περισσότερα" onClick={() => setStars(n => n + 1)}>+</button>
                 </span>
             }>
-            <ConfirmButton onConfirm={() => run(() => api.rejectChore(instance.id), words.rejected)}>Απόρριψη</ConfirmButton>
-            <button type="button" className="p-btn primary" onClick={() => run(() => api.confirmChore(instance.id, stars), `Επιβεβαιώθηκε· +${stars} ⭐`)}>Επιβεβαίωση</button>
+            <ConfirmButton onConfirm={() => run(() => api.rejectDeed(instance.id), words.rejected)}>Απόρριψη</ConfirmButton>
+            <button type="button" className="p-btn primary" onClick={() => run(() => api.confirmDeed(instance.id, stars), `Επιβεβαιώθηκε· +${stars} ⭐`)}>Επιβεβαίωση</button>
         </Card>
     );
 }

@@ -15,7 +15,7 @@ const cfg: DataConfig = {
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [{ id: 'tv', title: 'TV', cost: 50, icon }],
-  chores: [{ id: 'dishes', title: 'Πιάτα', icon, defaultStars: 5, availabilityCron: '0 8 * * *', expirationHours: 12 }],
+  deeds: [{ id: 'dishes', title: 'Πιάτα', icon, defaultStars: 5, availabilityCron: '0 8 * * *', expirationHours: 12 }],
   settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
@@ -33,7 +33,7 @@ const { store } = db;
 const DAY = 864e5;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 const idOf = (e: HistoryEntry) =>
-  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'chore' ? e.instance : e.assignment).id;
+  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'deed' ? e.instance : e.assignment).id;
 
 // 60 days of a family, across the 30-day edge of STATE: a purchase a day, a gift every other day,
 // a chore every third day. Some share their time to the millisecond, so the cursor must break ties.
@@ -51,9 +51,9 @@ for (let d = 0; d < 60; d++) {
   }
   if (d % 3 === 0) {
     const decided = ago(d + 0.3);
-    const chore = { id: uuid(++n), choreId: 'dishes', status: d % 2 ? 'rejected' as const : 'confirmed' as const, availableAt: ago(d + 1),
+    const chore = { id: uuid(++n), deedId: 'dishes', status: d % 2 ? 'rejected' as const : 'confirmed' as const, availableAt: ago(d + 1),
       expiresAt: ago(d + 0.2), claimedBy: kid, ...(d % 2 ? { rejectedAt: decided } : { confirmedAt: decided, starsAwarded: 5 }) };
-    store.choreInstances.put(chore);
+    store.deedInstances.put(chore);
     expected.push({ at: decided, id: chore.id, kids: [kid] });
   }
   // An exercise finished every day by each kid (#68), one of them at the very time of the purchase
@@ -72,8 +72,8 @@ store.spendings.put({ id: expected[expected.length - 1].id, userId: 'u1', reward
 // Never history: what still waits, and chores nobody decided on
 store.spendings.put({ id: uuid(++n), userId: 'u1', rewardId: 'tv', cost: 50, createdAt: ago(90), status: 'pending' });
 store.starTransfers.put({ id: uuid(++n), fromUserId: 'u1', toUserId: 'u2', amount: 5, createdAt: ago(90), status: 'pending' });
-store.choreInstances.put({ id: uuid(++n), choreId: 'dishes', status: 'expired', availableAt: ago(2), expiresAt: ago(1.5) });
-store.choreInstances.put({ id: uuid(++n), choreId: 'dishes', status: 'attempted', availableAt: ago(0.2), expiresAt: ago(-0.3), claimedBy: 'u1', attemptedAt: ago(0.1) });
+store.deedInstances.put({ id: uuid(++n), deedId: 'dishes', status: 'expired', availableAt: ago(2), expiresAt: ago(1.5) });
+store.deedInstances.put({ id: uuid(++n), deedId: 'dishes', status: 'attempted', availableAt: ago(0.2), expiresAt: ago(-0.3), claimedBy: 'u1', attemptedAt: ago(0.1) });
 // …and an exercise not finished, today's or a past day's left undone
 store.exerciseAssignments.put({ id: uuid(++n), userId: 'u1', exerciseId: 'e5-lang-paroimies-003', date: ago(0).slice(0, 10), status: 'pending', attempts: 1, assignedAt: ago(0.1) });
 store.exerciseAssignments.put({ id: uuid(++n), userId: 'u2', exerciseId: 'g3-gen-start-unknown-001', date: ago(3).slice(0, 10), status: 'pending', attempts: 0, assignedAt: ago(3) });

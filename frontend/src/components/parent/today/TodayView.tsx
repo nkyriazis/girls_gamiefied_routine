@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGame } from '../../../context/GameContext';
-import { INBOX_EMPTY } from '../../choreKinds';
+import { INBOX_EMPTY } from '../../deedKinds';
 import { Empty, Section } from '../ui';
 import { InboxCard } from './InboxCard';
 import { KidCard } from './KidCard';

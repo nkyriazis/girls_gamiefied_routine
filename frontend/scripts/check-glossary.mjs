@@ -12,7 +12,7 @@
 //     Strings are read wherever a screen's words are written: frontend/src, and shared and backend/src, whose
 //     messages reach the parents' page as they come (configChecks.ts's and cron.ts's warnings, the refusals).
 // What no check can see is which noun a sentence gives an item: «Η δουλειά «X»» for an achievement reads as
-// the chore's word. So whatever names a chores[] item takes its noun from shared/choreKinds.ts, by its kind.
+// the chore's word. So whatever names a deeds[] item takes its noun from shared/deedKinds.ts, by its kind.
 // A Greek word can't be checked everywhere when it is also another term's word («Έξτρα» is the extra
 // problems'), which is why the Greek words are checked in the term's own files.
 import fs from 'node:fs';
@@ -29,11 +29,11 @@ const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice(
 const ENFORCED = [
   {
     term: 'Achievement',
-    // The kinds' nouns (shared), the 🌟 button and drawer, the owl there, the parents' inbox card and chores list
+    // The kinds' nouns (shared), the 🌟 button and drawer, the owl there, the parents' inbox card and deeds list
     scope: [
-      'shared/choreKinds.ts', 'frontend/src/components/choreKinds.ts', 'frontend/src/components/choreKinds.test.ts', 'frontend/src/components/ChoresDrawer.tsx', 'frontend/src/components/ChoresDrawer.help.ts',
+      'shared/deedKinds.ts', 'frontend/src/components/deedKinds.ts', 'frontend/src/components/deedKinds.test.ts', 'frontend/src/components/DeedsDrawer.tsx', 'frontend/src/components/DeedsDrawer.help.ts',
       'frontend/src/components/Dashboard.tsx', 'frontend/src/components/Dashboard.help.ts',
-      'frontend/src/components/parent/today/InboxCard.tsx', 'frontend/src/components/parent/settings/ChoresEditor.tsx',
+      'frontend/src/components/parent/today/InboxCard.tsx', 'frontend/src/components/parent/settings/DeedsEditor.tsx',
     ],
     owns: ['επιτυχία', 'πέτυχα'],
   },

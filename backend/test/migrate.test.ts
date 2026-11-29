@@ -8,8 +8,9 @@ import { importLegacy, verifyLegacyImport } from '../src/migrate';
 import { StateSnapshot } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
-// A state.json from an older deployment: no exerciseSessions/exerciseAssignments.
-const legacyState: Omit<StateSnapshot, 'exerciseSessions' | 'exerciseAssignments'> = {
+// A state.json from an older deployment: no exerciseSessions/exerciseAssignments, and its deeds named as
+// chores (before #146: `choreInstances`, `choreId`).
+const legacyState: Omit<StateSnapshot, 'exerciseSessions' | 'exerciseAssignments' | 'deedInstances'> & { choreInstances: unknown[] } = {
   userStars: { electra: 40, iphigenia: 25 },
   routineExecutions: [{ id: uuid(1), userId: 'electra', routineId: 'r', startedAt: 's', totalStars: 30 }],
   taskExecutions: [
@@ -18,11 +19,13 @@ const legacyState: Omit<StateSnapshot, 'exerciseSessions' | 'exerciseAssignments
   ],
   spendings: [{ id: uuid(4), userId: 'electra', rewardId: 'rw', cost: 10, createdAt: 'c', status: 'done' }],
   starTransfers: [{ id: uuid(5), fromUserId: 'iphigenia', toUserId: 'electra', amount: 5, createdAt: 'c', status: 'approved', resolvedAt: 'r' }],
-  choreInstances: []
+  choreInstances: [{ id: uuid(6), choreId: 'school-lunch', status: 'confirmed', availableAt: 'a', expiresAt: 'b', claimedBy: 'electra',
+    claimedAt: 'c', attemptedAt: 'd', confirmedAt: 'e', starsAwarded: 5 }]
 };
 const logLines = [
   JSON.stringify({ id: 'log-1', timestamp: '2025-11-24T20:00:00.000Z', type: 'TASK_COMPLETE', details: { starsAwarded: 10 } }),
   JSON.stringify({ timestamp: '2025-11-24T20:01:00.000Z', type: 'NO_ID', details: {} }),
+  JSON.stringify({ id: 'log-4', timestamp: '2025-11-24T20:02:00.000Z', type: 'CHORE_CONFIRMED', details: { instanceId: uuid(6), choreId: 'school-lunch', userId: 'electra', starsAwarded: 5 } }),
   '{"id":"log-3","timestamp":"2025-11-2', // truncated by a crash mid-append
 ];
 
@@ -48,12 +51,18 @@ test('imports every record, balance and log line, and verifies clean', () => {
   assert.equal(snapshot.taskExecutions.length, 2);
   assert.deepEqual(snapshot.taskExecutions, legacyState.taskExecutions);
   assert.deepEqual(snapshot.exerciseSessions, []);
-  assert.equal(store.logs.count(), 2);
+  // The deeds in today's names (#146), every other field as it was
+  assert.deepEqual(snapshot.deedInstances, [{ id: uuid(6), deedId: 'school-lunch', status: 'confirmed', availableAt: 'a', expiresAt: 'b',
+    claimedBy: 'electra', claimedAt: 'c', attemptedAt: 'd', confirmedAt: 'e', starsAwarded: 5 }]);
+  assert.equal(store.logs.count(), 3);
+  assert.deepEqual(store.logs.get('log-4'), { id: 'log-4', timestamp: '2025-11-24T20:02:00.000Z', type: 'DEED_CONFIRMED',
+    details: { instanceId: uuid(6), deedId: 'school-lunch', userId: 'electra', starsAwarded: 5 } });
 
   const v = verifyLegacyImport(store, sources);
   assert.equal(v.ok, true);
   assert.equal(v.skippedLogLines, 1);
   assert.deepEqual(v.rows.find(r => r.name === 'taskExecutions'), { name: 'taskExecutions', source: 2, db: 2, missing: 0, changed: 0 });
+  assert.deepEqual(v.rows.find(r => r.name === 'deedInstances'), { name: 'deedInstances', source: 1, db: 1, missing: 0, changed: 0 });
 
   // Originals are untouched
   assert.deepEqual([hash(sources.stateFile), hash(sources.logsFile)], before);
@@ -68,7 +77,7 @@ test('is idempotent: a second run imports nothing and never overwrites newer sta
   assert.equal(second.imported, false);
   assert.equal(store.getStars('electra'), 999);
   assert.equal(store.taskExecutions.count(), 2);
-  assert.equal(store.logs.count(), 2);
+  assert.equal(store.logs.count(), 3);
 });
 
 test('lines without an id get a stable id, so re-reading them is a no-op', () => {

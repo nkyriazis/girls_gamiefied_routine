@@ -1,7 +1,7 @@
-import type { ChoreKind, ConfigUser, DataConfig, Forgiveness, IconValue, ProblemReading, Schedule, User } from '@shared/types';
+import type { DeedKind, ConfigUser, DataConfig, Forgiveness, IconValue, ProblemReading, Schedule, User } from '@shared/types';
 import { themeColor } from '../../../../../shared/themeColours.ts'; // relative, so node --test runs it too
 import { CURRICULUM, hasCurriculum, paceAt, placeLabel, type Subject } from '../../../../../shared/curriculum.ts';
-import { capital, KIND_NOUNS } from '../../../../../shared/choreKinds.ts';
+import { capital, KIND_NOUNS } from '../../../../../shared/deedKinds.ts';
 
 // Pure helpers for the config forms.
 
@@ -42,7 +42,7 @@ export function targetsOf(config: DataConfig, users: User[]): Target[] {
     ];
 }
 
-// Ποια παιδιά (a chore's eligibleUsers): none means every kid. A tap on a kid keeps only kids, so an id
+// Ποια παιδιά (a deed's eligibleUsers): none means every kid. A tap on a kid keeps only kids, so an id
 // that is no kid (hand-written, or a kid since removed) goes on any tap (#121); untouched, the value stays.
 export function toggleKid(value: string[] | undefined, id: string, users: { id: string }[]): string[] | undefined {
     const kids = (value ?? []).filter(x => users.some(u => u.id === x));
@@ -52,7 +52,7 @@ export function toggleKid(value: string[] | undefined, id: string, users: { id: 
 
 // While the value names ids that are no kid, the line that says so, for one or several (#121), naming the item by
 // its kind (#146: an achievement is no «δουλειά»).
-export function missingKidsHint(value: string[] | undefined, users: { id: string }[], kind: ChoreKind = 'chore'): string | null {
+export function missingKidsHint(value: string[] | undefined, users: { id: string }[], kind: DeedKind = 'chore'): string | null {
     const missing = (value ?? []).filter(x => !users.some(u => u.id === x));
     if (!missing.length) return null;
     const also = missing.length < (value ?? []).length ? 'και ' : '';

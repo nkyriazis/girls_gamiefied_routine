@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import { isDeepStrictEqual } from 'util';
 import { ActionLog, StateSnapshot } from '../../shared/types';
 import { check, stateSchema } from './schemas';
+import { migrateLogEntry, migrateSnapshot } from './stateMigrations';
 import { Store } from './store';
 
 // ============================================================================
@@ -18,7 +19,7 @@ export const LEGACY_IMPORT_KEY = 'legacy_import';
 
 const COLLECTIONS = [
   'routineExecutions', 'taskExecutions', 'spendings', 'starTransfers',
-  'choreInstances', 'exerciseSessions', 'exerciseAssignments'
+  'deedInstances', 'exerciseSessions', 'exerciseAssignments'
 ] as const;
 
 export interface LegacySources {
@@ -41,10 +42,11 @@ export interface LegacyData {
 export function readLegacyState(file: string): StateSnapshot {
   const empty: StateSnapshot = {
     userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [],
-    starTransfers: [], choreInstances: [], exerciseSessions: [], exerciseAssignments: []
+    starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   if (!existsSync(file)) return empty;
-  const state = { ...empty, ...JSON.parse(readFileSync(file, 'utf-8')) };
+  // Written before #146, a file names its deeds as chores: brought to today's names first
+  const state = { ...empty, ...(migrateSnapshot(JSON.parse(readFileSync(file, 'utf-8'))) as object) };
   const error = check(stateSchema, state, `${file} failed schema validation`);
   if (error) throw new Error(`${error.message}: ${JSON.stringify(error.errors)}`);
   return state;
@@ -59,12 +61,12 @@ export function readLegacyLogs(file: string): { logs: ActionLog[]; skipped: numb
     if (!line.trim()) continue;
     try {
       const entry = JSON.parse(line);
-      logs.push({
+      logs.push(migrateLogEntry({
         id: typeof entry.id === 'string' ? entry.id : `legacy-${createHash('sha256').update(line).digest('hex').slice(0, 32)}`,
         timestamp: String(entry.timestamp),
         type: String(entry.type),
         details: entry.details ?? null
-      });
+      }));
     } catch {
       skipped++;
     }

@@ -18,10 +18,13 @@ const renameKey = (o: Record<string, unknown>, from: string, to: string, value: 
   Object.fromEntries(Object.entries(o).map(([k, v]) => (k === from ? [to, value(v)] : [k, v])));
 
 export const DATA_MIGRATIONS: DataMigration[] = [
-  // v1 → v2 (#146): a chore's `category` is its `kind`, and 'bonus' is 'achievement' (GLOSSARY.md, Achievement).
-  // The ids stay: the database's chore instances and the action log name them.
-  data => (Array.isArray(data.chores)
-    ? { ...data, chores: data.chores.map(c => (isObject(c) ? renameKey(c, 'category', 'kind', v => (v === 'bonus' ? 'achievement' : v)) : c)) }
+  // v1 → v2 (#146, GLOSSARY.md: Deed, Achievement): the list `chores` is `deeds` (a chore and an achievement are
+  // both deeds), an item's `category` is its `kind`, and 'bonus' is 'achievement'. The ids stay: the database's
+  // deed instances and the action log name them.
+  data => ('chores' in data
+    ? renameKey(data, 'chores', 'deeds', list => (Array.isArray(list)
+      ? list.map(c => (isObject(c) ? renameKey(c, 'category', 'kind', v => (v === 'bonus' ? 'achievement' : v)) : c))
+      : list))
     : data),
 ];
 

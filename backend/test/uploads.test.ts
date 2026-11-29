@@ -16,7 +16,7 @@ mkdirSync(uploads);
 const cfg: DataConfig = {
   schemaVersion: 2,
   users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
-  rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
+  rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
 writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));

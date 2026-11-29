@@ -45,7 +45,7 @@ const cfg: DataConfig = {
     { id: 's3', cron: '0 21 * * *', type: 'flow', targetId: 'alarm' },
   ],
   rewards: [{ id: 'park', title: 'Πάρκο', cost: 10, icon }, { id: 'film', title: 'Ταινία', cost: 20, icon }],
-  chores: [{ id: 'dishes', title: 'Πιάτα', icon, defaultStars: 5, availabilityCron: '0 18 * * *', expirationHours: 4, eligibleUsers: ['u1', 'u2'] }],
+  deeds: [{ id: 'dishes', title: 'Πιάτα', icon, defaultStars: 5, availabilityCron: '0 18 * * *', expirationHours: 4, eligibleUsers: ['u1', 'u2'] }],
   settings: { timezone: 'Europe/Athens' },
 };
 
@@ -92,7 +92,7 @@ const cases: [string, (d: DataConfig) => void, string][] = [
   ['two flows with one id', d => { d.flows[1].id = 'f1'; actions(d).pop(); }, 'duplicate-id /flows/1/id f1'],
   ['two schedules with one id', d => { d.schedules[1].id = 's1'; }, 'duplicate-id /schedules/1/id s1'],
   ['two rewards with one id', d => { d.rewards[1].id = 'park'; }, 'duplicate-id /rewards/1/id park'],
-  ['two chores with one id', d => { d.chores!.push({ ...d.chores![0], title: 'Άλλη' }); }, 'duplicate-id /chores/1/id dishes'],
+  ['two chores with one id', d => { d.deeds!.push({ ...d.deeds![0], title: 'Άλλη' }); }, 'duplicate-id /deeds/1/id dishes'],
   ['a flow with an assignment\'s id (one namespace)', d => { d.flows[1].id = 'a2'; actions(d)[2].flowId = 'a2'; }, 'duplicate-id /flows/1/id a2'],
   // links to nothing
   ['an assignment to a missing kid', d => { d.routineAssignments[0].userId = 'u3'; }, 'missing-link /routineAssignments/0/userId u3'],
@@ -102,7 +102,7 @@ const cases: [string, (d: DataConfig) => void, string][] = [
   ['a schedule of nothing', d => { d.schedules[0].targetId = 'no-such-flow'; }, 'missing-link /schedules/0/targetId no-such-flow'],
   ['a flow step\'s routine of a missing assignment', d => { actions(d)[1].routineId = 'u2-assign-mornin'; }, 'missing-link /flows/0/steps/1/actions/1/routineId u2-assign-mornin'],
   ['a flow step\'s flow that is missing', d => { actions(d)[2].flowId = 'f9'; }, 'missing-link /flows/0/steps/1/actions/2/flowId f9'],
-  ['a chore for a missing kid', d => { d.chores![0].eligibleUsers = ['u1', 'u3']; }, 'missing-link /chores/0/eligibleUsers/1 u3'],
+  ['a chore for a missing kid', d => { d.deeds![0].eligibleUsers = ['u1', 'u3']; }, 'missing-link /deeds/0/eligibleUsers/1 u3'],
   // a kid's progress (#71) that is no place in her grade's book: the draw follows the pace
   ['a maths chapter the book has not', d => { d.users[0].grade = 3; d.users[0].progress = { maths: '21', language: '2.3' }; }, 'missing-link /users/0/progress/maths 21'],
   ['a holiday lesson, which is no place', d => { d.users[0].grade = 3; d.users[0].progress = { language: '5.1' }; }, 'missing-link /users/0/progress/language 5.1'],
@@ -112,7 +112,7 @@ const cases: [string, (d: DataConfig) => void, string][] = [
   ['a task with a blank title', d => { d.tasks[0].title = ' '; }, 'blank /tasks/0/title  '],
   ['a routine with a blank title', d => { d.routines[0].title = '\t'; }, 'blank /routines/0/title \t'],
   ['a reward with a blank title', d => { d.rewards[0].title = ' '; }, 'blank /rewards/0/title  '],
-  ['a chore with a blank title', d => { d.chores![0].title = ' '; }, 'blank /chores/0/title  '],
+  ['a chore with a blank title', d => { d.deeds![0].title = ' '; }, 'blank /deeds/0/title  '],
   // colours
   ['a kid\'s colour typo', d => { d.users[1].color = 'var(--color-secondry)'; }, 'colour /users/1/color var(--color-secondry)'],
   ['a routine\'s colour typo', d => { d.routines[0].themeColor = 'bleu'; }, 'colour /routines/0/themeColor bleu'],
@@ -144,16 +144,16 @@ test('a duplicate kid names both kids and what they share', () => {
 });
 
 test('a chore whose every kid is missing can be done by nobody, and says so', () => {
-  const [w] = configProblems(edit(d => { d.chores![0].eligibleUsers = ['u3']; }));
+  const [w] = configProblems(edit(d => { d.deeds![0].eligibleUsers = ['u3']; }));
   assert.match(w.message, /κανένα παιδί/);
 });
 
 // #146: the parents' page lists an achievement as «Επιτυχία», so a warning about one never calls it «δουλειά»
-// (GLOSSARY.md: a chore is a job around the house). The nouns are shared/choreKinds.ts's.
-test('a warning names a chores[] item by its kind: an achievement is «η επιτυχία», never «η δουλειά»', () => {
-  const achievement = (change: (c: NonNullable<DataConfig['chores']>[number]) => void) => (d: DataConfig) => {
-    d.chores![0].kind = 'achievement';
-    change(d.chores![0]);
+// (GLOSSARY.md: a chore is a job around the house). The nouns are shared/deedKinds.ts's.
+test('a warning names a deeds[] item by its kind: an achievement is «η επιτυχία», never «η δουλειά»', () => {
+  const achievement = (change: (c: NonNullable<DataConfig['deeds']>[number]) => void) => (d: DataConfig) => {
+    d.deeds![0].kind = 'achievement';
+    change(d.deeds![0]);
   };
   const one = (change: (d: DataConfig) => void) => configProblems(edit(change)).map(w => w.message);
   for (const message of [
@@ -165,11 +165,11 @@ test('a warning names a chores[] item by its kind: an achievement is «η επι
     assert.match(message, /^Η επιτυχία «/, message);
     assert.doesNotMatch(message, /δουλει/, message);
   }
-  assert.match(one(d => { d.chores![0].eligibleUsers = ['u1', 'u3']; })[0], /^Η δουλειά «Πιάτα» είναι και για το παιδί «u3»/);
+  assert.match(one(d => { d.deeds![0].eligibleUsers = ['u1', 'u3']; })[0], /^Η δουλειά «Πιάτα» είναι και για το παιδί «u3»/);
   // Two of a kind, or one of each
-  const twice = (kind: 'chore' | 'achievement') => one(d => { d.chores!.push({ ...d.chores![0], title: 'Άλλη', kind }); })[0];
+  const twice = (kind: 'chore' | 'achievement') => one(d => { d.deeds!.push({ ...d.deeds![0], title: 'Άλλη', kind }); })[0];
   assert.match(twice('chore'), /^Δύο δουλειές έχουν το id «dishes»/);
-  assert.match(one(d => { d.chores![0].kind = 'achievement'; d.chores!.push({ ...d.chores![0], title: 'Άλλη' }); })[0], /^Δύο επιτυχίες έχουν/);
+  assert.match(one(d => { d.deeds![0].kind = 'achievement'; d.deeds!.push({ ...d.deeds![0], title: 'Άλλη' }); })[0], /^Δύο επιτυχίες έχουν/);
   assert.match(twice('achievement'), /^Μια δουλειά και μια επιτυχία έχουν το id «dishes»/);
 });
 

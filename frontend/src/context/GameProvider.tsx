@@ -17,7 +17,7 @@ const EMPTY_STATE: AppState = {
     config: {
         schemaVersion: DATA_SCHEMA_VERSION,
         users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
-        flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
+        flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
     },
     configVersion: { data: '', exercises: '' },
     configError: null,
@@ -25,7 +25,7 @@ const EMPTY_STATE: AppState = {
     users: [],
     spendings: [],
     starTransfers: [],
-    choreInstances: [],
+    deedInstances: [],
     exerciseSessions: [],
     exerciseAssignments: [],
     flowRuns: [],
@@ -100,7 +100,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             ...state,
             flows: state.config.flows,
             rewards: state.config.rewards,
-            chores: state.config.chores ?? [],
+            deeds: state.config.deeds ?? [],
             isConnected,
             hasState,
             subscribe

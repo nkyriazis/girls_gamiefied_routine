@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store';
-import { ChoreInstance, ExerciseAssignment, ExerciseSession, StateSnapshot } from '../../shared/types';
+import { DeedInstance, ExerciseAssignment, ExerciseSession, StateSnapshot } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
 function openStore() {
@@ -11,17 +11,23 @@ function openStore() {
   return { file, store: new Store(file) };
 }
 
+/** Undo #146's migration on a closed database: the deeds' table as it was before, chore_instances. */
+function beforeDeeds(raw: DatabaseSync): void {
+  raw.exec(`ALTER TABLE deed_instances RENAME COLUMN deedId TO choreId; ALTER TABLE deed_instances RENAME TO chore_instances;
+    DROP INDEX deed_instances_status; CREATE INDEX chore_instances_status ON chore_instances (status);`);
+}
+
 test('records round-trip exactly, including optional, boolean and JSON fields', () => {
   const { store } = openStore();
-  const chore: ChoreInstance = {
-    id: uuid(1), choreId: 'c1', status: 'claimed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c'
+  const chore: DeedInstance = {
+    id: uuid(1), deedId: 'c1', status: 'claimed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c'
   };
   const session: ExerciseSession = {
     id: uuid(2), playerIds: ['u1', 'u2'], categories: [], totalRounds: 2, currentRound: 1, questionsPerRound: 3,
     currentQuestionIndex: 0, exerciseIds: ['e1'], answers: { u1: [{ exerciseId: 'e1', status: 'correct', answeredAt: 'x', earnedStars: 2 }] },
     startedAt: 's', totalStarsEarned: { u1: 2 }
   };
-  store.choreInstances.put(chore);
+  store.deedInstances.put(chore);
   store.exerciseSessions.put(session);
   store.taskExecutions.put({ id: uuid(3), executionId: uuid(4), taskId: 't', duration: 0, isOnTime: false, completedAt: 'z' });
   // A problem with a step shown worked (#68), and a row with none: no `shown` at all, as rows from before
@@ -36,13 +42,13 @@ test('records round-trip exactly, including optional, boolean and JSON fields', 
   store.exerciseAssignments.put(plain);
   store.exerciseAssignments.put(retry);
 
-  assert.deepEqual(store.choreInstances.get(uuid(1)), chore);
+  assert.deepEqual(store.deedInstances.get(uuid(1)), chore);
   assert.deepEqual(store.exerciseSessions.get(uuid(2)), session);
   assert.equal(store.taskExecutions.get(uuid(3))?.isOnTime, false);
   assert.deepEqual(store.exerciseAssignments.get(uuid(5)), shown);
   assert.deepEqual(store.exerciseAssignments.get(uuid(6)), plain);
   assert.deepEqual(store.exerciseAssignments.get(uuid(7)), retry);
-  assert.equal(store.choreInstances.get('missing'), undefined);
+  assert.equal(store.deedInstances.get('missing'), undefined);
 });
 
 test('a database from before #136 gains retryOf: its rows read as no retry', () => {
@@ -53,8 +59,9 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (two migrations back: #136's column, and the lessons' table after it)
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 2}`);
+  // (three migrations back: #136's column, the lessons' table after it, and #146's deeds)
+  beforeDeeds(raw);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 3}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -71,7 +78,8 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 1}`);
+  beforeDeeds(raw);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 2}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -80,6 +88,58 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   reopened.lessonRuns.put(run);
   assert.deepEqual(reopened.lessonRuns.get('u1:l'), run);
   reopened.close();
+});
+
+// #146: a chore and an achievement are both deeds. piserve's database has chore_instances and a log whose entries
+// say CHORE_* and choreId: after the migration every row is in deed_instances, unchanged but for deedId, in its
+// rowid (the snapshot reads by rowid, #98), and the log names them the new way; nothing else in the log moves.
+test('a database from before #146: chore_instances is deed_instances, row by row, and the log says DEED_', () => {
+  const { file, store } = openStore();
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeDeeds(raw);
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const rows = [
+    { id: uuid(3), choreId: 'chore-dishes', status: 'confirmed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c',
+      attemptedAt: 'd', confirmedAt: 'e', rejectedAt: null, starsAwarded: 7 },
+    { id: uuid(1), choreId: 'school-lunch', status: 'available', availableAt: 'a', expiresAt: 'b', claimedBy: null, claimedAt: null,
+      attemptedAt: null, confirmedAt: null, rejectedAt: null, starsAwarded: null },
+    { id: uuid(2), choreId: 'homework-early', status: 'attempted', availableAt: 'a', expiresAt: 'b', claimedBy: 'u2', claimedAt: 'c',
+      attemptedAt: 'd', confirmedAt: null, rejectedAt: null, starsAwarded: null },
+  ];
+  const insert = raw.prepare(`INSERT INTO chore_instances (id, choreId, status, availableAt, expiresAt, claimedBy, claimedAt, attemptedAt,
+    confirmedAt, rejectedAt, starsAwarded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  for (const r of rows) insert.run(...Object.values(r));
+  const logs = [
+    { id: 'l1', timestamp: '2026-11-01T08:00:00.000Z', type: 'CHORE_AVAILABLE', details: { choreId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
+    { id: 'l2', timestamp: '2026-11-01T09:00:00.000Z', type: 'CHORE_CONFIRMED', details: { instanceId: uuid(3), choreId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
+    { id: 'l3', timestamp: '2026-11-01T10:00:00.000Z', type: 'CHORE_CLEANUP', details: { removed: 2, remaining: 3 } },
+    { id: 'l4', timestamp: '2026-11-01T11:00:00.000Z', type: 'CONFIG_SAVED', details: { file: 'data.json', changed: ['chores'], choreId: 'x' } },
+  ];
+  const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+  for (const l of logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+  const rowids = raw.prepare('SELECT id, rowid FROM chore_instances ORDER BY rowid').all();
+  raw.close();
+
+  const reopened = new Store(file);
+  const decoded = rows.map(({ choreId, ...r }) => Object.fromEntries(Object.entries({ ...r, deedId: choreId }).filter(([, v]) => v !== null)));
+  assert.deepEqual(reopened.deedInstances.all().map(i => ({ ...i })).sort((a, b) => a.id.localeCompare(b.id)),
+    decoded.sort((a, b) => String(a.id).localeCompare(String(b.id))), 'every row, every field, choreId as deedId');
+  assert.deepEqual(reopened.snapshot().deedInstances.map(i => i.id), rows.map(r => r.id), 'in the order they were written');
+  assert.deepEqual(reopened.recentLogs(10).reverse(), [
+    { id: 'l1', timestamp: logs[0].timestamp, type: 'DEED_AVAILABLE', details: { deedId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
+    { id: 'l2', timestamp: logs[1].timestamp, type: 'DEED_CONFIRMED', details: { instanceId: uuid(3), deedId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
+    { id: 'l3', timestamp: logs[2].timestamp, type: 'DEED_CLEANUP', details: { removed: 2, remaining: 3 } },
+    logs[3], // not about a deed: as it was
+  ]);
+  // And the table works under its new name
+  reopened.deedInstances.put({ id: uuid(4), deedId: 'chore-vacuum', status: 'available', availableAt: 'a', expiresAt: 'b' });
+  assert.equal(reopened.deedInstances.all("status = 'available'").length, 2);
+  reopened.close();
+  const after = new DatabaseSync(file);
+  assert.deepEqual(after.prepare(`SELECT id, rowid FROM deed_instances WHERE id != '${uuid(4)}' ORDER BY rowid`).all(), rowids, 'each row keeps its rowid');
+  after.close();
 });
 
 test('hasHistory: a new database has none; any star, run, log or seen tour is history', () => {
@@ -146,7 +206,7 @@ test('replaceState swaps all runtime state but keeps the log', () => {
   const state: StateSnapshot = {
     userStars: { u1: 7 },
     routineExecutions: [{ id: uuid(1), userId: 'u1', routineId: 'r', startedAt: 's', totalStars: 7, completedAt: 'c' }],
-    taskExecutions: [], spendings: [], starTransfers: [], choreInstances: [], exerciseSessions: [], exerciseAssignments: []
+    taskExecutions: [], spendings: [], starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   store.replaceState(state);
   assert.deepEqual(store.snapshot(), state);

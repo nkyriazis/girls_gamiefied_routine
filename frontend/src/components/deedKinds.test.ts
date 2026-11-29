@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KIND_WORDS, kindOf, openCount } from './choreKinds.ts';
+import { KIND_WORDS, kindOf, openCount } from './deedKinds.ts';
 
-const chores = [{ id: 'dishes' }, { id: 'tidy', kind: 'chore' as const }, { id: 'lunch', kind: 'achievement' as const }];
-const at = (choreId: string, status: 'available' | 'claimed' | 'attempted' | 'confirmed' | 'rejected' | 'expired') => ({ choreId, status });
+const deeds = [{ id: 'dishes' }, { id: 'tidy', kind: 'chore' as const }, { id: 'lunch', kind: 'achievement' as const }];
+const at = (deedId: string, status: 'available' | 'claimed' | 'attempted' | 'confirmed' | 'rejected' | 'expired') => ({ deedId, status });
 
 test('a chore with no kind is a chore', () => {
   assert.equal(kindOf({}), 'chore');
@@ -16,12 +16,12 @@ test('each side button counts its own kind, only what is still open', () => {
     at('dishes', 'available'), at('tidy', 'claimed'), at('tidy', 'confirmed'), at('dishes', 'expired'),
     at('lunch', 'attempted'), at('lunch', 'rejected'), at('gone', 'available'),
   ];
-  assert.equal(openCount('chore', instances, chores), 2);
-  assert.equal(openCount('achievement', instances, chores), 1);
-  assert.equal(openCount('achievement', [], chores), 0);
+  assert.equal(openCount('chore', instances, deeds), 2);
+  assert.equal(openCount('achievement', instances, deeds), 1);
+  assert.equal(openCount('achievement', [], deeds), 0);
 });
 
-// The words of each kind (#146): the only place the drawer, the parents' inbox and the chores list take them
+// The words of each kind (#146): the only place the drawer, the parents' inbox and the deeds list take them
 // from. «Έξτρα» is the extra problems' word (GLOSSARY.md, Extra problem), and an achievement's _Avoid_.
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('el');
 const wordsOf = (kind: keyof typeof KIND_WORDS) =>
@@ -49,8 +49,8 @@ test('the words, pinned: a change here is a change of the glossary\'s words, mad
   ]);
 });
 
-test('the drawer, the inbox card and the chores list write no kind word of their own', () => {
-  for (const file of ['ChoresDrawer.tsx', 'parent/today/InboxCard.tsx', 'parent/settings/ChoresEditor.tsx']) {
+test('the drawer, the inbox card and the deeds list write no kind word of their own', () => {
+  for (const file of ['DeedsDrawer.tsx', 'parent/today/InboxCard.tsx', 'parent/settings/DeedsEditor.tsx']) {
     const src = readFileSync(new URL(`./${file}`, import.meta.url), 'utf-8');
     const strings = src.match(/(['"`])(?:(?!\1).)*\1/g) ?? [];
     for (const s of strings) assert.doesNotMatch(fold(s), /δουλει|επιτυχ|πετυχ|εξτρα|δραστηριοτητ/, `${file}: ${s}`);

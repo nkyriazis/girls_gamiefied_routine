@@ -9,11 +9,11 @@
    (portalled to <body>) and the owl as well. Small values inside a card stay local. */
 :root {
   --z-dock: 100;      /* the dock and the side buttons, over the clock */
-  --z-drawer: 200;    /* the chores, extras (🌟) and exercises drawers: the shade; the panel is +1 */
+  --z-drawer: 200;    /* the deeds (🧹, 🌟) and exercises drawers: the shade; the panel is +1 */
   --z-modal: 300;     /* the store and the game setup; their popups are +10 */
   --z-player: 400;    /* the exercise player and the group game; their feedback is +10 */
   --z-routines: 500;  /* routines and alarms */
-  --z-toasts: 600;    /* the chore toasts and the time warning: over routines, so also over the
+  --z-toasts: 600;    /* the deed toasts and the time warning: over routines, so also over the
                          player and the game (a toast covers the player's ✕ until tapped or 5 s) */
   --z-owl: 700;       /* the floating owl */
   --z-start: 800;     /* the start overlay, «Πάτα για να ξεκινήσουμε!» */

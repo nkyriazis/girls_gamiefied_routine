@@ -18,8 +18,8 @@ export const ANCHORS = [
   // A lesson (the library's long-text lessons)
   'lesson.progress', 'lesson.text', 'lesson.key', 'lesson.listen', 'lesson.word', 'lesson.easy', 'lesson.book', 'lesson.next', 'lesson.choose', 'lesson.ask', 'lesson.answer',
   'lesson.think', 'lesson.picture', 'lesson.sort', 'lesson.spot', 'lesson.explain', 'lesson.break', 'lesson.again', 'lesson.exit',
-  // Chores and achievements
-  'chores.card', 'chores.claim', 'chores.done', 'chores.waiting', 'chores.empty',
+  // Deeds: chores and achievements, in one drawer (DeedsDrawer.tsx)
+  'deeds.card', 'deeds.claim', 'deeds.done', 'deeds.waiting', 'deeds.empty',
   // One exercise, and the ways to answer one
   'exercise.ask', 'exercise.answer', 'exercise.stars', 'exercise.exit', 'exercise.show', 'exercise.revealed',
   'answer.options', 'answer.truefalse', 'answer.match-left', 'answer.match-right', 'answer.match-check', 'answer.order', 'answer.order-submit',

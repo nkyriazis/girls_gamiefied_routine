@@ -18,7 +18,7 @@ class FakeClient implements Client {
 function stateWith(n: number): AppState {
   return {
     config: { schemaVersion: 2, users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
-    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], starTransfers: [], choreInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
+    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], starTransfers: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
     spendings: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };
 }
@@ -93,9 +93,9 @@ test('a disconnected client gets nothing more; events and heartbeats go out imme
   sync.connect(b);
   await settle();
   sync.disconnect(b);
-  sync.notify({ type: 'CHORE_EXPIRED', payload: { instanceId: 'i', choreId: 'c' } });
+  sync.notify({ type: 'DEED_EXPIRED', payload: { instanceId: 'i', deedId: 'c' } });
   sync.heartbeat();
-  assert.deepEqual(a.received.slice(-2).map(m => m.type), ['CHORE_EXPIRED', 'HEARTBEAT']); // synchronous, before any tick
+  assert.deepEqual(a.received.slice(-2).map(m => m.type), ['DEED_EXPIRED', 'HEARTBEAT']); // synchronous, before any tick
   assert.equal(b.received.some(m => m.type !== 'STATE'), false);
 });
 
@@ -108,12 +108,12 @@ test('the store reports every runtime-state write, and only those', () => {
   store.spendings.put(spending); expect(1, 'put');
   store.spendings.insertNew(spending); expect(0, 'insertNew that inserts nothing');
   store.setStars('u1', 7); expect(1, 'setStars');
-  store.choreInstances.deleteWhere('id = ?', 'missing'); expect(0, 'delete that deletes nothing');
+  store.deedInstances.deleteWhere('id = ?', 'missing'); expect(0, 'delete that deletes nothing');
   store.spendings.deleteWhere('id = ?', uuid(1)); expect(1, 'delete');
   store.appendLog({ id: uuid(2), timestamp: 't', type: 'X', details: {} }); expect(0, 'action log');
   store.replaceState({
     userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
-    choreInstances: [], exerciseSessions: [], exerciseAssignments: []
+    deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   assert.ok(changes > 0, 'replaceState');
 });

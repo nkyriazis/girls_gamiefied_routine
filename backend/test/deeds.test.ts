@@ -2,21 +2,21 @@ import { test, mock, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'fs';
 import path from 'path';
-import { Chore, DataConfig } from '../../shared/types';
+import { Deed, DataConfig } from '../../shared/types';
 import { tempDir } from './helpers';
 
-// Chores become available on the scheduler's minute (generateChoreInstances, real clock). The clock is
+// Chores become available on the scheduler's minute (generateDeedInstances, real clock). The clock is
 // mocked here, so the same test runs against any matcher. db.ts opens the database and config named by
 // the environment when it loads, so point them at a temp dir first and load it afterwards.
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
-const chore = (id: string, availabilityCron: string): Chore =>
+const chore = (id: string, availabilityCron: string): Deed =>
   ({ id, title: id, icon, defaultStars: 10, availabilityCron, expirationHours: 1 });
 const cfg: DataConfig = {
   schemaVersion: 2,
   users: [{ id: 'u1', name: 'A', avatar: icon, color: 'red' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
-  chores: [
+  deeds: [
     chore('weekdays', '0 18 * * 1-5'), // one range
     chore('four-days', '0 18 * * 1-3,5'), // what the parent form writes for Δευ Τρί Τετ Παρ
     chore('sunday-7', '0 18 * * 7'), // Sunday written as 7
@@ -42,9 +42,9 @@ after(() => mock.timers.reset());
 function tickAt(iso: string): string[] {
   mock.timers.reset();
   mock.timers.enable({ apis: ['Date'], now: Date.parse(iso) + 40 });
-  return db.generateChoreInstances().map(i => i.choreId).sort();
+  return db.generateDeedInstances().map(i => i.deedId).sort();
 }
-const cronErrors = () => db.readLastLogs(1000).filter(l => l.type === 'CHORE_CRON_ERROR');
+const cronErrors = () => db.readLastLogs(1000).filter(l => l.type === 'DEED_CRON_ERROR');
 
 test('a chore on a list of days and ranges becomes available on each day it names, in settings.timezone', () => {
   // 18:00 in Athens is 15:00Z (summer time until 25 October)
@@ -61,6 +61,6 @@ test('a chore whose cron cannot be read is logged once, and the other chores car
   tickAt('2026-10-19T15:01:00Z');
   tickAt('2026-10-19T15:02:00Z');
   const logged = cronErrors();
-  assert.equal(logged.length, 1, 'one CHORE_CRON_ERROR, not one a minute');
-  assert.deepEqual(logged[0].details, { choreId: 'broken', cron: '61 18 * * *', error: 'Constraint error, got value 61 expected range 0-59' });
+  assert.equal(logged.length, 1, 'one DEED_CRON_ERROR, not one a minute');
+  assert.deepEqual(logged[0].details, { deedId: 'broken', cron: '61 18 * * *', error: 'Constraint error, got value 61 expected range 0-59' });
 });

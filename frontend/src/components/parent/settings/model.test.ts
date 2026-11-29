@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ConfigUser, DataConfig } from '@shared/types';
 import { kidIsValid, missingKidsHint, newKid, placeOptions, targetsOf, THEME_COLORS, tidyUser, todayIn, toggleKid, withGrade } from './model.ts';
-import { capital, KIND_NOUNS } from '../../../../../shared/choreKinds.ts';
+import { capital, KIND_NOUNS } from '../../../../../shared/deedKinds.ts';
 
 const kid = (over: Partial<ConfigUser> = {}): ConfigUser => ({
     id: 'u1', name: 'Ηλέκτρα', avatar: { type: 'emoji', value: '🦊' }, color: 'var(--color-accent)', ...over,
@@ -100,7 +100,7 @@ test('missingKidsHint says which ids are no kid, for one or several, and nothing
     assert.equal(missingKidsHint(['u3', 'u4'], kids), 'Η δουλειά είναι για «u3», «u4», που δεν υπάρχουν. Πάτα ένα παιδί, ή «Για όλα».');
     assert.equal(missingKidsHint(['u1', 'u3'], kids), 'Η δουλειά είναι και για «u3», που δεν υπάρχει. Πάτα ένα παιδί, ή «Για όλα».');
     assert.equal(missingKidsHint(['u1'], kids), null);
-    // An achievement is named by its own noun (#146, shared/choreKinds.ts), never «η δουλειά»
+    // An achievement is named by its own noun (#146, shared/deedKinds.ts), never «η δουλειά»
     assert.equal(missingKidsHint(['u1', 'u3'], kids, 'achievement'), `${capital(KIND_NOUNS.achievement.the)} είναι και για «u3», που δεν υπάρχει. Πάτα ένα παιδί, ή «Για όλα».`);
     assert.equal(missingKidsHint(undefined, kids), null);
 });

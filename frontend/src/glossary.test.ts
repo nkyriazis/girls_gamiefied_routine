@@ -21,7 +21,7 @@ test('a name is cut into its words, folded', () => {
   assert.deepEqual(words('achievementsOpen'), ['achievements', 'open']);
   assert.deepEqual(words('.bonus-fab'), ['bonus', 'fab']);
   assert.deepEqual(words('home.bonus'), ['home', 'bonus']);
-  assert.deepEqual(words('ChoreKind'), ['chore', 'kind']);
+  assert.deepEqual(words('DeedKind'), ['deed', 'kind']);
   assert.deepEqual(words('HTMLElement'), ['html', 'element']);
   assert.deepEqual(words('routine_runs'), ['routine', 'runs']);
   assert.deepEqual(words('🌟 Έξτρα δραστηριότητες'), ['εξτρα', 'δραστηριοτητες']);

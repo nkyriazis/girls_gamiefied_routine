@@ -8,7 +8,8 @@ import { tempDir } from './helpers';
 
 // data.json's own migrations (#146), on a family's file: the example as it shipped before the format version
 // (fixtures/data.v1.example.json, master's backend/data.example.json before #146) stands in for piserve's file.
-// v1 → v2: a chore's `category` is its `kind`, and 'bonus' is 'achievement' (GLOSSARY.md, Achievement).
+// v1 → v2: the list `chores` is `deeds`, an item's `category` is its `kind`, and 'bonus' is 'achievement'
+// (GLOSSARY.md: Deed, Achievement).
 const V1_TEXT = readFileSync(path.join(__dirname, 'fixtures/data.v1.example.json'), 'utf-8');
 const V1 = JSON.parse(V1_TEXT);
 const dir = tempDir();
@@ -39,7 +40,7 @@ function logged() {
   return fresh.map(l => ({ type: l.type, ...(l.details as object) }));
 }
 const kept = () => readdirSync(dir).filter(f => f.startsWith('data.json.pre-v'));
-type Chore = Record<string, unknown>;
+type Item = Record<string, unknown>;
 
 test('the version is the same number in the migrations, the types, the schema and the example', () => {
   assert.equal(DATA_VERSION, 2);
@@ -50,37 +51,41 @@ test('the version is the same number in the migrations, the types, the schema an
   const example = JSON.parse(readFileSync(path.join(__dirname, '../data.example.json'), 'utf-8'));
   assert.equal(example.schemaVersion, DATA_VERSION, 'a new install starts in the current format');
   assert.equal(check(dataSchema, example, 'x'), null);
-  assert.deepEqual(example.chores.filter((c: Chore) => c.kind === 'achievement').map((c: Chore) => c.id),
+  assert.ok(!('chores' in example), 'the list is deeds');
+  assert.deepEqual(example.deeds.filter((c: Item) => c.kind === 'achievement').map((c: Item) => c.id),
     ['achievement-school-food', 'achievement-homework-early', 'achievement-good-behavior', 'achievement-helped-friend']);
 });
 
-test('v1 → v2, record by record: each chore\'s category is its kind, bonus is achievement, everything else as it was', () => {
+test('v1 → v2, record by record: chores is deeds, each one\'s category is its kind, bonus is achievement, everything else as it was', () => {
   const { value, from, to } = migrateData(V1);
-  const v2 = value as Record<string, unknown> & { chores: Chore[] };
+  const v2 = value as Record<string, unknown> & { deeds: Item[] };
   assert.deepEqual([from, to], [1, 2]);
   assert.equal(check(dataSchema, v2, 'x'), null);
-  assert.deepEqual(Object.keys(v2), ['schemaVersion', ...Object.keys(V1)]);
+  assert.deepEqual(Object.keys(v2), ['schemaVersion', ...Object.keys(V1).map(k => (k === 'chores' ? 'deeds' : k))], 'deeds where chores was');
   for (const key of Object.keys(V1).filter(k => k !== 'chores')) {
     assert.equal(JSON.stringify(v2[key]), JSON.stringify(V1[key]), `${key} unchanged, byte for byte`);
   }
-  assert.equal(v2.chores.length, V1.chores.length);
-  V1.chores.forEach((old: Chore, i: number) => {
-    const now = v2.chores[i];
+  assert.equal(v2.deeds.length, V1.chores.length);
+  V1.chores.forEach((old: Item, i: number) => {
+    const now = v2.deeds[i];
     assert.deepEqual(Object.keys(now), Object.keys(old).map(k => (k === 'category' ? 'kind' : k)), `${old.id}: same keys, same order`);
     for (const k of Object.keys(old).filter(k => k !== 'category')) assert.deepEqual(now[k], old[k], `${old.id}.${k}`);
     assert.equal(now.kind, old.category === 'bonus' ? 'achievement' : old.category);
     assert.equal(now.id, old.id, 'the ids stay: the database and the log name them');
   });
-  assert.deepEqual(v2.chores.map(c => c.kind), ['chore', 'chore', 'chore', 'chore', 'chore', 'achievement', 'achievement', 'achievement', 'achievement']);
+  assert.deepEqual(v2.deeds.map(c => c.kind), ['chore', 'chore', 'chore', 'chore', 'chore', 'achievement', 'achievement', 'achievement', 'achievement']);
 });
 
-test('a chore with no category gets no kind (a chore, as before); an unknown value is left for the schema to refuse', () => {
+test('an item with no category gets no kind (a chore, as before); an unknown value is left for the schema to refuse', () => {
   const plain = { id: 'x', title: 'X', icon: { type: 'emoji', value: 'x' }, defaultStars: 1, availabilityCron: '0 8 * * *', expirationHours: 1 };
-  const v2 = migrateData({ ...V1, chores: [plain, { ...plain, id: 'y', category: 'other' }] }).value as { chores: Chore[] };
-  assert.deepEqual(v2.chores[0], plain);
-  assert.equal(v2.chores[1].kind, 'other');
+  const v2 = migrateData({ ...V1, chores: [plain, { ...plain, id: 'y', category: 'other' }] }).value as { deeds: Item[] };
+  assert.deepEqual(v2.deeds[0], plain);
+  assert.equal(v2.deeds[1].kind, 'other');
   assert.ok(check(dataSchema, v2, 'x'));
-  assert.equal((migrateData({ ...V1, chores: undefined }).value as { chores?: unknown }).chores, undefined, 'no chores, none added');
+  const { chores: _, ...none } = V1;
+  const v2none = migrateData(none).value as Record<string, unknown>;
+  assert.ok(!('chores' in v2none) && !('deeds' in v2none), 'no list, none added');
+  assert.equal(check(dataSchema, v2none, 'x'), null, 'the list is optional');
 });
 
 test('the family\'s v1 file at startup: migrated, written forward, kept beside, one CONFIG_MIGRATED', () => {

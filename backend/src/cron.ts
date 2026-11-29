@@ -1,8 +1,8 @@
 import { CronExpressionParser } from 'cron-parser';
 import type { CronWarning, DataConfig } from '../../shared/types';
-import { choreNamed } from '../../shared/choreKinds';
+import { deedNamed } from '../../shared/deedKinds';
 
-// One reading of cron for the whole backend: schedules (routines, flows, alarms) and chores both match
+// One reading of cron for the whole backend: schedules (routines, flows, alarms) and deeds both match
 // with cronMatchesAt, in settings.timezone. This is the only file that parses a cron to decide when
 // something happens (the minute scheduler in server.ts and backups in backupSchedule.ts match against
 // cronMatchesAt; node-cron is retired). It is also the only
@@ -44,13 +44,13 @@ export function cronError(expr: string): string | null {
   }
 }
 
-/** Every schedule's cron and chore's availabilityCron in `data` that the scheduler can't read. */
+/** Every schedule's cron and deed's availabilityCron in `data` that the scheduler can't read. */
 export function unreadableCrons(data: DataConfig): CronWarning[] {
   const crons = [
     ...(data.schedules ?? []).map((s, i) => ({ path: `/schedules/${i}/cron`, kind: 'schedule' as const, id: s.id, cron: s.cron,
       what: `Το πρόγραμμα «${s.id}» δεν θα ξεκινά` })),
-    ...(data.chores ?? []).map((c, i) => ({ path: `/chores/${i}/availabilityCron`, kind: 'chore' as const, id: c.id, cron: c.availabilityCron,
-      what: `${choreNamed(c)} δεν θα εμφανίζεται` })),
+    ...(data.deeds ?? []).map((c, i) => ({ path: `/deeds/${i}/availabilityCron`, kind: 'deed' as const, id: c.id, cron: c.availabilityCron,
+      what: `${deedNamed(c)} δεν θα εμφανίζεται` })),
   ];
   return crons.flatMap(({ what, ...c }) => {
     const error = cronError(c.cron);
