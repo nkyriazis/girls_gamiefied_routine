@@ -28,7 +28,7 @@ export type TransferActionBody = { action: 'approve' | 'reject' | 'cancel' };
 export const claimBody = object({ userId: id }, ['userId']);
 export type ClaimBody = { userId: string };
 
-/** No stars: the chore's own defaultStars. 0 pays nothing (as the state schema allows). */
+/** No stars: the deed's own defaultStars. 0 pays nothing (as the state schema allows). */
 export const confirmBody = object({ stars: { type: 'integer', minimum: 0 } }, []);
 export type ConfirmBody = { stars?: number };
 

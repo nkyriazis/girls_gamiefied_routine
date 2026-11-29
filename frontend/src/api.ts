@@ -1,5 +1,5 @@
 import type {
-  ActionLog, ChoreInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
+  ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
   ExerciseSession, HistoryPage, Spending, StarTransfer, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
@@ -63,7 +63,8 @@ const request = async <T>(method: string, path: string, body?: unknown, fallback
 export interface Versioned<T> { data: T; version?: string }
 
 /** A config save's answer: the file's new version, which the editor that saved now holds. */
-export interface Saved { success: boolean; version: string }
+// `data`: the file as saved, when the server migrated an older format to save it (#146)
+export interface Saved { success: boolean; version: string; migrated?: { from: number; to: number }; data?: unknown }
 
 // A config save names the version it edited (a newer live one makes it a 409, #33) and which screen it is
 const saveQuery = (version: string | undefined, source: ConfigSaveSource, replace = false) =>
@@ -101,11 +102,11 @@ export const api = {
   history: (before: string | null, userId: string | null) =>
     get<HistoryPage>(`/history?${new URLSearchParams({ ...(before ? { before } : {}), ...(userId ? { userId } : {}) })}`, 'Failed to read the history'),
 
-  // Chores
-  claimChore: (instanceId: string, userId: string) => post<ChoreInstance>(`/chores/${instanceId}/claim`, { userId }, 'Failed to claim chore'),
-  attemptChore: (instanceId: string) => post<ChoreInstance>(`/chores/${instanceId}/attempt`, {}, 'Failed to mark chore as done'),
-  confirmChore: (instanceId: string, stars?: number) => post<ChoreInstance>(`/chores/${instanceId}/confirm`, { stars }, 'Failed to confirm chore'),
-  rejectChore: (instanceId: string) => post<ChoreInstance>(`/chores/${instanceId}/reject`, {}, 'Failed to reject chore'),
+  // Deeds (chores and achievements)
+  claimDeed: (instanceId: string, userId: string) => post<DeedInstance>(`/deeds/${instanceId}/claim`, { userId }, 'Failed to claim deed'),
+  attemptDeed: (instanceId: string) => post<DeedInstance>(`/deeds/${instanceId}/attempt`, {}, 'Failed to mark deed as done'),
+  confirmDeed: (instanceId: string, stars?: number) => post<DeedInstance>(`/deeds/${instanceId}/confirm`, { stars }, 'Failed to confirm deed'),
+  rejectDeed: (instanceId: string) => post<DeedInstance>(`/deeds/${instanceId}/reject`, {}, 'Failed to reject deed'),
 
   // Config and admin
   // The config the form edited and its version (AppState.configVersion.data, or the one its sheet opened with)
@@ -121,7 +122,7 @@ export const api = {
   // The forms' raw cron field: why the scheduler can't read it, or null (#89; backend/src/cron.ts reads it)
   validateCron: (cron: string) => post<{ error: string | null }>('/admin/validate-cron', { cron }, 'Failed to check the cron'),
   // The whole runtime state and its version (X-State-Version, #98). A save names the version it was opened
-  // with: if the state changed since (a chore confirmed, a task done), the server refuses it with a 409.
+  // with: if the state changed since (a deed confirmed, a task done), the server refuses it with a 409.
   getRawState: () => send<StateSnapshot>('GET', '/admin/state', undefined, 'Failed to fetch state')
     .then(({ json, response }): Versioned<StateSnapshot> => ({ data: json, version: response.headers.get('X-State-Version') ?? undefined })),
   saveRawState: (data: unknown, version?: string) =>

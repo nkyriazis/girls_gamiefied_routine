@@ -3,10 +3,10 @@
 Every config save (`data.json`, `exercises.json`) and every whole-state replace from Κατάσταση (JSON) is checked
 against a JSON Schema (ajv, all errors reported) before anything is written. An invalid one changes nothing.
 
-Day-to-day actions (stars, purchases, transfers, chores, exercises, routines on screen) don't go through
+Day-to-day actions (stars, purchases, transfers, deeds, exercises, routines on screen) don't go through
 `state.schema.json`: they write to the database through `backend/src/db.ts`. Each route's request body is checked
 against its own schema (`backend/src/bodies.ts`), and `db.ts` refuses what its rules forbid (a user or reward that
-doesn't exist, a purchase or gift worth more stars than are left, a chore that isn't open). Nothing checks the
+doesn't exist, a purchase or gift worth more stars than are left, a deed that isn't open). Nothing checks the
 database against `state.schema.json` afterwards.
 
 | What | Where it lives | Schema | Parent's editor |
@@ -39,6 +39,20 @@ a schedule or flow starts.
 | `POST /api/admin/data` (data.json) | 200 `{"success":true,"version":"…"}` | 400 `{"error":"Validation failed","errors":[…]}` |
 | `POST /api/admin/exercises` (exercises.json) | 200 `{"success":true,"version":"…"}` | 400 `{"error":"Exercises validation failed: <up to 3 errors on one line>"}` |
 | `POST /api/admin/state` (the database) | 200 `{"success":true,"version":"…"}` | 400 `{"error":"State validation failed","errors":[…]}` |
+
+data.json in an older format (#146: a file without `schemaVersion` is version 1, an old backup's) is migrated before
+the schema sees it (`backend/src/configMigrations.ts`), by `/api/admin/validate` and by the save, which writes it in the
+current format. The save's answer then says so and carries what was saved, and the JSON editor shows that text. The dev
+stack's data.json from before #146, posted back (`?version=…&source=advanced&replace=1`):
+`{"success":true,"version":"e55b830fefba","migrated":{"from":1,"to":2},"data":{"schemaVersion":2,"deeds":[…],…}}`
+(the same version as before: migrated, it is the live file's text). A file in a newer format than the server's is
+refused as invalid (`/schemaVersion must be equal to constant`).
+
+A state snapshot saved before #146 names the deeds as chores (`choreInstances`, each with its `choreId`);
+`/api/admin/validate-state` and the save bring it to today's names first (`backend/src/stateMigrations.ts`). The dev
+stack's snapshot, renamed back that way and posted with the version the GET sent
+(`?version=903953bc679b&source=advanced`): `{"valid":true}` from validate-state, then
+`{"success":true,"version":"903953bc679b"}` (the same version: in today's names it is the live state).
 
 `errors` are ajv's error objects: `instancePath`, `schemaPath`, `keyword`, `params`, `message`. The one-line form,
 `<path> <message>; …` with `(+N more)` past three, is what a parent's toast shows (`summarize` in

@@ -17,6 +17,7 @@ backend/state.json
 backend/logs.jsonl
 backend/*.tmp
 backend/*.invalid-*
+backend/*.pre-v*
 backups/
 https-data/
 backend/uploads/

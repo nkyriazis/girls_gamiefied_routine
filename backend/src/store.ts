@@ -1,6 +1,6 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
-  ActionLog, ChoreInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineExecution, RoutineRun,
+  ActionLog, DeedInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineExecution, RoutineRun,
   Spending, StarTransfer, StateSnapshot, TaskExecution
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
@@ -117,6 +117,18 @@ const MIGRATIONS: string[] = [
     id TEXT PRIMARY KEY, userId TEXT NOT NULL, lessonId TEXT NOT NULL, stop INTEGER NOT NULL, mistakes TEXT NOT NULL,
     paid TEXT NOT NULL, choices TEXT, startedAt TEXT NOT NULL, updatedAt TEXT NOT NULL, completedAt TEXT, round INTEGER NOT NULL
   );
+  `,
+  // A chore and an achievement are both deeds (#146, GLOSSARY.md: Deed); `chore` names the household kind only.
+  // The table and its column take the umbrella's name (a rename keeps every row and its rowid), and so do
+  // the action log's entries about them, which name the deed in `choreId`.
+  `
+  ALTER TABLE chore_instances RENAME TO deed_instances;
+  ALTER TABLE deed_instances RENAME COLUMN choreId TO deedId;
+  DROP INDEX chore_instances_status;
+  CREATE INDEX deed_instances_status ON deed_instances (status);
+  UPDATE action_logs SET type = 'DEED_' || substr(type, 7) WHERE substr(type, 1, 6) = 'CHORE_';
+  UPDATE action_logs SET details = replace(details, '"choreId":', '"deedId":')
+    WHERE substr(type, 1, 5) = 'DEED_' AND instr(details, '"choreId":') > 0;
   `
 ];
 
@@ -217,7 +229,7 @@ export class Store {
   readonly taskExecutions: Table<TaskExecution>;
   readonly spendings: Table<Spending>;
   readonly starTransfers: Table<StarTransfer>;
-  readonly choreInstances: Table<ChoreInstance>;
+  readonly deedInstances: Table<DeedInstance>;
   readonly exerciseSessions: Table<ExerciseSession>;
   readonly exerciseAssignments: Table<ExerciseAssignment>;
   readonly logs: Table<ActionLog>;
@@ -244,8 +256,8 @@ export class Store {
     this.starTransfers = new Table<StarTransfer>(db, 'star_transfers', onChange, {
       id: 'text', fromUserId: 'text', toUserId: 'text', amount: 'int', createdAt: 'text', status: 'text', resolvedAt: 'text'
     });
-    this.choreInstances = new Table<ChoreInstance>(db, 'chore_instances', onChange, {
-      id: 'text', choreId: 'text', status: 'text', availableAt: 'text', expiresAt: 'text', claimedBy: 'text',
+    this.deedInstances = new Table<DeedInstance>(db, 'deed_instances', onChange, {
+      id: 'text', deedId: 'text', status: 'text', availableAt: 'text', expiresAt: 'text', claimedBy: 'text',
       claimedAt: 'text', attemptedAt: 'text', confirmedAt: 'text', rejectedAt: 'text', starsAwarded: 'int'
     });
     this.exerciseSessions = new Table<ExerciseSession>(db, 'exercise_sessions', onChange, {
@@ -305,13 +317,13 @@ export class Store {
   // --- Star balances ---
 
   /**
-   * Whether this database has been used: any star balance, run, chore, exercise, log entry or
+   * Whether this database has been used: any star balance, run, deed, exercise, log entry or
    * seen tour (the meta bookkeeping doesn't count). A config may be created from the examples
    * only on a database with no history (see seedConfig in config.ts).
    */
   hasHistory(): boolean {
     const tables = ['user_stars', 'routine_executions', 'task_executions', 'spendings', 'star_transfers',
-      'chore_instances', 'exercise_sessions', 'exercise_assignments', 'action_logs', 'flow_runs',
+      'deed_instances', 'exercise_sessions', 'exercise_assignments', 'action_logs', 'flow_runs',
       'routine_runs', 'help_seen', 'lesson_runs'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
     return (this.db.prepare(sql).get() as { used: number }).used === 1;
@@ -372,7 +384,7 @@ export class Store {
       taskExecutions: this.taskExecutions.all(),
       spendings: this.spendings.all(),
       starTransfers: this.starTransfers.all(),
-      choreInstances: this.choreInstances.all(),
+      deedInstances: this.deedInstances.all(),
       exerciseSessions: this.exerciseSessions.all(),
       exerciseAssignments: this.exerciseAssignments.all()
     };
@@ -383,7 +395,7 @@ export class Store {
     this.transaction(() => {
       this.db.exec(`
         DELETE FROM user_stars; DELETE FROM routine_executions; DELETE FROM task_executions;
-        DELETE FROM spendings; DELETE FROM star_transfers; DELETE FROM chore_instances;
+        DELETE FROM spendings; DELETE FROM star_transfers; DELETE FROM deed_instances;
         DELETE FROM exercise_sessions; DELETE FROM exercise_assignments;
         DELETE FROM flow_runs; DELETE FROM routine_runs;
       `);
@@ -401,7 +413,7 @@ export class Store {
       state.taskExecutions.forEach(r => this.taskExecutions.insertNew(r));
       state.spendings.forEach(r => this.spendings.insertNew(r));
       state.starTransfers.forEach(r => this.starTransfers.insertNew(r));
-      state.choreInstances.forEach(r => this.choreInstances.insertNew(r));
+      state.deedInstances.forEach(r => this.deedInstances.insertNew(r));
       state.exerciseSessions.forEach(r => this.exerciseSessions.insertNew(r));
       state.exerciseAssignments.forEach(r => this.exerciseAssignments.insertNew(r));
     });

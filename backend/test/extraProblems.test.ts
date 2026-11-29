@@ -12,6 +12,7 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [
     { id: 'u1', name: 'A', avatar: icon, color: 'red', grade: 3 },
     { id: 'u2', name: 'B', avatar: icon, color: 'blue', grade: 4 },

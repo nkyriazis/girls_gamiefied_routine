@@ -13,6 +13,7 @@ const emoji = (value: string) => ({ type: 'emoji' as const, value });
 
 // The dev data.json's routines, as piserve has them too: ids typed by hand, orders 1..n
 const base = (): DataConfig => ({
+    schemaVersion: 2,
     users: [
         { id: 'u1', name: 'Ηλέκτρα', avatar: emoji('🦊'), color: 'var(--color-accent)' },
         { id: 'u2', name: 'Ιφιγένεια', avatar: emoji('🐱'), color: 'var(--color-secondary)' },

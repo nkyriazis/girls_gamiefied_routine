@@ -8,6 +8,7 @@ import { dataSchema, exercisesSchema } from '../src/schemas';
 import { tempDir } from './helpers';
 
 const EMPTY: DataConfig = {
+  schemaVersion: 2,
   users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
   flows: [], schedules: [], rewards: [], settings: { timezone: 'Europe/Athens' }
 };

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useGame } from '../../../context/GameContext';
+import { INBOX_EMPTY } from '../../deedKinds';
 import { Empty, Section } from '../ui';
 import { InboxCard } from './InboxCard';
 import { KidCard } from './KidCard';
@@ -24,7 +25,7 @@ export function TodayView() {
             </Section>
             <Section title={inbox.length ? `Σε αναμονή · ${inbox.length}` : 'Σε αναμονή'}>
                 {inbox.length === 0
-                    ? <Empty>Τίποτα δεν περιμένει. Οι αγορές, τα δώρα αστεριών και οι δουλειές των παιδιών θα εμφανιστούν εδώ.</Empty>
+                    ? <Empty>{INBOX_EMPTY}</Empty>
                     : <div className="p-inbox">{inbox.map(item => <InboxCard key={item.id} item={item} />)}</div>}
             </Section>
             {kid && <StarsSheet user={kid} onClose={() => setStarsFor(null)} />}

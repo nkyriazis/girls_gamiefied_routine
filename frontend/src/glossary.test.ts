@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+// @ts-expect-error: a plain .mjs script, without types
+import { codeTexts, cssNames, formsIn, parseGlossary, stem, stemIn, words } from '../scripts/glossary.mjs';
+
+// check-glossary (#146) reads GLOSSARY.md and cuts the code into words: what it reads, and how.
+
+test('the glossary is read term by term, with its _Avoid_ words', () => {
+  const terms = parseGlossary(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  const achievement = terms.get('Achievement');
+  assert.deepEqual(achievement.avoid.map((a: { word: string }) => a.word), ['bonus', 'Έξτρα', 'δραστηριότητα']);
+  assert.ok(achievement.avoid.every((a: { checkable: boolean }) => a.checkable));
+  assert.deepEqual(terms.get('Kid').avoid.map((a: { word: string }) => a.word), ['user', 'child', 'player']);
+  // A use, not a word: check-glossary checks it the way its rule's `uses` says
+  assert.deepEqual(terms.get('Deed').avoid, [{ word: 'chore (for both kinds)', greek: false, checkable: false }]);
+  // A use, not a word: not checkable by word
+  assert.deepEqual(terms.get('Problem step').avoid, [{ word: 'step (bare)', greek: false, checkable: false }]);
+  assert.match(terms.get('Owner').text, /^the parent who also makes content/);
+});
+
+test('a name is cut into its words, folded', () => {
+  assert.deepEqual(words('achievementsOpen'), ['achievements', 'open']);
+  assert.deepEqual(words('.bonus-fab'), ['bonus', 'fab']);
+  assert.deepEqual(words('home.bonus'), ['home', 'bonus']);
+  assert.deepEqual(words('DeedKind'), ['deed', 'kind']);
+  assert.deepEqual(words('HTMLElement'), ['html', 'element']);
+  assert.deepEqual(words('routine_runs'), ['routine', 'runs']);
+  assert.deepEqual(words('🌟 Έξτρα δραστηριότητες'), ['εξτρα', 'δραστηριοτητες']);
+});
+
+test('a word is found in its other forms, and not inside another word', () => {
+  assert.equal(stem('δραστηριότητα'), 'δραστηριοτητ');
+  assert.equal(stem('bonus'), 'bonus');
+  assert.deepEqual(formsIn('Νέες δραστηριότητες!', 'δραστηριότητα'), ['δραστηριοτητες']);
+  assert.deepEqual(formsIn('bonusOpen', 'bonus'), ['bonus']);
+  assert.deepEqual(formsIn('Επιτυχίες', 'επιτυχία'), ['επιτυχιες']);
+  assert.deepEqual(formsIn('Το ανέβασμα απέτυχε', 'πέτυχα'), [], 'failed is not achieved');
+  assert.deepEqual(formsIn('ebonus', 'bonus'), []);
+});
+
+test('a term owns its words by an explicit stem: every form of «επιτυχία» is the achievement\'s, «απέτυχε» is not', () => {
+  for (const w of ['επιτυχώς', 'Επιτυχής', 'επιτυχημένα', 'Επιτυχία!', 'επιτυχίες']) assert.deepEqual(stemIn(w, 'επιτυχ').length, 1, w);
+  assert.deepEqual(stemIn('Το πέτυχα! Το πέτυχες!', 'πετυχ'), ['πετυχα', 'πετυχες']);
+  assert.deepEqual(stemIn('Το ανέβασμα απέτυχε', 'πετυχ'), [], 'failed is not achieved');
+  // The cut stem alone missed them: «επιτυχία» → επιτυχι, which «επιτυχώς» doesn't start with
+  assert.deepEqual(formsIn('επιτυχώς', 'επιτυχία'), []);
+});
+
+test('a stylesheet gives its selectors and custom properties, not its comments or values', () => {
+  const css = `/* .bonus-old was here */
+.bonus-fab:hover, .dock > .x { --bonus-glow: 1px; color: var(--accent); }
+@media (max-width: 600px) { .chore-card { padding: 0 } }`;
+  assert.deepEqual(cssNames(css), [
+    { kind: 'selector', text: '.bonus-fab:hover, .dock > .x', line: 2 },
+    { kind: 'property', text: '--bonus-glow', line: 2 },
+    { kind: 'property', text: '--accent', line: 2 },
+    { kind: 'selector', text: '@media (max-width: 600px)', line: 3 },
+    { kind: 'selector', text: '.chore-card', line: 3 },
+  ]);
+});
+
+test('a term may live in parts of a file: a declaration, or a help anchor\'s step and the element placed with it', () => {
+  // The home screen holds the 🌟 button and its tour step, and other words: only those two are the achievement's
+  const src = `
+const steps = [
+  { el: 'home.chores', title: 'Επιτυχία!' },
+  { el: 'home.achievements', title: 'Επιτυχίες', text: 'Πατάς «Το πέτυχα!»' },
+];
+function Home() {
+  return <div>
+    <button {...help('home.achievements')} aria-label="Επιτυχίες">🌟<span>{n}</span></button>
+    <p>Αποθηκεύτηκε επιτυχώς</p>
+  </div>;
+}
+const KIND_WORDS = { achievement: { one: 'Επιτυχία' } };
+const OLD = { kind: 'bonus' };
+`;
+  const { texts, found } = codeTexts(src, 'Home.tsx', { skip: ['OLD'], parts: ['home.achievements', 'KIND_WORDS', 'gone'] });
+  const partOf = (text: string) => texts.find((t: { text: string }) => t.text === text)?.part;
+  assert.equal(partOf('Επιτυχίες'), 'home.achievements');
+  assert.equal(partOf('Πατάς «Το πέτυχα!»'), 'home.achievements');
+  assert.equal(partOf('Επιτυχία'), 'KIND_WORDS');
+  assert.equal(partOf('Επιτυχία!'), undefined, 'another step of the same tour is not the part');
+  assert.equal(partOf('Αποθηκεύτηκε επιτυχώς'), undefined, 'the rest of the screen is not the part');
+  // The element placed with the anchor, children and attributes too
+  assert.ok(texts.some((t: { text: string; part?: string }) => t.text === '🌟' && t.part === 'home.achievements'));
+  assert.equal(texts.filter((t: { text: string; part?: string }) => t.text === 'Επιτυχίες' && t.part === 'home.achievements').length, 2);
+  assert.ok(!texts.some((t: { text: string }) => t.text === 'bonus'), 'a skipped declaration gives nothing');
+  // A part the scope names and the file doesn't hold is told
+  assert.deepEqual(found.sort(), ['KIND_WORDS', 'home.achievements']);
+});

@@ -12,6 +12,7 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [],
   schedules: [
@@ -19,7 +20,7 @@ const cfg: DataConfig = {
     { id: 'sch-evening', cron: '30 20 * * *', type: 'flow', targetId: 'alarm' },
   ],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
-  chores: [
+  deeds: [
     { id: 'dishes', title: 'Πιάτα', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 },
     { id: 'plants', title: 'Λουλούδια', icon, defaultStars: 5, availabilityCron: '0 9 * * *', expirationHours: 4 },
   ],
@@ -48,14 +49,14 @@ const live = (): DataConfig => JSON.parse(readFileSync(DATA, 'utf-8'));
 const withCron = (data: DataConfig, id: string, cron: string): DataConfig => ({
   ...data,
   schedules: data.schedules.map(s => (s.id === id ? { ...s, cron } : s)),
-  chores: (data.chores ?? []).map(c => (c.id === id ? { ...c, availabilityCron: cron } : c)),
+  deeds: (data.deeds ?? []).map(c => (c.id === id ? { ...c, availabilityCron: cron } : c)),
 });
 const warnings = async () => (await db.appState()).configWarnings.map(w => `${w.path} ${'cron' in w ? w.cron : w.value}`);
 const logged = (type: string) => db.readLastLogs(200).filter(l => l.type === type);
 
 test('a save that brings in an unreadable cron is a 400 naming the field, and writes nothing', async () => {
   const text = readFileSync(DATA, 'utf-8');
-  for (const [id, cron, field] of [['sch-evening', '99 20 * * *', '/schedules/1/cron'], ['dishes', '0 25 * * *', '/chores/0/availabilityCron']]) {
+  for (const [id, cron, field] of [['sch-evening', '99 20 * * *', '/schedules/1/cron'], ['dishes', '0 25 * * *', '/deeds/0/availabilityCron']]) {
     const res = await post('/api/admin/data?source=form', withCron(live(), id, cron));
     assert.equal(res.status, 400, cron);
     assert.ok(String(res.body.error).includes(field), String(res.body.error));
@@ -67,7 +68,7 @@ test('a save that brings in an unreadable cron is a 400 naming the field, and wr
 test("the Advanced editor's pre-check lists it like a schema error", async () => {
   const res = await post('/api/admin/validate', withCron(withCron(live(), 'sch-evening', '5-1 * * * *'), 'plants', '61 18 * * *'));
   assert.equal(res.body.valid, false);
-  assert.deepEqual((res.body.errors as { instancePath: string }[]).map(e => e.instancePath), ['/schedules/1/cron', '/chores/1/availabilityCron']);
+  assert.deepEqual((res.body.errors as { instancePath: string }[]).map(e => e.instancePath), ['/schedules/1/cron', '/deeds/1/availabilityCron']);
   assert.deepEqual((await post('/api/admin/validate', live())).body, { valid: true, warnings: [] });
 });
 
@@ -80,7 +81,7 @@ test('a data.json on disk with unreadable crons still loads, and says which ones
   assert.deepEqual(state.configWarnings.map(w => ('cron' in w ? { ...w, error: typeof w.error } : w)), [
     { path: '/schedules/1/cron', kind: 'schedule', id: 'sch-evening', cron: '99 20 * * *', error: 'string',
       message: `Το πρόγραμμα «sch-evening» δεν θα ξεκινά: η ώρα (cron) «99 20 * * *» δεν διαβάζεται (${(state.configWarnings[0] as { error: string }).error})` },
-    { path: '/chores/0/availabilityCron', kind: 'chore', id: 'dishes', cron: '0 25 * * *', error: 'string',
+    { path: '/deeds/0/availabilityCron', kind: 'deed', id: 'dishes', cron: '0 25 * * *', error: 'string',
       message: `Η δουλειά «Πιάτα» δεν θα εμφανίζεται: η ώρα (cron) «0 25 * * *» δεν διαβάζεται (${(state.configWarnings[1] as { error: string }).error})` },
   ]);
   const status = (await server.inject({ method: 'GET', url: '/api/admin/validation-status' })).json();
@@ -93,11 +94,11 @@ test('while they are live, a save that leaves them as they are saves', async () 
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(live().rewards[0].cost, 20);
   assert.equal(live().schedules[1].cron, '99 20 * * *');
-  assert.deepEqual(await warnings(), ['/schedules/1/cron 99 20 * * *', '/chores/0/availabilityCron 0 25 * * *']);
+  assert.deepEqual(await warnings(), ['/schedules/1/cron 99 20 * * *', '/deeds/0/availabilityCron 0 25 * * *']);
   // the editor's pre-check: valid, with the live ones as warnings
   const check = (await post('/api/admin/validate', live())).body;
   assert.equal(check.valid, true);
-  assert.deepEqual((check.warnings as { path: string }[]).map(w => w.path), ['/schedules/1/cron', '/chores/0/availabilityCron']);
+  assert.deepEqual((check.warnings as { path: string }[]).map(w => w.path), ['/schedules/1/cron', '/deeds/0/availabilityCron']);
 });
 
 test('but changing one to another unreadable cron, or adding one more, is refused', async () => {
@@ -111,7 +112,7 @@ test('the scheduler logs an unreadable cron once per schedule or chore and cron,
   for (let i = 0; i < 3; i++) await checkSchedules(new Date());
   assert.deepEqual(logged('SCHEDULE_CRON_ERROR').map(l => (l.details as { scheduleId: string; cron: string })).map(d => `${d.scheduleId} ${d.cron}`),
     ['sch-evening 99 20 * * *']);
-  assert.equal(logged('CHORE_CRON_ERROR').length, 1);
+  assert.equal(logged('DEED_CRON_ERROR').length, 1);
   assert.equal(logged('SCHEDULE_ERROR').length, 0); // that one is for a schedule that matched and failed to start
 });
 

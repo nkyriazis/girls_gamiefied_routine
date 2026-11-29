@@ -27,7 +27,7 @@ const idOf = (e: HistoryEntry): string | undefined => {
     switch (e.kind) {
         case 'spending': return e.spending.id;
         case 'transfer': return e.transfer.id;
-        case 'chore': return e.instance.id;
+        case 'deed': return e.instance.id;
         case 'exercise': return e.assignment.id;
         default: return undefined;
     }
@@ -57,11 +57,11 @@ function withOlder(loaded: Loaded, page: HistoryPage): Loaded {
     return { ...loaded, entries: [...loaded.entries, ...page.entries.filter(e => !keys.has(keyOf(e)))], next: page.next, olderPages: true };
 }
 
-// What parents and kids decided: rewards given, star gifts, chores, and how the exercises went (#68). It is read from the server a page at a
+// What parents and kids decided: rewards given, star gifts, deeds (chores, achievements), and how the exercises went (#68). It is read from the server a page at a
 // time (GET /api/history), since STATE carries only the last 30 days; the first page is read again whenever
 // a STATE arrives, so a decision shows up here as it is made. The pages stay in this view (not GameContext).
 export function HistoryView() {
-    const { spendings, starTransfers, choreInstances, exerciseAssignments, chores, rewards, users } = useGame();
+    const { spendings, starTransfers, deedInstances, exerciseAssignments, deeds, rewards, users } = useGame();
     const { notify } = useFeedback();
     const [kid, setKid] = useState<string | null>(null);
     // Null until a first page arrives. It belongs to one kid; while another kid's first page is on its way,
@@ -79,7 +79,7 @@ export function HistoryView() {
             setLoaded(l => withFirst(l?.kid === kid ? l : { kid, entries: [], next: null, olderPages: false }, known(first)));
         }).catch(() => current && notify('Το ιστορικό δεν διαβάστηκε', 'error'));
         return () => { current = false; };
-    }, [kid, spendings, starTransfers, choreInstances, exerciseAssignments, notify]);
+    }, [kid, spendings, starTransfers, deedInstances, exerciseAssignments, notify]);
 
     const shown = loaded?.kid === kid ? loaded : null;
 
@@ -115,10 +115,10 @@ export function HistoryView() {
                     outcome: TRANSFER_OUTCOME[t.status], stars: t.amount, undone: t.status !== 'approved',
                 }];
             }
-            case 'chore': {
-                const i = e.instance, chore = chores.find(c => c.id === i.choreId);
+            case 'deed': {
+                const i = e.instance, deed = deeds.find(c => c.id === i.deedId);
                 return [{
-                    key: keyOf(e), at: e.at, icon: chore?.icon ?? '🧹', title: `${name(i.claimedBy)}: ${chore?.title ?? i.choreId}`,
+                    key: keyOf(e), at: e.at, icon: deed?.icon ?? '🧹', title: `${name(i.claimedBy)}: ${deed?.title ?? i.deedId}`,
                     outcome: i.status === 'confirmed' ? 'Επιβεβαιώθηκε' : 'Απορρίφθηκε', stars: i.starsAwarded ?? 0, undone: i.status === 'rejected',
                 }];
             }

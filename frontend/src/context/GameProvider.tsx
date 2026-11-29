@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { AppState, ServerMessage } from '@shared/types';
+import { DATA_SCHEMA_VERSION, type AppState, type ServerMessage } from '@shared/types';
 import { GameContext, type EventListener } from './GameContext';
 import { decide, fetchServed, pageBuild, reloadedFor, reloadFor } from './build';
 
@@ -25,8 +25,9 @@ const CHECK_MS = 5000;
 const EMPTY_STATE: AppState = {
     build: 'dev',
     config: {
+        schemaVersion: DATA_SCHEMA_VERSION,
         users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
-        flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
+        flows: [], schedules: [], rewards: [], deeds: [], settings: { timezone: 'Europe/Athens' }
     },
     configVersion: { data: '', exercises: '' },
     configError: null,
@@ -34,7 +35,7 @@ const EMPTY_STATE: AppState = {
     users: [],
     spendings: [],
     starTransfers: [],
-    choreInstances: [],
+    deedInstances: [],
     exerciseSessions: [],
     exerciseAssignments: [],
     flowRuns: [],
@@ -152,7 +153,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             ...state,
             flows: state.config.flows,
             rewards: state.config.rewards,
-            chores: state.config.chores ?? [],
+            deeds: state.config.deeds ?? [],
             isConnected,
             hasState,
             subscribe

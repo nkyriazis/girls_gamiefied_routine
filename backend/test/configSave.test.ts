@@ -11,10 +11,11 @@ import { tempDir } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }, { id: 'tv', title: 'TV', cost: 50, icon }],
-  chores: [], settings: { timezone: 'Europe/Athens' }
+  deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 const exercises = [
   { id: 'tf', type: 'true-false', category: 'Γλώσσα', title: 'Σωστό/Λάθος', question: 'Ναι;', correctValue: true, stars: 3 }

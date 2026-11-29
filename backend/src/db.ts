@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import {
-  AppState, Chore, ChoreInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineExecution, RoutineRun, Exercise, ExerciseAnswer, ExerciseAssignment,
+  AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineExecution, RoutineRun, Exercise, ExerciseAnswer, ExerciseAssignment,
   ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
   Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Spending, StarTransfer, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
@@ -61,7 +61,7 @@ export async function appState(): Promise<AppState> {
     users: usersView(),
     spendings: recentSpendings(),
     starTransfers: recentTransfers(),
-    choreInstances: getChoresWithInstances().instances,
+    deedInstances: getDeedsWithInstances().instances,
     exerciseSessions: exerciseSessionsOnScreen(),
     exerciseAssignments: await todaysAssignments(),
     flowRuns: flowRunsView(),
@@ -210,16 +210,21 @@ export function writeRawExercises(data: unknown, options: ConfigSave = {}): stri
   return saveConfigFile(exercisesConfig, data, options, 'Exercises validation failed');
 }
 
+const RELOAD_ACTIONS = { updated: 'CONFIG_RELOADED', migrated: 'CONFIG_MIGRATED', invalid: 'CONFIG_INVALID' } as const;
+
 /**
- * Log what the watcher's reload found new on disk (#98): CONFIG_RELOADED { file, changed } for each file
- * that changed (a hand edit; `restored: true` when a broken edit went back to the live text), CONFIG_INVALID
- * { file, message } once per bad text. The server's own saves never reach it (the reload after one finds
- * the text it wrote), and the reload at startup isn't logged.
+ * Log what the watcher's reload found new on disk (#98), one line per file: CONFIG_RELOADED { file, changed }
+ * for each file that changed (a hand edit; `restored: true` when a broken edit went back to the live text),
+ * CONFIG_MIGRATED { file, from, to, keptAs, changed?, error? } for one written forward (#146: an old backup put
+ * back), CONFIG_INVALID { file, message } once per bad text. The server's own saves never reach it (the reload
+ * after one finds the text it wrote). The reload at startup logs only its migrations (`startup`): the family's
+ * file on the first start of a release that moves the format.
  */
-export function logConfigReload(change: ConfigChange | null): void {
+export function logConfigReload(change: ConfigChange | null, { startup = false } = {}): void {
   for (const report of change?.files ?? []) {
+    if (startup && report.type !== 'migrated') continue;
     const { type, ...details } = report;
-    logAction(type === 'updated' ? 'CONFIG_RELOADED' : 'CONFIG_INVALID', details);
+    logAction(RELOAD_ACTIONS[type], details);
   }
 }
 
@@ -552,13 +557,13 @@ export const HISTORY_PAGE = 30;
 // The cursor of a page: the last entry's time and id ("<at>|<id>"); the next page starts below it.
 const cursorOf = (e: HistoryEntry) => `${e.at}|${entryId(e)}`;
 const entryId = (e: HistoryEntry) =>
-  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'chore' ? e.instance : e.assignment).id;
+  (e.kind === 'spending' ? e.spending : e.kind === 'transfer' ? e.transfer : e.kind === 'deed' ? e.instance : e.assignment).id;
 const newestFirst = (a: HistoryEntry, b: HistoryEntry) =>
   a.at !== b.at ? (a.at < b.at ? 1 : -1) : entryId(a) < entryId(b) ? 1 : entryId(a) > entryId(b) ? -1 : 0;
 
 /**
  * What was decided, newest first, a page at a time (Ιστορικό, GET /api/history): purchases given or
- * revoked, gifts approved, rejected or cancelled, chores confirmed or rejected, and exercises finished
+ * revoked, gifts approved, rejected or cancelled, deeds confirmed or rejected, and exercises finished
  * (#68, one entry each, with what Ιστορικό shows of its exercise), each at the time it was decided.
  * `before` is the previous page's `next`; `userId` keeps what names that kid.
  */
@@ -576,8 +581,8 @@ export async function history({ before, limit = HISTORY_PAGE, userId }: { before
       .map(spending => ({ kind: 'spending' as const, at: spending.resolvedAt ?? spending.createdAt, spending })),
     ...page(store.starTransfers, "status != 'pending'", 'COALESCE(resolvedAt, createdAt)', '? IN (fromUserId, toUserId)')
       .map(transfer => ({ kind: 'transfer' as const, at: transfer.resolvedAt ?? transfer.createdAt, transfer })),
-    ...page(store.choreInstances, "status IN ('confirmed', 'rejected')", 'COALESCE(confirmedAt, rejectedAt, availableAt)', 'claimedBy = ?')
-      .map(instance => ({ kind: 'chore' as const, at: instance.confirmedAt ?? instance.rejectedAt ?? instance.availableAt, instance })),
+    ...page(store.deedInstances, "status IN ('confirmed', 'rejected')", 'COALESCE(confirmedAt, rejectedAt, availableAt)', 'claimedBy = ?')
+      .map(instance => ({ kind: 'deed' as const, at: instance.confirmedAt ?? instance.rejectedAt ?? instance.availableAt, instance })),
     ...page(store.exerciseAssignments, "status = 'completed'", 'COALESCE(completedAt, assignedAt)', 'userId = ?')
       .map(assignment => ({ kind: 'exercise' as const, at: assignment.completedAt ?? assignment.assignedAt, assignment, exercise: null })),
   ].sort(newestFirst);
@@ -746,7 +751,7 @@ export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel')
 // ============================================
 
 // The Κατάσταση (JSON) editor replaces the whole runtime state, so a save from an editor opened before
-// something else changed it (a chore confirmed on a phone, a task done) would undo that. Like a config
+// something else changed it (a deed confirmed on a phone, a task done) would undo that. Like a config
 // save (#33), it names the version it edited (#98): the hash of the snapshot's JSON, exactly as
 // GET /api/admin/state returned it (X-State-Version). The snapshot reads every table in insertion order
 // (ORDER BY rowid; an update keeps a record's rowid), so an untouched state always hashes the same, and
@@ -805,11 +810,11 @@ export function replaceState(state: StateSnapshot, { version, source = 'api' }: 
 }
 
 // ============================================
-// CHORES SYSTEM
+// DEEDS SYSTEM
 // ============================================
 
 // A cron the scheduler can't read (a file on disk can still have one: it loads with a warning, #89) is
-// logged once per schedule or chore and cron (again after it changes or the server restarts), not every
+// logged once per schedule or deed and cron (again after it changes or the server restarts), not every
 // minute: the action log isn't pruned.
 const cronErrorsLogged = new Map<string, string>();
 
@@ -818,7 +823,7 @@ const cronErrorsLogged = new Map<string, string>();
  * `unreadable.type` with `unreadable.details`, the cron and the reason, once per `unreadable.key` and cron.
  */
 export function cronDue(cron: string, now: Date, timezone: string,
-  unreadable: { key: string; type: 'SCHEDULE_CRON_ERROR' | 'CHORE_CRON_ERROR'; details: Record<string, unknown> }): boolean {
+  unreadable: { key: string; type: 'SCHEDULE_CRON_ERROR' | 'DEED_CRON_ERROR'; details: Record<string, unknown> }): boolean {
   try {
     const due = cronMatchesAt(cron, now, timezone);
     cronErrorsLogged.delete(unreadable.key);
@@ -834,68 +839,68 @@ export function cronDue(cron: string, now: Date, timezone: string,
   }
 }
 
-const choreDue = (chore: Chore, now: Date, timezone: string) => cronDue(chore.availabilityCron, now, timezone,
-  { key: `chore:${chore.id}`, type: 'CHORE_CRON_ERROR', details: { choreId: chore.id } });
+const deedDue = (deed: Deed, now: Date, timezone: string) => cronDue(deed.availabilityCron, now, timezone,
+  { key: `deed:${deed.id}`, type: 'DEED_CRON_ERROR', details: { deedId: deed.id } });
 
-// Generate chore instances when their cron names this minute (cron.ts, settings.timezone). Always the real
-// clock: /api/debug/time doesn't make chores.
-export function generateChoreInstances(): ChoreInstance[] {
-  const { chores = [], settings } = config();
+// Generate deed instances when their cron names this minute (cron.ts, settings.timezone). Always the real
+// clock: /api/debug/time doesn't make deeds.
+export function generateDeedInstances(): DeedInstance[] {
+  const { deeds = [], settings } = config();
   const timezone = settings?.timezone || 'Europe/Athens';
   const now = new Date();
-  const newInstances: ChoreInstance[] = [];
+  const newInstances: DeedInstance[] = [];
 
-  for (const chore of chores) {
-    if (!choreDue(chore, now, timezone)) continue;
+  for (const deed of deeds) {
+    if (!deedDue(deed, now, timezone)) continue;
 
-    // Any instance of this chore still within its window (regardless of status)
+    // Any instance of this deed still within its window (regardless of status)
     // prevents respawning after claim/reject/confirm/expire.
-    const [existingInWindow] = store.choreInstances.all('choreId = ? AND expiresAt > ?', chore.id, now.toISOString());
+    const [existingInWindow] = store.deedInstances.all('deedId = ? AND expiresAt > ?', deed.id, now.toISOString());
     if (existingInWindow) continue;
 
-    const expiresAt = new Date(now.getTime() + chore.expirationHours * 60 * 60 * 1000);
-    const instance: ChoreInstance = {
+    const expiresAt = new Date(now.getTime() + deed.expirationHours * 60 * 60 * 1000);
+    const instance: DeedInstance = {
       id: randomUUID(),
-      choreId: chore.id,
+      deedId: deed.id,
       status: 'available',
       availableAt: now.toISOString(),
       expiresAt: expiresAt.toISOString()
     };
-    store.choreInstances.put(instance);
+    store.deedInstances.put(instance);
     newInstances.push(instance);
 
-    logAction('CHORE_AVAILABLE', { choreId: chore.id, instanceId: instance.id, expiresAt: instance.expiresAt });
+    logAction('DEED_AVAILABLE', { deedId: deed.id, instanceId: instance.id, expiresAt: instance.expiresAt });
   }
 
   return newInstances;
 }
 
-function findChore(choreId: string): Chore | undefined {
-  return (config().chores ?? []).find(c => c.id === choreId);
+function findDeed(deedId: string): Deed | undefined {
+  return (config().deeds ?? []).find(c => c.id === deedId);
 }
 
-// Expire chores that are past their expiration time
-export function expireChores(): { expired: ChoreInstance[], notified: { userId: string, choreTitle: string }[] } {
+// Expire deeds that are past their expiration time
+export function expireDeeds(): { expired: DeedInstance[], notified: { userId: string, deedTitle: string }[] } {
   const now = new Date().toISOString();
-  const expiredInstances: ChoreInstance[] = [];
-  const notified: { userId: string, choreTitle: string }[] = [];
+  const expiredInstances: DeedInstance[] = [];
+  const notified: { userId: string, deedTitle: string }[] = [];
 
   // Only available or claimed instances expire
-  for (const instance of store.choreInstances.all("status IN ('available', 'claimed') AND expiresAt <= ?", now)) {
-    const chore = findChore(instance.choreId);
+  for (const instance of store.deedInstances.all("status IN ('available', 'claimed') AND expiresAt <= ?", now)) {
+    const deed = findDeed(instance.deedId);
     const oldStatus = instance.status;
-    const expired: ChoreInstance = { ...instance, status: 'expired' };
-    store.choreInstances.put(expired);
+    const expired: DeedInstance = { ...instance, status: 'expired' };
+    store.deedInstances.put(expired);
     expiredInstances.push(expired);
 
-    logAction('CHORE_EXPIRED', { instanceId: instance.id, choreId: instance.choreId, previousStatus: oldStatus, claimedBy: instance.claimedBy });
+    logAction('DEED_EXPIRED', { instanceId: instance.id, deedId: instance.deedId, previousStatus: oldStatus, claimedBy: instance.claimedBy });
 
     // If it was claimed, notify that user
     if (oldStatus === 'claimed' && instance.claimedBy) {
-      notified.push({ userId: instance.claimedBy, choreTitle: chore?.title || 'Unknown chore' });
+      notified.push({ userId: instance.claimedBy, deedTitle: deed?.title || 'Unknown deed' });
       sync.notify({
-        type: 'CHORE_EXPIRED',
-        payload: { instanceId: instance.id, choreId: instance.choreId, choreTitle: chore?.title, userId: instance.claimedBy }
+        type: 'DEED_EXPIRED',
+        payload: { instanceId: instance.id, deedId: instance.deedId, deedTitle: deed?.title, userId: instance.claimedBy }
       });
     }
   }
@@ -903,140 +908,140 @@ export function expireChores(): { expired: ChoreInstance[], notified: { userId: 
   return { expired: expiredInstances, notified };
 }
 
-// Clean up old chore instances to prevent unbounded growth: closed instances
+// Clean up old deed instances to prevent unbounded growth: closed instances
 // are kept for 7 days after their window closes.
-export function cleanupOldChoreInstances(): number {
+export function cleanupOldDeedInstances(): number {
   const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const removed = store.choreInstances.deleteWhere(
+  const removed = store.deedInstances.deleteWhere(
     "status NOT IN ('available', 'claimed', 'attempted') AND expiresAt <= ?", cutoff
   );
   if (removed > 0) {
-    logAction('CHORE_CLEANUP', { removed, remaining: store.choreInstances.count() });
+    logAction('DEED_CLEANUP', { removed, remaining: store.deedInstances.count() });
   }
   return removed;
 }
 
-// Get chores with their active instances, optionally filtered by user eligibility
-export function getChoresWithInstances(userId?: string): { chores: Chore[], instances: ChoreInstance[] } {
-  let chores = config().chores ?? [];
+// Get deeds with their active instances, optionally filtered by user eligibility
+export function getDeedsWithInstances(userId?: string): { deeds: Deed[], instances: DeedInstance[] } {
+  let deeds = config().deeds ?? [];
   if (userId) {
-    chores = chores.filter(c =>
+    deeds = deeds.filter(c =>
       !c.eligibleUsers || c.eligibleUsers.length === 0 || c.eligibleUsers.includes(userId)
     );
   }
 
   // Active instances, plus ones completed/rejected/expired in the last 24h (for display)
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const instances = store.choreInstances.all().filter(ci => {
+  const instances = store.deedInstances.all().filter(ci => {
     if (['available', 'claimed', 'attempted'].includes(ci.status)) return true;
     const completedAt = ci.confirmedAt || ci.rejectedAt || ci.expiresAt;
     return completedAt && completedAt > oneDayAgo;
   });
 
-  return { chores, instances };
+  return { deeds, instances };
 }
 
-function getChoreInstance(instanceId: string): ChoreInstance {
-  const instance = store.choreInstances.get(instanceId);
-  if (!instance) throw new Error(`Chore instance not found: ${instanceId}`);
+function getDeedInstance(instanceId: string): DeedInstance {
+  const instance = store.deedInstances.get(instanceId);
+  if (!instance) throw new Error(`Deed instance not found: ${instanceId}`);
   return instance;
 }
 
-// Claim a chore instance
-export function claimChore(instanceId: string, userId: string): ChoreInstance {
-  const instance = getChoreInstance(instanceId);
+// Claim a deed instance
+export function claimDeed(instanceId: string, userId: string): DeedInstance {
+  const instance = getDeedInstance(instanceId);
   if (!findUser(userId)) throw new Error(`User not found: ${userId}`);
 
   if (instance.status !== 'available') {
-    throw new Error(`Chore is not available (status: ${instance.status})`);
+    throw new Error(`Deed is not available (status: ${instance.status})`);
   }
 
-  const chore = findChore(instance.choreId);
-  if (chore?.eligibleUsers && chore.eligibleUsers.length > 0 && !chore.eligibleUsers.includes(userId)) {
-    throw new Error(`User ${userId} is not eligible for this chore`);
+  const deed = findDeed(instance.deedId);
+  if (deed?.eligibleUsers && deed.eligibleUsers.length > 0 && !deed.eligibleUsers.includes(userId)) {
+    throw new Error(`User ${userId} is not eligible for this deed`);
   }
 
   if (new Date(instance.expiresAt) < new Date()) {
-    store.choreInstances.put({ ...instance, status: 'expired' });
-    throw new Error('Chore has expired');
+    store.deedInstances.put({ ...instance, status: 'expired' });
+    throw new Error('Deed has expired');
   }
 
-  const claimed: ChoreInstance = { ...instance, status: 'claimed', claimedBy: userId, claimedAt: new Date().toISOString() };
-  store.choreInstances.put(claimed);
+  const claimed: DeedInstance = { ...instance, status: 'claimed', claimedBy: userId, claimedAt: new Date().toISOString() };
+  store.deedInstances.put(claimed);
 
-  logAction('CHORE_CLAIMED', { instanceId, choreId: instance.choreId, userId });
+  logAction('DEED_CLAIMED', { instanceId, deedId: instance.deedId, userId });
 
   return claimed;
 }
 
-// Mark chore as attempted (user says "I did it!")
-export function attemptChore(instanceId: string): ChoreInstance {
-  const instance = getChoreInstance(instanceId);
+// Mark deed as attempted (user says "I did it!")
+export function attemptDeed(instanceId: string): DeedInstance {
+  const instance = getDeedInstance(instanceId);
 
   if (instance.status !== 'claimed') {
-    throw new Error(`Chore must be claimed first (status: ${instance.status})`);
+    throw new Error(`Deed must be claimed first (status: ${instance.status})`);
   }
 
-  const attempted: ChoreInstance = { ...instance, status: 'attempted', attemptedAt: new Date().toISOString() };
-  store.choreInstances.put(attempted);
+  const attempted: DeedInstance = { ...instance, status: 'attempted', attemptedAt: new Date().toISOString() };
+  store.deedInstances.put(attempted);
 
-  logAction('CHORE_ATTEMPTED', { instanceId, choreId: instance.choreId, userId: instance.claimedBy });
+  logAction('DEED_ATTEMPTED', { instanceId, deedId: instance.deedId, userId: instance.claimedBy });
 
   return attempted;
 }
 
-// Confirm chore completion (parent approves)
-export function confirmChore(instanceId: string, starsOverride?: number): ChoreInstance {
+// Confirm deed completion (parent approves)
+export function confirmDeed(instanceId: string, starsOverride?: number): DeedInstance {
   // What it pays is stored as starsAwarded, so a parent's override is a whole number, 0 or more (state.schema.json)
   if (starsOverride !== undefined && !(Number.isInteger(starsOverride) && starsOverride >= 0)) {
     throw new StarsError(400, 'stars must be a whole number, 0 or more');
   }
-  const instance = getChoreInstance(instanceId);
+  const instance = getDeedInstance(instanceId);
 
   if (instance.status !== 'attempted') {
-    throw new Error(`Chore must be attempted first (status: ${instance.status})`);
+    throw new Error(`Deed must be attempted first (status: ${instance.status})`);
   }
   const userId = instance.claimedBy;
   if (!userId) {
-    throw new Error('Chore has no claimer');
+    throw new Error('Deed has no claimer');
   }
 
-  const chore = findChore(instance.choreId);
-  const stars = starsOverride ?? chore?.defaultStars ?? 0;
-  const confirmed: ChoreInstance = {
+  const deed = findDeed(instance.deedId);
+  const stars = starsOverride ?? deed?.defaultStars ?? 0;
+  const confirmed: DeedInstance = {
     ...instance, status: 'confirmed', confirmedAt: new Date().toISOString(), starsAwarded: stars
   };
 
   store.transaction(() => {
-    store.choreInstances.put(confirmed);
+    store.deedInstances.put(confirmed);
     if (stars > 0) awardStars(userId, stars);
   });
 
-  logAction('CHORE_CONFIRMED', { instanceId, choreId: instance.choreId, userId, starsAwarded: stars });
+  logAction('DEED_CONFIRMED', { instanceId, deedId: instance.deedId, userId, starsAwarded: stars });
   sync.notify({
-    type: 'CHORE_CONFIRMED',
-    payload: { instanceId, choreId: instance.choreId, choreTitle: chore?.title, userId, starsAwarded: stars }
+    type: 'DEED_CONFIRMED',
+    payload: { instanceId, deedId: instance.deedId, deedTitle: deed?.title, userId, starsAwarded: stars }
   });
 
   return confirmed;
 }
 
-// Reject chore attempt (parent disapproves)
-export function rejectChore(instanceId: string): ChoreInstance {
-  const instance = getChoreInstance(instanceId);
+// Reject deed attempt (parent disapproves)
+export function rejectDeed(instanceId: string): DeedInstance {
+  const instance = getDeedInstance(instanceId);
 
   if (instance.status !== 'attempted') {
-    throw new Error(`Chore must be attempted first (status: ${instance.status})`);
+    throw new Error(`Deed must be attempted first (status: ${instance.status})`);
   }
 
-  const chore = findChore(instance.choreId);
-  const rejected: ChoreInstance = { ...instance, status: 'rejected', rejectedAt: new Date().toISOString() };
-  store.choreInstances.put(rejected);
+  const deed = findDeed(instance.deedId);
+  const rejected: DeedInstance = { ...instance, status: 'rejected', rejectedAt: new Date().toISOString() };
+  store.deedInstances.put(rejected);
 
-  logAction('CHORE_REJECTED', { instanceId, choreId: instance.choreId, userId: instance.claimedBy });
+  logAction('DEED_REJECTED', { instanceId, deedId: instance.deedId, userId: instance.claimedBy });
   sync.notify({
-    type: 'CHORE_REJECTED',
-    payload: { instanceId, choreId: instance.choreId, choreTitle: chore?.title, userId: instance.claimedBy }
+    type: 'DEED_REJECTED',
+    payload: { instanceId, deedId: instance.deedId, deedTitle: deed?.title, userId: instance.claimedBy }
   });
 
   return rejected;
@@ -1301,7 +1306,7 @@ export function submitExerciseAnswer(
 }
 
 // ============================================
-// DAILY EXERCISE ASSIGNMENTS (per-user, chore-like)
+// DAILY EXERCISE ASSIGNMENTS (per-user, like the deed instances)
 // ============================================
 
 // Local date (YYYY-MM-DD) in the configured timezone

@@ -8,7 +8,7 @@ import { FieldProblems } from './fieldProblems';
 
 export interface FormProps<T> { value: T; onChange: (value: T) => void }
 
-// How the sheet's item is saved: the list with it swapped in (rewards, schedules, chores, kids, tasks), or by
+// How the sheet's item is saved: the list with it swapped in (rewards, schedules, deeds, kids, tasks), or by
 // the editor itself, item by item (a routine, which lives in three lists).
 type Saving<T> =
     | { save: (items: T[], options: SaveOptions) => Promise<SaveOutcome>; saveItem?: never; removeItem?: never }
@@ -37,7 +37,7 @@ type Props<T extends { id: string }> = Saving<T> & {
 
 const ADD_STALE = 'Οι ρυθμίσεις άλλαξαν στο μεταξύ από άλλη οθόνη. Πάτα ξανά Αποθήκευση για να προστεθεί.';
 
-// A config list (rewards, schedules, chores, routines, tasks, kids): rows, and a sheet to add, edit or delete one.
+// A config list (rewards, schedules, deeds, routines, tasks, kids): rows, and a sheet to add, edit or delete one.
 // The sheet copies the item when it opens, so it saves with the version of data.json it opened
 // with (#33): if another screen saved since, the server refuses (409) and the sheet reloads, an
 // edited item with its current values (the parent makes the change again), a new one as typed.

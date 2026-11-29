@@ -5,14 +5,15 @@ import { useGame } from '../context/GameContext';
 import { api } from '../api';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
-import { choresTour } from './ChoresDrawer.help';
-import type { Chore, ChoreInstance, User, ChoreCategory } from '@shared/types';
+import { deedsTour } from './DeedsDrawer.help';
+import type { Deed, DeedInstance, User, DeedKind } from '@shared/types';
+import { KIND_WORDS, kindOf } from './deedKinds';
 import { sfx, sound } from '../sound/sfx';
 
-interface ChoresDrawerProps {
+interface DeedsDrawerProps {
     isOpen: boolean;
     onClose: () => void;
-    category?: ChoreCategory; // 'chore' for household tasks, 'bonus' for achievements
+    kind?: DeedKind; // which kind of deed it lists (deedKinds.ts)
 }
 
 // Helper to format time remaining
@@ -32,15 +33,16 @@ function formatTimeRemaining(expiresAt: string): string {
     return `${minutes}λ`;
 }
 
-// Get status badge info
-function getStatusBadge(status: ChoreInstance['status'], isBonus: boolean): { text: string; color: string } {
+// The card's status line. One waiting for a parent has none: its ⏳ line says it (and the owl points there), and
+// the two would say «Περιμένει γονιό» twice (#146).
+function getStatusBadge(status: DeedInstance['status'], kind: DeedKind): { text: string; color: string } | null {
     switch (status) {
         case 'available':
             return { text: 'Διαθέσιμο', color: '#4cc9f0' };
         case 'claimed':
-            return { text: isBonus ? 'Αναφέρθηκε' : 'Σε εξέλιξη', color: '#ffd60a' };
+            return { text: KIND_WORDS[kind].claimed, color: '#ffd60a' };
         case 'attempted':
-            return { text: 'Αναμονή επιβεβαίωσης', color: '#fb8500' };
+            return null;
         case 'confirmed':
             return { text: 'Ολοκληρώθηκε! ✓', color: '#06d6a0' };
         case 'rejected':
@@ -52,60 +54,39 @@ function getStatusBadge(status: ChoreInstance['status'], isBonus: boolean): { te
     }
 }
 
-interface ChoreWithInstance {
-    chore: Chore;
-    instance: ChoreInstance;
+interface DeedWithInstance {
+    deed: Deed;
+    instance: DeedInstance;
     eligibleUsers: User[];
     claimedByUser?: User;
 }
 
-// Get drawer configuration based on category
-function getDrawerConfig(category: ChoreCategory) {
-    if (category === 'bonus') {
-        return {
-            title: '🌟 Έξτρα δραστηριότητες',
-            emptyIcon: '🌟',
-            emptyText: 'Δεν υπάρχουν έξτρα δραστηριότητες τώρα.',
-            emptyHint: 'Νέες δραστηριότητες εμφανίζονται καθημερινά!',
-            claimQuestion: 'Ποιο παιδί το πέτυχε;',
-            doneButtonText: (name: string) => `${name}: Το πέτυχα! 🎉`,
-            gradientColors: ['#667eea', '#764ba2']
-        };
-    }
-    return {
-        title: '🧹 Δουλειές',
-        emptyIcon: '🧹',
-        emptyText: 'Δεν υπάρχουν διαθέσιμες δουλειές αυτή τη στιγμή.',
-        emptyHint: 'Νέες δουλειές εμφανίζονται σύμφωνα με το πρόγραμμα!',
-        claimQuestion: 'Ποιο παιδί το αναλαμβάνει;',
-        doneButtonText: (name: string) => `${name}: Το έκανα! ✓`,
-        gradientColors: ['#4cc9f0', '#4361ee']
-    };
-}
+// A reported one, until a parent confirms it (GLOSSARY.md, «Words on the kids' screens»)
+const WAITING = 'Περιμένει γονιό';
 
-export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, category = 'chore' }) => {
-    const { users, chores, choreInstances } = useGame();
-    const config = getDrawerConfig(category);
-    const isBonus = category === 'bonus';
+const EMPTY_ICON: Record<DeedKind, string> = { chore: '🧹', achievement: '🌟' };
 
-    // Group active chore instances with their chore definitions
-    const activeChores = useMemo(() => {
-        const result: ChoreWithInstance[] = [];
+export const DeedsDrawer: React.FC<DeedsDrawerProps> = ({ isOpen, onClose, kind = 'chore' }) => {
+    const { users, deeds, deedInstances } = useGame();
+    const words = KIND_WORDS[kind];
+    const isAchievement = kind === 'achievement';
 
-        for (const instance of choreInstances) {
+    // Group active deed instances with their deed definitions
+    const activeDeeds = useMemo(() => {
+        const result: DeedWithInstance[] = [];
+
+        for (const instance of deedInstances) {
             // Skip expired instances
             if (instance.status === 'expired') continue;
 
-            const chore = chores.find(c => c.id === instance.choreId);
-            if (!chore) continue;
+            const deed = deeds.find(c => c.id === instance.deedId);
+            if (!deed) continue;
             
-            // Filter by category (default to 'chore' if not specified)
-            const choreCategory = chore.category || 'chore';
-            if (choreCategory !== category) continue;
+            if (kindOf(deed) !== kind) continue;
 
-            // Get eligible users for this chore
-            const eligibleUsers = chore.eligibleUsers && chore.eligibleUsers.length > 0
-                ? users.filter(u => chore.eligibleUsers!.includes(u.id))
+            // Get eligible users for this deed
+            const eligibleUsers = deed.eligibleUsers && deed.eligibleUsers.length > 0
+                ? users.filter(u => deed.eligibleUsers!.includes(u.id))
                 : users;
 
             // Get the user who claimed it (if any)
@@ -113,7 +94,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                 ? users.find(u => u.id === instance.claimedBy)
                 : undefined;
 
-            result.push({ chore, instance, eligibleUsers, claimedByUser });
+            result.push({ deed, instance, eligibleUsers, claimedByUser });
         }
 
         // Sort: available first, then claimed, then attempted, then completed
@@ -128,34 +109,34 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
         return result.sort((a, b) =>
             (statusOrder[a.instance.status] ?? 99) - (statusOrder[b.instance.status] ?? 99)
         );
-    }, [chores, choreInstances, users, category]);
+    }, [deeds, deedInstances, users, kind]);
 
     const handleClaim = async (instanceId: string, userId: string) => {
         try {
-            await api.claimChore(instanceId, userId);
+            await api.claimDeed(instanceId, userId);
             sfx('select');
         } catch (error) {
-            console.error('Failed to claim chore:', error);
+            console.error('Failed to claim deed:', error);
         }
     };
 
     const handleAttempt = async (instanceId: string) => {
         try {
-            await api.attemptChore(instanceId);
+            await api.attemptDeed(instanceId);
             sfx('send');
         } catch (error) {
-            console.error('Failed to mark chore as done:', error);
+            console.error('Failed to mark deed as done:', error);
         }
     };
 
     return (
-        <HelpScreen tour={isOpen ? choresTour(isBonus) : null}>
+        <HelpScreen tour={isOpen ? deedsTour(kind) : null}>
         <AnimatePresence>
             {isOpen && (
                 <>
                     {/* Backdrop */}
                     <motion.div
-                        className="chores-backdrop"
+                        className="deeds-backdrop"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -165,28 +146,28 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
 
                     {/* Drawer */}
                     <motion.div
-                        className={`chores-drawer ${isBonus ? 'bonus' : ''}`}
+                        className={`deeds-drawer ${isAchievement ? 'achievement' : ''}`}
                         initial={{ x: '100%' }}
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                     >
-                        <div className="chores-header">
-                            <h2>{config.title}</h2>
+                        <div className="deeds-header">
+                            <h2>{words.title}</h2>
                             <button className="close-btn" {...sound('close')} onClick={onClose}>✕</button>
                         </div>
 
-                        <div className="chores-content">
-                            {activeChores.length === 0 ? (
-                                <div className="empty-state" {...help('chores.empty')}>
-                                    <span className="empty-icon">{config.emptyIcon}</span>
-                                    <p>{config.emptyText}</p>
-                                    <p className="hint">{config.emptyHint}</p>
+                        <div className="deeds-content">
+                            {activeDeeds.length === 0 ? (
+                                <div className="empty-state" {...help('deeds.empty')}>
+                                    <span className="empty-icon">{EMPTY_ICON[kind]}</span>
+                                    <p>{words.empty}</p>
+                                    <p className="hint">{words.emptyHint}</p>
                                 </div>
                             ) : (
-                                <div className="chore-list">
-                                    {activeChores.map(({ chore, instance, eligibleUsers, claimedByUser }) => {
-                                        const badge = getStatusBadge(instance.status, isBonus);
+                                <div className="deed-list">
+                                    {activeDeeds.map(({ deed, instance, eligibleUsers, claimedByUser }) => {
+                                        const badge = getStatusBadge(instance.status, kind);
                                         const isAvailable = instance.status === 'available';
                                         const isClaimed = instance.status === 'claimed';
                                         const isAttempted = instance.status === 'attempted';
@@ -195,19 +176,19 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                                         return (
                                             <motion.div
                                                 key={instance.id}
-                                                className={`chore-card ${instance.status} ${isBonus ? 'bonus' : ''}`}
-                                                {...help('chores.card')}
+                                                className={`deed-card ${instance.status} ${isAchievement ? 'achievement' : ''}`}
+                                                {...help('deeds.card')}
                                                 initial={{ opacity: 0, y: 10 }}
                                                 animate={{ opacity: 1, y: 0 }}
                                             >
-                                                <div className="chore-main">
-                                                    <div className="chore-icon">
-                                                        <SmartIcon value={chore.icon} size={48} />
+                                                <div className="deed-main">
+                                                    <div className="deed-icon">
+                                                        <SmartIcon value={deed.icon} size={48} />
                                                     </div>
-                                                    <div className="chore-info">
-                                                        <h4>{chore.title}</h4>
-                                                        <div className="chore-meta">
-                                                            <span className="stars">⭐ {instance.starsAwarded ?? chore.defaultStars}</span>
+                                                    <div className="deed-info">
+                                                        <h4>{deed.title}</h4>
+                                                        <div className="deed-meta">
+                                                            <span className="stars">⭐ {instance.starsAwarded ?? deed.defaultStars}</span>
                                                             {!isCompleted && (
                                                                 <span className="expires">⏱ {formatTimeRemaining(instance.expiresAt)}</span>
                                                             )}
@@ -217,22 +198,24 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <div className="chore-status" style={{ color: badge.color }}>
-                                                            {badge.text}
-                                                        </div>
+                                                        {badge && (
+                                                            <div className="deed-status" style={{ color: badge.color }}>
+                                                                {badge.text}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
 
                                                 {/* Available: Show user buttons to claim */}
                                                 {isAvailable && (
-                                                    <div className="chore-actions">
-                                                        <span className="action-label">{config.claimQuestion}</span>
+                                                    <div className="deed-actions">
+                                                        <span className="action-label">{words.claim}</span>
                                                         <div className="user-buttons">
                                                             {eligibleUsers.map(user => (
                                                                 <button
                                                                     key={user.id}
                                                                     className="user-claim-btn"
-                                                                    {...help('chores.claim')}
+                                                                    {...help('deeds.claim')}
                                                                     onClick={() => handleClaim(instance.id, user.id)}
                                                                     style={{ '--user-color': user.color } as React.CSSProperties}
                                                                 >
@@ -246,23 +229,23 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
 
                                                 {/* Claimed: Show "I did it" button with user context */}
                                                 {isClaimed && claimedByUser && (
-                                                    <div className="chore-actions">
+                                                    <div className="deed-actions">
                                                         <button
-                                                            className={`done-btn ${isBonus ? 'bonus' : ''}`}
-                                                            {...help('chores.done')}
+                                                            className={`done-btn ${isAchievement ? 'achievement' : ''}`}
+                                                            {...help('deeds.done')}
                                                             onClick={() => handleAttempt(instance.id)}
                                                             style={{ '--user-color': claimedByUser.color } as React.CSSProperties}
                                                         >
                                                             <SmartIcon value={claimedByUser.avatar} size={24} />
-                                                            <span>{config.doneButtonText(claimedByUser.name)}</span>
+                                                            <span>{words.done(claimedByUser.name)}</span>
                                                         </button>
                                                     </div>
                                                 )}
 
                                                 {/* Attempted: Show waiting indicator */}
                                                 {isAttempted && (
-                                                    <div className="chore-actions">
-                                                        <span className="waiting-text" {...help('chores.waiting')}>⏳ Περιμένει επιβεβαίωση από γονέα</span>
+                                                    <div className="deed-actions">
+                                                        <span className="waiting-text" {...help('deeds.waiting')}>⏳ {WAITING}</span>
                                                     </div>
                                                 )}
                                             </motion.div>
@@ -276,14 +259,14 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
             )}
 
             <style>{`
-        .chores-backdrop {
+        .deeds-backdrop {
           position: fixed;
           inset: 0;
           background: rgba(0, 0, 0, 0.5);
           z-index: var(--z-drawer);
         }
 
-        .chores-drawer {
+        .deeds-drawer {
           position: fixed;
           top: 0;
           right: 0;
@@ -296,7 +279,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
         }
 
-        .chores-header {
+        .deeds-header {
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -304,7 +287,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        .chores-header h2 {
+        .deeds-header h2 {
           margin: 0;
           font-size: 1.5rem;
         }
@@ -324,7 +307,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           opacity: 1;
         }
 
-        .chores-content {
+        .deeds-content {
           flex: 1;
           overflow-y: auto;
           padding: 1rem;
@@ -332,67 +315,67 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           -webkit-overflow-scrolling: touch;
         }
 
-        .chore-list {
+        .deed-list {
           display: flex;
           flex-direction: column;
           gap: 1rem;
           padding-bottom: 1rem;
         }
 
-        .chore-card {
+        .deed-card {
           background: rgba(255, 255, 255, 0.05);
           border-radius: 16px;
           padding: 1rem;
           border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        .chore-card.available {
+        .deed-card.available {
           border-color: rgba(76, 201, 240, 0.4);
           background: rgba(76, 201, 240, 0.05);
         }
 
-        .chore-card.claimed {
+        .deed-card.claimed {
           border-color: rgba(255, 214, 10, 0.4);
           background: rgba(255, 214, 10, 0.05);
         }
 
-        .chore-card.attempted {
+        .deed-card.attempted {
           border-color: rgba(251, 133, 0, 0.4);
           background: rgba(251, 133, 0, 0.05);
         }
 
-        .chore-card.confirmed {
+        .deed-card.confirmed {
           border-color: rgba(6, 214, 160, 0.4);
           background: rgba(6, 214, 160, 0.05);
         }
 
-        .chore-card.rejected {
+        .deed-card.rejected {
           border-color: rgba(239, 71, 111, 0.3);
           background: rgba(239, 71, 111, 0.05);
           opacity: 0.7;
         }
 
-        .chore-main {
+        .deed-main {
           display: flex;
           gap: 1rem;
           align-items: flex-start;
         }
 
-        .chore-icon {
+        .deed-icon {
           flex-shrink: 0;
         }
 
-        .chore-info {
+        .deed-info {
           flex: 1;
           min-width: 0;
         }
 
-        .chore-info h4 {
+        .deed-info h4 {
           margin: 0 0 0.25rem 0;
           font-size: 1.1rem;
         }
 
-        .chore-meta {
+        .deed-meta {
           display: flex;
           flex-wrap: wrap;
           gap: 0.5rem 1rem;
@@ -400,24 +383,24 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           margin-bottom: 0.25rem;
         }
 
-        .chore-meta .stars {
+        .deed-meta .stars {
           color: #ffd60a;
         }
 
-        .chore-meta .expires {
+        .deed-meta .expires {
           color: rgba(255, 255, 255, 0.6);
         }
 
-        .chore-meta .claimed-by {
+        .deed-meta .claimed-by {
           font-weight: 600;
         }
 
-        .chore-status {
+        .deed-status {
           font-size: 0.8rem;
           font-weight: 600;
         }
 
-        .chore-actions {
+        .deed-actions {
           margin-top: 1rem;
           padding-top: 1rem;
           border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -513,22 +496,22 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           opacity: 0.7;
         }
 
-        /* Bonus-specific styles */
-        .chores-drawer.bonus {
+        /* An achievement's own colours */
+        .deeds-drawer.achievement {
           background: linear-gradient(135deg, #1a1a2e 0%, #2d1b4e 100%);
         }
 
-        .chore-card.bonus.available {
+        .deed-card.achievement.available {
           border-color: rgba(102, 126, 234, 0.4);
           background: rgba(102, 126, 234, 0.1);
         }
 
-        .chore-card.bonus.claimed {
+        .deed-card.achievement.claimed {
           border-color: rgba(118, 75, 162, 0.4);
           background: rgba(118, 75, 162, 0.1);
         }
 
-        .done-btn.bonus {
+        .done-btn.achievement {
           background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
           border-color: #764ba2;
         }

@@ -5,10 +5,12 @@ The agent rules, the same as CLAUDE.md «Agent rules» (change them there, then 
 
 1. Don't modify the host: no global installs or system config changes. Use Docker for any tooling or services.
 2. The family's data on piserve is live. A change to the data model stays compatible with it or comes with a migration
-   (state: a new entry in `MIGRATIONS` in backend/src/store.ts; config: a step for the owner to run). Only the dev data
-   may be recreated from mock data.
+   (state: a new entry in `MIGRATIONS` in backend/src/store.ts; data.json: a new step in `DATA_MIGRATIONS` in
+   backend/src/configMigrations.ts, which the backend runs on load). Only the dev data may be recreated from mock data.
 3. Before committing, check `git status` and `git diff`. Never `git add .`; add files by name. Split commits into logical
    chunks, `<type>(<scope>): <subject>` (types: feat, fix, docs, refactor, test, chore; scopes: backend, frontend, shared,
    docker, config).
 4. If the data model changes, update `shared/types.ts` and the matching JSON schema in `backend/*.schema.json`
-   (state: `state.schema.json` and the store.ts migration too), or validation will reject the data.
+   (state: `state.schema.json` and the store.ts migration too, and a `stateMigrations.ts` step when a snapshot's names
+   change; data.json: the `DATA_MIGRATIONS` step, `schemaVersion`, `DATA_SCHEMA_VERSION` and data.example.json), or
+   validation will reject the data.

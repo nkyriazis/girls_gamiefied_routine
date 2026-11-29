@@ -33,6 +33,7 @@ backend/lessons
 backend/test-*.json
 backend/*.tmp
 backend/*.invalid-*
+backend/*.pre-v*
 tools/help-voice/out
 tools/problem-gen/.out
 docs

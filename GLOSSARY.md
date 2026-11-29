@@ -1,0 +1,193 @@
+# Glossary
+
+One vision: a kiosk where each kid's day (routines, chores, school work) earns stars she spends on rewards,
+while the parents set it up and confirm what happens off-screen.
+
+Each term has two names: the **dev** name (bold, the one code, docs and talk use) and the **UI** name, what a kid
+or a parent sees and hears. One concept has one UI word on the kids' screens; the parents' page may say more but
+never contradicts it. The code uses the dev names, down to its types, routes and stored data. A screen or code
+that says it otherwise is a bug. _Avoid_ lists words not to use for it.
+
+## People
+
+**Kid**: a child who uses the kiosk. UI: «παιδί». _Avoid_: user, child, player.
+
+**Parent**: a grown-up who sets things up and decides what waits for a decision, at the parents' page.
+UI (kids' screens): «γονιός». _Avoid_: admin, «γονέας».
+
+**Owner**: the parent who also makes content and releases the app, on the dev machine. Never on a screen.
+
+## Stars
+
+**Stars**: the one currency. Earned by doing, spent in the store. UI: «αστέρια», ⭐.
+
+**Balance**: all the stars a kid has. UI: «⭐ N».
+
+**Available stars**: her balance minus the stars held in her gifts that wait for a parent. UI: «Διαθέσιμα».
+
+**Pay rule**: the app pays for what it sees happen (a task, an exercise, a lesson, the group game); a parent
+confirms what happens off-screen (a deed: a chore, an achievement) and approves a gift.
+
+## The kid's features
+
+### Routines and alarms
+
+**Routine**: an ordered list of tasks a kid does at a set time, taking the screen while it runs. UI: «ρουτίνα».
+
+**Kid's routine**: a routine given to one kid; what a schedule or a flow starts. UI (parents): «Παιδιά που την
+έχουν». _Avoid_: routine assignment.
+
+**Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after.
+_Avoid_: execution.
+
+**Task**: one item of a routine, with its minutes and its stars (fewer when late). UI: «εργασία».
+_Avoid_: «δουλειά» (that is a chore).
+
+**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «Ξυπνητήρι», «Εντάξει!».
+_Avoid_: «Ειδοποίηση» (kept for a notice of something that happened elsewhere).
+
+**Flow**: a sequence of alarms and routine starts. Parents only. UI: «ροή».
+
+**Schedule**: when a routine or a flow starts by itself. Parents only. UI: «πρόγραμμα».
+
+**Close (a routine)**: end it before or after its last task, by the kid (✕) or a parent. UI: «κλείνει»,
+«Ο γονιός έκλεισε τη ρουτίνα». _Avoid_: «Τέλος».
+
+### Chores and achievements
+
+**Deed**: something a kid reports and a parent confirms, paid with the stars the parent sets. Of two kinds, a
+chore («δουλειά», 🧹) and an achievement («επιτυχία», 🌟). Never on the kids' screens, which name each kind; the
+parents' page names both, «Δουλειές & επιτυχίες». _Avoid_: chore (for both kinds).
+
+**Chore**: a job around the house a kid takes and reports done, paid when a parent confirms. A kind of deed; in
+the code `chore` means this kind only. UI: «δουλειά», 🧹.
+
+**Achievement**: something a kid did outside the app (ate her school lunch) that she reports, paid when a parent
+confirms. A kind of deed. UI: «επιτυχία», 🌟; she reports one with «Το πέτυχα!» («Ποιο παιδί το πέτυχε;»).
+«Επιτυχία» and «πέτυχα» mean only this: never a «Επιτυχία!» for something that went through.
+_Avoid_: bonus, «Έξτρα», «δραστηριότητα».
+
+### Exercises
+
+**Exercise**: one school question or word problem given to a kid. UI: «άσκηση».
+
+**Daily set**: the exercises a kid gets each day, drawn for her. UI: «Ασκήσεις της Ημέρας», ✏️.
+_Avoid_: «Κέρδισε αστέρια».
+
+**Problem**: a word problem solved in steps (read, plan, solve, check). A kind of exercise. UI: «πρόβλημα».
+
+**Problem step**: one stage of a problem. UI: «βήμα». _Avoid_: step (bare).
+
+**Retry**: a fresh exercise of the same kind as one she was shown worked, played without help. UI: «🔁 Ξανά».
+
+**Revision item**: an exercise from a lower grade, given when her own grade has none in that subject.
+UI: «Επανάληψη».
+
+**Extra problem**: a problem a kid asks for beyond her daily set. UI: «Έξτρα», «🧩 Κι άλλο πρόβλημα».
+
+**Show me**: seeing the right answer or a step worked. Pays nothing for it and owes a retry. UI: «💡 Δείξε μου».
+
+**Mistakes ladder**: per kid, what a wrong try costs and what help she gets. UI: «Λάθη»: «Συγχωρετικό»,
+«Αυστηρό». _Avoid_: forgiveness (in talk).
+
+**Reading ladder**: per kid, how she reads a problem's story: taps marked phrases, paints alone, or paints the
+unneeded too. UI (parents): «Προβλήματα».
+
+### Lessons
+
+**Lesson**: one chapter of a reading subject (history, geography…) played in short pieces with questions.
+UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
+
+**Piece**: a few of the book's own sentences, one idea. UI: «κομμάτι». _Avoid_: chunk.
+
+**Script step**: one block placed in a lesson's script (read, ask, move, explain…). _Avoid_: step (bare).
+
+**Path**: the way a kid plays a lesson, with help for ADHD or plain. UI (parents): «Με βοήθεια για ΔΕΠΥ»,
+«Κανονικά».
+
+**Recall section**: the questions across pieces at a lesson's end. UI: «Θυμάσαι;». _Avoid_: «Επανάληψη», review.
+
+**Replay**: playing a finished lesson again, for no stars. UI: «Από την αρχή». _Avoid_: «🔁 Ξανά».
+
+### Group game
+
+**Group game**: kids answer questions in turns on one screen, paid per right answer. UI: «Παιχνίδι παρέας», 📚.
+_Avoid_: exercise session, school exercises.
+
+**Category**: a group of the game's questions (maths, language). UI: «κατηγορία». _Avoid_: «μάθημα».
+
+### Store
+
+**Store**: a kid's own corner, opened from her picture: her stars, rewards, gifts. UI: her name, «⭐ N».
+
+**Reward**: something a parent offers for stars. UI: «ανταμοιβή». _Avoid_: «δώρο», «Εξαργύρωση».
+
+**Purchase**: a reward a kid bought, waiting for a parent to hand it over. UI: «αγορά».
+_Avoid_: spending, redemption.
+
+**Gift**: stars a kid gives another kid, held until a parent approves. UI: «δώρο αστεριών», 🎁.
+_Avoid_: transfer, «μεταφορά».
+
+**Kid's history**: her purchases and gifts, waiting and done. UI: «📋 Ιστορικό». _Avoid_: «Δραστηριότητα».
+
+### Help
+
+**Owl**: the helper who explains whatever is on screen, aloud. UI: 🦉.
+
+**Tour**: the owl's walk through one screen, bubble by bubble.
+
+## The parents' page
+
+**Today**: the kids now, and what waits for a parent. UI: «Σήμερα».
+
+**Inbox**: purchases, gifts and reported deeds waiting for a parent. UI: «Σε αναμονή».
+
+**Confirm**: a parent accepts a reported deed, setting its stars. UI: «Επιβεβαίωση».
+
+**Approve**: a parent accepts a gift. UI: «Έγκριση».
+
+**Hand over**: a parent marks a purchase given. UI: «Δόθηκε».
+
+**History**: everything decided, per kid. UI: «Ιστορικό».
+
+**Settings**: the forms that set each feature. UI: «Ρυθμίσεις».
+
+**Advanced**: the raw files, uploads and the log. UI: «Προχωρημένα».
+
+## How they relate
+
+- Schedule *starts* Routine or Flow; Flow *starts* Alarm and Routine; Parent *starts* either now and *closes* a
+  Routine.
+- Task, Exercise, Lesson and Group game *pay* Stars; Parent *confirms* a Deed (Chore or Achievement), which then
+  pays.
+- Store *spends* Stars on a Purchase; Gift *holds* Stars until Parent *approves*.
+- Parent *sets* every feature (Settings) and each kid's ladders and path.
+- Owl *explains* every screen.
+
+## Words on the kids' screens
+
+| Meaning | Say | _Avoid_ |
+|---|---|---|
+| wrong try | «Δοκίμασε ξανά!» | «Προσπάθησε ξανά!» |
+| check an answer | «Έλεγχος ✓» | |
+| close a screen | ✕, or «Κλείσιμο» as text | «Έξοδος» |
+| all done today | «Όλα έτοιμα! 🎉» | «Τα σημερινά τελείωσαν!» |
+| daily limit | «Για σήμερα φτάνει! 🎉» | |
+| waiting for a parent | «Περιμένει γονιό» | «Αναμονή επιβεβαίωσης/έγκρισης» |
+| chapter | «κεφάλαιο» (it is read aloud) | «κεφ.» |
+| a kid's picture | «φατσούλα» | «φωτογραφία», «εικονίδιο» |
+| delete (parents) | «Διαγραφή»; «Αφαίρεση» only for stars | |
+
+## Making content (dev machine only)
+
+**Package**: the file that carries a lesson to the parents' page. Never on a kid's screen.
+
+**Harness**: the session that writes a lesson, has it read and fixes it, driven by a **Recipe**.
+
+**Brief**: the instructions one stage of making a lesson gets.
+
+**Second reader**: the independent reader who checks a lesson against the book. _Avoid_: reviewer.
+
+**Trial check**: a lesson check that waits for the owner to promote it. _Avoid_: pending.
+
+**Speech rule**: how the owl says a pattern of the book's text, signed off by the owner.

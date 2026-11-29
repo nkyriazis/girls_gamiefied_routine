@@ -2,7 +2,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'fs';
 import path from 'path';
-import { ChoreInstance, DataConfig, Exercise } from '../../shared/types';
+import { DeedInstance, DataConfig, Exercise } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
 // Request bodies (#32): every route that reads a body checks its shape first (bodies.ts). A bad body is a
@@ -11,10 +11,11 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
-  chores: [{ id: 'dishes', title: 'Πλύσιμο Πιάτων', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 }],
+  deeds: [{ id: 'dishes', title: 'Πλύσιμο Πιάτων', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 }],
   settings: { timezone: 'Europe/Athens' }
 };
 const exercises = [
@@ -47,15 +48,15 @@ const GAME = uuid(4);
 function scene() {
   store.replaceState({
     userStars: { u1: 100, u2: 20 }, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
-    choreInstances: [], exerciseSessions: [], exerciseAssignments: []
+    deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   const now = Date.now();
-  const instance = (id: string, extra: Partial<ChoreInstance>): ChoreInstance => ({
-    id, choreId: 'dishes', status: 'available',
+  const instance = (id: string, extra: Partial<DeedInstance>): DeedInstance => ({
+    id, deedId: 'dishes', status: 'available',
     availableAt: new Date(now - HOUR).toISOString(), expiresAt: new Date(now + HOUR).toISOString(), ...extra
   });
-  store.choreInstances.put(instance(CHORE, { status: 'attempted', claimedBy: 'u1', claimedAt: new Date(now).toISOString(), attemptedAt: new Date(now).toISOString() }));
-  store.choreInstances.put(instance(AVAILABLE, {}));
+  store.deedInstances.put(instance(CHORE, { status: 'attempted', claimedBy: 'u1', claimedAt: new Date(now).toISOString(), attemptedAt: new Date(now).toISOString() }));
+  store.deedInstances.put(instance(AVAILABLE, {}));
   store.exerciseAssignments.put({
     id: ASSIGNMENT, userId: 'u1', exerciseId: 'g2-math-mult-1', date: new Date(now).toISOString().slice(0, 10),
     status: 'pending', attempts: 0, assignedAt: new Date(now).toISOString()
@@ -90,14 +91,14 @@ async function refused(method: 'POST' | 'PUT', url: string, body: string | undef
   assert.equal(world(), was, `${what} changed the state`);
 }
 
-const confirm = `/api/chores/${CHORE}/confirm`;
+const confirm = `/api/deeds/${CHORE}/confirm`;
 const game = (rounds: unknown, perRound: unknown, playerIds: unknown = ['u1', 'u2']) =>
   JSON.stringify({ playerIds, categories: [], totalRounds: rounds, questionsPerRound: perRound });
 
 test('a missing body is a 400, never a TypeError or a 500', async () => {
   for (const [method, url] of [
     ['POST', '/api/transfers'], ['PUT', '/api/transfers/x'], ['POST', '/api/spendings'], ['PUT', '/api/spendings/x'],
-    ['POST', `/api/chores/${AVAILABLE}/claim`], ['POST', '/api/chores/x/claim'],
+    ['POST', `/api/deeds/${AVAILABLE}/claim`], ['POST', '/api/deeds/x/claim'],
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
     ['POST', `/api/exercises/sessions/${GAME}/answer`], ['POST', '/api/exercises/sessions'], ['POST', '/api/help/seen'],
     ['POST', '/api/hooks/push'], ['POST', '/api/debug/time'], ['POST', '/api/admin/validate-cron'],
@@ -121,9 +122,9 @@ test('a chore confirm pays a whole number of stars, 0 or more, or is refused and
   }
   // db.ts keeps its own guard, for a caller that isn't a route
   scene();
-  assert.throws(() => db.confirmChore(CHORE, 'abc' as unknown as number), db.StarsError);
-  assert.throws(() => db.confirmChore(CHORE, -5), db.StarsError);
-  assert.equal(store.choreInstances.get(CHORE)?.status, 'attempted');
+  assert.throws(() => db.confirmDeed(CHORE, 'abc' as unknown as number), db.StarsError);
+  assert.throws(() => db.confirmDeed(CHORE, -5), db.StarsError);
+  assert.equal(store.deedInstances.get(CHORE)?.status, 'attempted');
   assert.equal(store.getStars('u1'), 100);
 });
 
@@ -162,8 +163,8 @@ test('a group game: the setup screen\'s limits, configured players only', async 
 test('an answer must be there (any JSON value), and the other bodies name what they need', async () => {
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, '{}', 400, /must have required property 'answer'/);
   await refused('POST', `/api/exercises/sessions/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc"}');
-  await refused('POST', `/api/chores/${AVAILABLE}/claim`, '{"userId":""}');
-  await refused('POST', `/api/chores/${AVAILABLE}/claim`, '{"userId":"nobody"}', 404, /nobody/);
+  await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":""}');
+  await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":"nobody"}', 404, /nobody/);
   await refused('POST', '/api/help/seen', '{"tourIds":"store"}');
   await refused('POST', '/api/help/seen', '{"tourIds":[]}');
   await refused('POST', '/api/help/reset', '{"userId":5}');
@@ -186,10 +187,10 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   assert.equal(store.getStars('u1'), 110);
   scene();
   await ok('POST', confirm, { stars: 20 });
-  assert.deepEqual([store.getStars('u1'), store.choreInstances.get(CHORE)?.starsAwarded], [120, 20]);
+  assert.deepEqual([store.getStars('u1'), store.deedInstances.get(CHORE)?.starsAwarded], [120, 20]);
   scene();
   await ok('POST', confirm, { stars: 0 });
-  assert.deepEqual([store.getStars('u1'), store.choreInstances.get(CHORE)?.starsAwarded], [100, 0]);
+  assert.deepEqual([store.getStars('u1'), store.deedInstances.get(CHORE)?.starsAwarded], [100, 0]);
 
   scene();
   await ok('POST', '/api/users/u1/stars', { amount: 5 });
@@ -200,8 +201,8 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   await ok('PUT', `/api/spendings/${bought.id}`, { status: 'done' });
   assert.deepEqual([store.getStars('u1'), store.getStars('u2')], [87, 25]);
 
-  await ok('POST', `/api/chores/${AVAILABLE}/claim`, { userId: 'u2' });
-  await ok('POST', `/api/chores/${AVAILABLE}/attempt`, {}); // no body schema: api.ts's {} is fine
+  await ok('POST', `/api/deeds/${AVAILABLE}/claim`, { userId: 'u2' });
+  await ok('POST', `/api/deeds/${AVAILABLE}/attempt`, {}); // no body schema: api.ts's {} is fine
   await ok('POST', `/api/exercises/sessions/${GAME}/answer`, { userId: 'u1', exerciseId: 'mc', answer: 1 });
   await ok('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, { answer: 1 });
   const started = await ok('POST', '/api/exercises/sessions', { playerIds: ['u1', 'u2'], categories: [], totalRounds: 5, questionsPerRound: 10 });

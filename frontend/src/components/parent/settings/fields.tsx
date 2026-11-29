@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import type { IconValue, User } from '@shared/types';
+import type { DeedKind, IconValue, User } from '@shared/types';
 import { api } from '../../../api';
 import { SmartIcon } from '../../SmartIcon';
 import { DAY_LABELS, formatWeekly, parseWeekly, WEEK_ORDER } from '../cron';
@@ -163,13 +163,13 @@ export function WhenField({ label, cron, onChange }: { label: string; cron: stri
     );
 }
 
-// Which kids (a chore's: the line speaks of «η δουλειά»): none selected means everyone («Για όλα»). Only kids
-// show and toggle: an id that is no kid goes on any tap, and a line says so while one is there (#121).
-export function KidsField({ label, users, value, onChange }: {
-    label: string; users: User[]; value?: string[]; onChange: (ids: string[] | undefined) => void;
+// Which kids (a deed's: a chore's or an achievement's, `kind`, which the line names): none selected means everyone («Για όλα»).
+// Only kids show and toggle: an id that is no kid goes on any tap, and a line says so while one is there (#121).
+export function KidsField({ label, users, value, kind, onChange }: {
+    label: string; users: User[]; value?: string[]; kind: DeedKind; onChange: (ids: string[] | undefined) => void;
 }) {
     const selected = value ?? [];
-    const hint = missingKidsHint(value, users);
+    const hint = missingKidsHint(value, users, kind);
     return (
         <Field label={label}>
             {() => (

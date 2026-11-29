@@ -1,6 +1,6 @@
 import type { Exercise, Forgiveness } from '@shared/types';
 import { answerTour, exerciseTour } from '../components/AssignmentPlayer.help';
-import { choresTour } from '../components/ChoresDrawer.help';
+import { deedsTour } from '../components/DeedsDrawer.help';
 import { homeTour, routineTour } from '../components/Dashboard.help';
 import { gameResultsTour, gameTour } from '../components/ExerciseGame.help';
 import { exercisesTour } from '../components/ExercisesDrawer.help';
@@ -30,7 +30,7 @@ const EDITIONS = BOTH.flatMap(revision => BOTH.flatMap(retry => BOTH.flatMap(ext
 export const allTours = (): Tour[] => [
   homeTour(), routineTour(),
   ...EDITIONS.map(e => storeTour('u', e.revision, e.extra, e.retry, e.lessons)), activityTour('u'), transferTour('u'),
-  choresTour(false), choresTour(true), ...EDITIONS.map(e => exercisesTour(e.revision, e.extra, e.retry, e.lessons)),
+  deedsTour('chore'), deedsTour('achievement'), ...EDITIONS.map(e => exercisesTour(e.revision, e.extra, e.retry, e.lessons)),
   ...types.flatMap(t => RUNGS.map(r => exerciseTour('u', t, r))), ...types.map(t => exerciseTour('u', t, 'forgiving', true)), answerTour('u'),
   ...LESSON_HELP_KINDS.map(k => lessonTour('u', k)),
   gameSetupTour(), gameTour(undefined), ...types.map(t => gameTour(t)), gameResultsTour(),

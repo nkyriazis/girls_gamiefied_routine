@@ -13,10 +13,11 @@ import { tempDir, uuid } from './helpers';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
-  chores: [], settings: { timezone: 'Europe/Athens' }
+  deeds: [], settings: { timezone: 'Europe/Athens' }
 };
 writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
 writeFileSync(path.join(dir, 'exercises.json'), JSON.stringify({ exercises: [] }));
@@ -35,7 +36,7 @@ const { store } = db;
 
 const EMPTY: StateSnapshot = {
   userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
-  choreInstances: [], exerciseSessions: [], exerciseAssignments: []
+  deedInstances: [], exerciseSessions: [], exerciseAssignments: []
 };
 /** u1 ⭐ 100, u2 ⭐ 20, two purchases, nothing on screen. The purchases go in against their ids' order
  * (uuid(2) first), so a snapshot sorted by id, or by anything but insertion, comes out in another order. */
@@ -173,4 +174,27 @@ test('an invalid state is refused before the version is looked at, and writes no
   const res = await save(`/api/admin/state?version=${opened.version}`, { ...opened.state, userStars: { u1: -50 } });
   assert.equal(res.status, 400);
   assert.equal((await open()).version, opened.version);
+});
+
+// #146: a snapshot saved before the rename names the deeds as chores. Pasted back in the editor, or POSTed, it
+// is checked and saved in today's names, every field as it was.
+/** A snapshot in the names it had before #146: `choreInstances`, each with its `choreId`. */
+function beforeDeeds(state: StateSnapshot): Record<string, unknown> {
+  const { deedInstances, ...rest } = state;
+  return { ...rest, choreInstances: deedInstances.map(({ deedId, ...i }) => ({ ...i, choreId: deedId })) };
+}
+
+test('a snapshot from before #146 (its deeds named as chores) validates and saves in today\'s names, record by record', async () => {
+  scene();
+  const now = (await open()).state;
+  const deed = { id: uuid(7), deedId: 'school-lunch', status: 'attempted' as const, availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c', attemptedAt: 'd' };
+  const old = beforeDeeds({ ...now, deedInstances: [deed] });
+  const valid = await save('/api/admin/validate-state', old);
+  assert.deepEqual(valid, { status: 200, body: { valid: true } });
+  const res = await save('/api/admin/state', old);
+  assert.equal(res.status, 200);
+  assert.deepEqual(store.snapshot().deedInstances, [deed]);
+  assert.deepEqual(store.snapshot().spendings, now.spendings, 'the rest as it was');
+  // A snapshot with both names is not guessed at: the schema refuses the old one
+  assert.equal((await save('/api/admin/validate-state', { ...beforeDeeds(now), deedInstances: [] })).body.valid, false);
 });

@@ -125,29 +125,29 @@ export interface StarTransfer {
   resolvedAt?: string;
 }
 
-// Chores and Bonus Activities System
-export type ChoreCategory = 'chore' | 'bonus';
+// Deeds (GLOSSARY.md): what a kid reports and a parent confirms, of two kinds: a chore and an achievement
+export type DeedKind = 'chore' | 'achievement';
 
-export interface Chore {
+export interface Deed {
   id: string;
   title: string;
   icon: IconValue;
   defaultStars: number;
-  availabilityCron: string; // Cron expression for when chore becomes available (e.g., "0 8 * * *" for 8am daily)
-  expirationHours: number; // Hours after availability when chore expires
+  availabilityCron: string; // Cron expression for when the deed becomes available (e.g., "0 8 * * *" for 8am daily)
+  expirationHours: number; // Hours after availability when the deed expires
   eligibleUsers?: string[]; // Optional: restrict to specific user IDs. If omitted, all users can claim.
-  category?: ChoreCategory; // 'chore' for household tasks (default), 'bonus' for school/outside achievements
+  kind?: DeedKind; // 'chore' (the default): a job around the house; 'achievement': something done outside the app (at school, out)
 }
 
-export type ChoreInstanceStatus = 'available' | 'claimed' | 'attempted' | 'confirmed' | 'rejected' | 'expired';
+export type DeedInstanceStatus = 'available' | 'claimed' | 'attempted' | 'confirmed' | 'rejected' | 'expired';
 
-export interface ChoreInstance {
+export interface DeedInstance {
   id: string;
-  choreId: string;
-  status: ChoreInstanceStatus;
-  availableAt: string; // ISO timestamp when chore became available
-  expiresAt: string; // ISO timestamp when chore expires
-  claimedBy?: string; // User ID who claimed this chore
+  deedId: string;
+  status: DeedInstanceStatus;
+  availableAt: string; // ISO timestamp when the deed became available
+  expiresAt: string; // ISO timestamp when the deed expires
+  claimedBy?: string; // User ID who claimed this deed
   claimedAt?: string; // ISO timestamp
   attemptedAt?: string; // ISO timestamp when user marked as done
   confirmedAt?: string; // ISO timestamp when parent confirmed
@@ -155,9 +155,9 @@ export interface ChoreInstance {
   starsAwarded?: number; // Stars awarded (can differ from defaultStars)
 }
 
-// Enriched chore with instance for frontend display
-export interface ChoreWithInstance extends Chore {
-  instance?: ChoreInstance;
+// Enriched deed with instance for frontend display
+export interface DeedWithInstance extends Deed {
+  instance?: DeedInstance;
 }
 
 // --- School Exercises System ---
@@ -320,7 +320,7 @@ export interface ExerciseAnswer {
   earnedStars: number;
 }
 
-// --- Daily Exercise Assignments (per-user, chore-like) ---
+// --- Daily Exercise Assignments (per-user, like the deed instances) ---
 
 export type ExerciseAssignmentStatus = 'pending' | 'completed';
 
@@ -413,7 +413,7 @@ export interface StateSnapshot {
   taskExecutions: TaskExecution[];
   spendings: Spending[];
   starTransfers: StarTransfer[];
-  choreInstances: ChoreInstance[];
+  deedInstances: DeedInstance[];
   exerciseSessions: ExerciseSession[];
   exerciseAssignments: ExerciseAssignment[];
 }
@@ -486,7 +486,11 @@ export interface Schedule {
   targetId: string;
 }
 
+/** data.json's format version (#146): backend/src/configMigrations.ts brings an older file forward to it. */
+export const DATA_SCHEMA_VERSION = 2;
+
 export interface DataConfig {
+  schemaVersion: typeof DATA_SCHEMA_VERSION;
   users: ConfigUser[];
   tasks: ConfigTask[];
   routines: ConfigRoutine[];
@@ -495,7 +499,7 @@ export interface DataConfig {
   flows: Flow[];
   schedules: Schedule[];
   rewards: Reward[];
-  chores?: Chore[];
+  deeds?: Deed[];
   settings: { timezone: string; exercisesPerDay?: number; extraProblemsPerDay?: number; alarmMinutes?: number };
 }
 
@@ -506,7 +510,7 @@ export interface DataConfig {
 // have. There is no patching, so a client can't drift: the last STATE message
 // it received is the truth.
 //
-// Events: one-off effects (chore toasts). They never carry state that isn't
+// Events: one-off effects (the deed toasts). They never carry state that isn't
 // also in AppState.
 //
 // HEARTBEAT: sent every few seconds so a client can tell a dead link from a
@@ -522,12 +526,12 @@ export const CONFIG_SAVE_SOURCES: readonly ConfigSaveSource[] = ['form', 'advanc
 // the field's JSON pointer in data.json, `id` the item's id, `message` what the parents' page says (Greek).
 export type ConfigWarning = CronWarning | CheckWarning;
 
-// A schedule's cron or a chore's availabilityCron that passes the schema (its characters) but that the
+// A schedule's cron or a deed's availabilityCron that passes the schema (its characters) but that the
 // scheduler (backend/src/cron.ts) can't read, such as «99 20 * * *» (#89); `error` is cron-parser's reason.
 // The one kind a save is refused for when it brings one in.
 export interface CronWarning {
   path: string;
-  kind: 'schedule' | 'chore';
+  kind: 'schedule' | 'deed';
   id: string;
   cron: string;
   error: string;
@@ -555,7 +559,7 @@ export interface CheckWarning {
 }
 
 /** The lists of data.json whose items have an id. */
-export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'routineAssignments' | 'flows' | 'schedules' | 'rewards' | 'chores';
+export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'routineAssignments' | 'flows' | 'schedules' | 'rewards' | 'deeds';
 
 export interface AppState {
   // The build the server runs (#147): the commit the release was built from (the images' BUILD_ID), 'dev' when
@@ -583,7 +587,7 @@ export interface AppState {
   // Everything decided, of any age, is read a page at a time from GET /api/history (HistoryPage).
   spendings: Spending[];
   starTransfers: StarTransfer[];
-  choreInstances: ChoreInstance[]; // open ones, plus ones closed in the last 24h
+  deedInstances: DeedInstance[]; // open ones, plus ones closed in the last 24h
   exerciseSessions: ExerciseSession[]; // running group games, then those finished in the last 30 minutes and not closed
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
   flowRuns: FlowRun[];
@@ -602,13 +606,13 @@ export const HISTORY_DAYS = 30;
 export const LAST_REWARDS_GIVEN = 10;
 
 // What was decided (Ιστορικό), from GET /api/history?before=<next>&limit=<n>&userId=<kid>: purchases given
-// or revoked, gifts approved, rejected or cancelled, chores confirmed or rejected (the database keeps those
+// or revoked, gifts approved, rejected or cancelled, deeds confirmed or rejected (the database keeps those
 // for 7 days), exercises finished (#68: daily and extra, not the group game), newest first by `at`, the
 // time it was decided. `next` is the cursor of the following page, null on the last one.
 export type HistoryEntry = { at: string } & (
   | { kind: 'spending'; spending: Spending }
   | { kind: 'transfer'; transfer: StarTransfer }
-  | { kind: 'chore'; instance: ChoreInstance }
+  | { kind: 'deed'; instance: DeedInstance }
   // `exercise` is null when its id is no longer in the pools
   | { kind: 'exercise'; assignment: ExerciseAssignment; exercise: ExerciseSummary | null });
 
@@ -626,17 +630,17 @@ export interface HistoryPage {
   next: string | null;
 }
 
-export interface ChoreEventPayload {
+export interface DeedEventPayload {
   instanceId: string;
-  choreId: string;
-  choreTitle?: string;
+  deedId: string;
+  deedTitle?: string;
   userId?: string;
 }
 
 export type ServerEvent =
-  | { type: 'CHORE_CONFIRMED'; payload: ChoreEventPayload & { starsAwarded: number } }
-  | { type: 'CHORE_REJECTED'; payload: ChoreEventPayload }
-  | { type: 'CHORE_EXPIRED'; payload: ChoreEventPayload }
+  | { type: 'DEED_CONFIRMED'; payload: DeedEventPayload & { starsAwarded: number } }
+  | { type: 'DEED_REJECTED'; payload: DeedEventPayload }
+  | { type: 'DEED_EXPIRED'; payload: DeedEventPayload }
   // A parent ended a kid's routine from /parent (#63): her lane on the kids' screens says so.
   // Sent before the STATE without the run; routineId is the run's (as RoutineRun.routineId).
   | { type: 'ROUTINE_ENDED_BY_PARENT'; payload: { runId: string; userId: string; routineId: string } };
