@@ -11,7 +11,7 @@
 #   2. git merge --ff-only: refused on local edits to tracked files or local commits
 #   2b. copy secrets.env.age into .env if it is new or changed (asks its passphrase; tools/secrets/vault.sh)
 #   3. pull the images while the site runs; the image the running container uses is kept as :previous
-#   4. only then stop the backend, back up the data to backups/<date>/, and start everything
+#   4. only then stop the backend, back up the data (and the lessons) to backups/<date>/, and start everything
 #      (this deploy's own backup, beside the backend's daily ones in BACKUP_DIR, ./backups/daily by
 #      default; see BACKUP.md. ./restore-backup.sh puts either kind back.)
 # If something fails between the stop and `up -d` (the backup), the trap starts the backend again:
@@ -49,6 +49,10 @@ print_rollback() {
     echo "   (If it moved data.json to a new format, the old file is in backend/ as data.json.pre-v<N>-<stamp>: stop the"
     echo "    backend and copy the newest one back over backend/data.json first, as the older image refuses the new"
     echo "    format: config edits since the deploy go with it.)"
+    echo "   (If it wrote the lessons forward to a new format, each folder keeps its old lesson.json beside it as"
+    echo "    lesson.json.pre-v<N>, and the older image leaves the new ones out of the library: stop the backend and put"
+    echo "    backend/lessons back from $DEPLOY_BACKUP first. A lesson imported since the deploy isn't in that copy:"
+    echo "    import its zip again. ./restore-backup.sh $DEPLOY_BACKUP puts back all three, routine.db, data.json and lessons/.)"
 }
 
 # Run by the EXIT trap once the backend is stopped. Before `up -d` the backend is still the old
@@ -131,7 +135,11 @@ main() {
     for f in data.json exercises.json routine.db routine.db-wal state.json logs.jsonl; do
         if [ -f "backend/$f" ]; then cp --preserve=timestamps "backend/$f" "$DEPLOY_BACKUP/"; fi
     done
-    (cd "$DEPLOY_BACKUP" && sha256sum -- * > SHA256SUMS 2>/dev/null || true)
+    # The lessons library too: a release may write its folders forward to a new lesson format, which an
+    # older image doesn't read (the rollback below). uploads/ stays out: no release changes it.
+    if [ -d backend/lessons ]; then cp -r --preserve=timestamps backend/lessons "$DEPLOY_BACKUP/"; fi
+    # Every file, by its path under backend/, as restore-backup.sh checks them
+    (cd "$DEPLOY_BACKUP" && find . -type f ! -name SHA256SUMS -exec sha256sum {} + | sed 's|  \./|  |' | sort -k 2 > SHA256SUMS 2>/dev/null || true)
 
     # The daily backups' default folder (BACKUP.md), made as the user before Docker would make it as root
     if ! grep -qs '^BACKUP_DIR=' .env; then mkdir -p backups/daily; fi

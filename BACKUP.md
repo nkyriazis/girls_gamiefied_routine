@@ -101,8 +101,8 @@ backups in it are root's. `deploy-rpi.sh` does that (`mkdir -p backups/daily`, w
 starting the stack by hand the first time, run it yourself.
 
 Each deploy also takes its own backup, separate from these: `deploy-rpi.sh` stops the backend and copies
-`routine.db`, `data.json`, `exercises.json` (and any legacy `state.json`/`logs.jsonl`) to `backups/<YYYYMMDD-HHMMSS>/`
-with a `SHA256SUMS`, without `uploads/`. Deploy backups are never rotated; delete old ones by hand.
+`routine.db`, `data.json`, `exercises.json`, `lessons/` (and any legacy `state.json`/`logs.jsonl`) to
+`backups/<YYYYMMDD-HHMMSS>/` with a `SHA256SUMS`, without `uploads/`. Deploy backups are never rotated; delete old ones by hand.
 
 While `data.json` or `exercises.json` is missing, the daily backup fails (`BACKUP_FAILED`: "... is missing") and
 deletes nothing, so the backups that still have the file are kept. Restore the file from one of them.
