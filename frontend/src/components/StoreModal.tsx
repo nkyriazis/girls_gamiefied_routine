@@ -456,7 +456,6 @@ export const StoreModal: React.FC<StoreModalProps> = ({ user, rewards, spendings
                 {transferSuccess ? (
                   <div className="transfer-success">
                     <div className="success-icon">🎉</div>
-                    <h3>Επιτυχία!</h3>
                     <p>Το αίτημα μεταφοράς στάλθηκε.</p>
                     <p className="success-hint">Περιμένει έγκριση από γονέα.</p>
                   </div>
@@ -1146,12 +1145,6 @@ export const StoreModal: React.FC<StoreModalProps> = ({ user, rewards, spendings
 
         .success-icon {
           font-size: 4rem;
-        }
-
-        .transfer-success h3 {
-          margin: 0;
-          font-size: 1.5rem;
-          color: #2ecc71;
         }
 
         .transfer-success p {

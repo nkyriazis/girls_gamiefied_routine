@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../../../api';
+import { KIND_WORDS, kindOf } from '../../choreKinds';
 import { SmartIcon } from '../../SmartIcon';
 import { useFeedback } from '../useFeedback';
 import { Ago, Avatar, ConfirmButton, Stars } from '../ui';
@@ -60,9 +61,10 @@ function SpendingCard({ item: { spending: s, user, reward, at } }: { item: Extra
 function ChoreCard({ item: { instance, chore, user, at } }: { item: Extract<InboxItem, { kind: 'chore' }> }) {
     const { run } = useFeedback();
     const [stars, setStars] = useState(chore?.defaultStars ?? 0);
+    const words = KIND_WORDS[chore ? kindOf(chore) : 'chore'];
     return (
         <Card icon={chore ? <SmartIcon value={chore.icon} size={44} /> : '🧹'} at={at}
-            kind={chore?.kind === 'achievement' ? 'Έξτρα δραστηριότητα' : 'Δουλειά'} title={chore?.title ?? instance.choreId}
+            kind={words.one} title={chore?.title ?? instance.choreId}
             who={user && <><Avatar icon={user.avatar} color={user.color} size={24} /> {user.name}</>}
             stars={
                 <span className="p-stepper">
@@ -71,7 +73,7 @@ function ChoreCard({ item: { instance, chore, user, at } }: { item: Extract<Inbo
                     <button type="button" aria-label="Περισσότερα" onClick={() => setStars(n => n + 1)}>+</button>
                 </span>
             }>
-            <ConfirmButton onConfirm={() => run(() => api.rejectChore(instance.id), 'Η δουλειά απορρίφθηκε')}>Απόρριψη</ConfirmButton>
+            <ConfirmButton onConfirm={() => run(() => api.rejectChore(instance.id), words.rejected)}>Απόρριψη</ConfirmButton>
             <button type="button" className="p-btn primary" onClick={() => run(() => api.confirmChore(instance.id, stars), `Επιβεβαιώθηκε· +${stars} ⭐`)}>Επιβεβαίωση</button>
         </Card>
     );

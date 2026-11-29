@@ -7,7 +7,7 @@ import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
 import { choresTour } from './ChoresDrawer.help';
 import type { Chore, ChoreInstance, User, ChoreKind } from '@shared/types';
-import { kindOf } from './choreKinds';
+import { KIND_WORDS, kindOf } from './choreKinds';
 import { sfx, sound } from '../sound/sfx';
 
 interface ChoresDrawerProps {
@@ -34,14 +34,14 @@ function formatTimeRemaining(expiresAt: string): string {
 }
 
 // Get status badge info
-function getStatusBadge(status: ChoreInstance['status'], isAchievement: boolean): { text: string; color: string } {
+function getStatusBadge(status: ChoreInstance['status'], kind: ChoreKind): { text: string; color: string } {
     switch (status) {
         case 'available':
             return { text: 'Διαθέσιμο', color: '#4cc9f0' };
         case 'claimed':
-            return { text: isAchievement ? 'Αναφέρθηκε' : 'Σε εξέλιξη', color: '#ffd60a' };
+            return { text: KIND_WORDS[kind].claimed, color: '#ffd60a' };
         case 'attempted':
-            return { text: 'Αναμονή επιβεβαίωσης', color: '#fb8500' };
+            return { text: WAITING, color: '#fb8500' };
         case 'confirmed':
             return { text: 'Ολοκληρώθηκε! ✓', color: '#06d6a0' };
         case 'rejected':
@@ -60,33 +60,14 @@ interface ChoreWithInstance {
     claimedByUser?: User;
 }
 
-// Get drawer configuration based on kind
-function getDrawerConfig(kind: ChoreKind) {
-    if (kind === 'achievement') {
-        return {
-            title: '🌟 Έξτρα δραστηριότητες',
-            emptyIcon: '🌟',
-            emptyText: 'Δεν υπάρχουν έξτρα δραστηριότητες τώρα.',
-            emptyHint: 'Νέες δραστηριότητες εμφανίζονται καθημερινά!',
-            claimQuestion: 'Ποιο παιδί το πέτυχε;',
-            doneButtonText: (name: string) => `${name}: Το πέτυχα! 🎉`,
-            gradientColors: ['#667eea', '#764ba2']
-        };
-    }
-    return {
-        title: '🧹 Δουλειές',
-        emptyIcon: '🧹',
-        emptyText: 'Δεν υπάρχουν διαθέσιμες δουλειές αυτή τη στιγμή.',
-        emptyHint: 'Νέες δουλειές εμφανίζονται σύμφωνα με το πρόγραμμα!',
-        claimQuestion: 'Ποιο παιδί το αναλαμβάνει;',
-        doneButtonText: (name: string) => `${name}: Το έκανα! ✓`,
-        gradientColors: ['#4cc9f0', '#4361ee']
-    };
-}
+// A reported one, until a parent confirms it (GLOSSARY.md, «Words on the kids' screens»)
+const WAITING = 'Περιμένει γονιό';
+
+const EMPTY_ICON: Record<ChoreKind, string> = { chore: '🧹', achievement: '🌟' };
 
 export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kind = 'chore' }) => {
     const { users, chores, choreInstances } = useGame();
-    const config = getDrawerConfig(kind);
+    const words = KIND_WORDS[kind];
     const isAchievement = kind === 'achievement';
 
     // Group active chore instances with their chore definitions
@@ -171,21 +152,21 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kin
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                     >
                         <div className="chores-header">
-                            <h2>{config.title}</h2>
+                            <h2>{words.title}</h2>
                             <button className="close-btn" {...sound('close')} onClick={onClose}>✕</button>
                         </div>
 
                         <div className="chores-content">
                             {activeChores.length === 0 ? (
                                 <div className="empty-state" {...help('chores.empty')}>
-                                    <span className="empty-icon">{config.emptyIcon}</span>
-                                    <p>{config.emptyText}</p>
-                                    <p className="hint">{config.emptyHint}</p>
+                                    <span className="empty-icon">{EMPTY_ICON[kind]}</span>
+                                    <p>{words.empty}</p>
+                                    <p className="hint">{words.emptyHint}</p>
                                 </div>
                             ) : (
                                 <div className="chore-list">
                                     {activeChores.map(({ chore, instance, eligibleUsers, claimedByUser }) => {
-                                        const badge = getStatusBadge(instance.status, isAchievement);
+                                        const badge = getStatusBadge(instance.status, kind);
                                         const isAvailable = instance.status === 'available';
                                         const isClaimed = instance.status === 'claimed';
                                         const isAttempted = instance.status === 'attempted';
@@ -225,7 +206,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kin
                                                 {/* Available: Show user buttons to claim */}
                                                 {isAvailable && (
                                                     <div className="chore-actions">
-                                                        <span className="action-label">{config.claimQuestion}</span>
+                                                        <span className="action-label">{words.claim}</span>
                                                         <div className="user-buttons">
                                                             {eligibleUsers.map(user => (
                                                                 <button
@@ -253,7 +234,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kin
                                                             style={{ '--user-color': claimedByUser.color } as React.CSSProperties}
                                                         >
                                                             <SmartIcon value={claimedByUser.avatar} size={24} />
-                                                            <span>{config.doneButtonText(claimedByUser.name)}</span>
+                                                            <span>{words.done(claimedByUser.name)}</span>
                                                         </button>
                                                     </div>
                                                 )}
@@ -261,7 +242,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kin
                                                 {/* Attempted: Show waiting indicator */}
                                                 {isAttempted && (
                                                     <div className="chore-actions">
-                                                        <span className="waiting-text" {...help('chores.waiting')}>⏳ Περιμένει επιβεβαίωση από γονέα</span>
+                                                        <span className="waiting-text" {...help('chores.waiting')}>⏳ {WAITING}</span>
                                                     </div>
                                                 )}
                                             </motion.div>
