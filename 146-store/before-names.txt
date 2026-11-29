@@ -1,0 +1,56 @@
+# Lines naming spending / transfer / redemption (the glossary's _Avoid_ for Purchase and Gift), per file, at 2ea3fb4
+frontend/src/api.ts:9
+frontend/src/context/GameProvider.tsx:2
+frontend/src/components/StoreModal.tsx:100
+frontend/src/components/parent/history/HistoryView.tsx:10
+frontend/src/components/StoreModal.help.ts:5
+frontend/src/components/parent/today/InboxCard.tsx:8
+frontend/src/components/parent/today/useInbox.ts:10
+backend/src/migrate.ts:3
+frontend/src/components/Dashboard.tsx:3
+frontend/src/help/allTours.ts:2
+backend/state.schema.json:12
+backend/src/bodies.ts:8
+shared/types.ts:8
+backend/src/db.ts:46
+tools/evidence/dev/history.js:4
+backend/src/store.ts:14
+backend/test/store.test.ts:8
+backend/test/stateSize.test.ts:16
+backend/test/sync.test.ts:12
+backend/data.schema.json:2
+frontend/src/help/anchors.ts:1
+backend/test/stars.test.ts:6
+backend/test/stateSave.test.ts:9
+backend/src/server.ts:10
+backend/test/migrate.test.ts:4
+backend/test/history.test.ts:9
+backend/test/bodies.test.ts:14
+tools/evidence/dev/stars.js:2
+
+# The Greek words under _Avoid_ (Reward «δώρο», «Εξαργύρωση»; Gift «μεταφορά»; Kid's history «Δραστηριότητα»; Daily set «Κέρδισε αστέρια»; Parent «γονέας») in the store's and the parents' strings
+frontend/src/components/StoreModal.help.ts:12:Κέρδισε αστέρια
+frontend/src/components/StoreModal.help.ts:20:Δραστηριότητα
+frontend/src/components/parent/settings/RewardsEditor.tsx:24:Δώρα
+frontend/src/components/parent/settings/RewardsEditor.tsx:24:Νέο δώρο
+frontend/src/components/parent/settings/CollectionEditor.tsx:23:Νέο δώρο
+frontend/src/components/parent/today/StarsSheet.tsx:44:Για να αφαιρέσετε πάνω από ⭐ {user.available}, απορρίψτε πρώτα το δώρο.
+frontend/src/components/StoreModal.tsx:132:Αυτό το δώρο δεν ακυρώνεται πια.
+frontend/src/components/StoreModal.tsx:213:Κέρδισε αστέρια
+frontend/src/components/StoreModal.tsx:219:Εξαργύρωση
+frontend/src/components/StoreModal.tsx:238:                      📋 Δραστηριότητα
+frontend/src/components/StoreModal.tsx:323:Δραστηριότητα
+frontend/src/components/StoreModal.tsx:337:Καμία δραστηριότητα
+frontend/src/components/StoreModal.tsx:343:🎁 Εισερχόμενες Μεταφορές (Αναμονή)
+frontend/src/components/StoreModal.tsx:364:📤 Εξερχόμενες Μεταφορές (Αναμονή)
+frontend/src/components/StoreModal.tsx:390:Εκκρεμείς Εξαργυρώσεις
+frontend/src/components/StoreModal.tsx:412:Ιστορικό Εξαργυρώσεων
+frontend/src/components/StoreModal.tsx:459:Το αίτημα μεταφοράς στάλθηκε.
+frontend/src/components/StoreModal.tsx:532:                        Τα αστέρια θα δεσμευτούν μέχρι να εγκρίνει ο γονέας.
+frontend/src/components/parent/today/InboxCard.tsx:43:Η μεταφορά απορρίφθηκε
+frontend/src/components/parent/today/InboxCard.tsx:44:Η μεταφορά εγκρίθηκε
+frontend/src/components/parent/today/InboxCard.tsx:52:Εξαργύρωση
+backend/src/configChecks.ts:53:το δώρο
+
+# Tables in the dev database
+[Object: null prototype] { user_version: 12 } [ 'spendings', 'star_transfers' ]

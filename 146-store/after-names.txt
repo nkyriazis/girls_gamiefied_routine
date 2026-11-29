@@ -1,0 +1,19 @@
+# Lines naming spending / transfer / redemption (the glossary's _Avoid_ for Purchase and Gift), per file, at 00346ff
+# (the same census as before-names.txt; what is left names the old names on purpose: the migrations and the tests' old data)
+backend/src/stateMigrations.ts:6
+backend/src/migrate.ts:1
+backend/src/store.ts:13
+backend/test/bodies.test.ts:2
+backend/test/migrate.test.ts:7
+backend/test/stateSave.test.ts:4
+frontend/src/components/store/StoreModal.tsx:1
+backend/test/stars.test.ts:1
+backend/test/store.test.ts:17
+
+# The Greek words under _Avoid_ (Reward «δώρο», «Εξαργύρωση»; Gift «μεταφορά»; Kid's history «Δραστηριότητα»; Daily set «Κέρδισε αστέρια»; Parent «γονέας») in the store's and the parents' strings
+(none)
+# «δώρο» outside a gift's places: none (check-glossary, Gift owns «δωρ»; after-check-glossary.txt)
+
+# The dev database right after the migration (after-migration-before.json → after-migration.json)
+{"user_version":12,"tables":{"spendings":15,"star_transfers":20},"logTypes":["SPENDING_REVOKED 15","SPEND_STARS 26","TRANSFER_APPROVED 4","TRANSFER_CANCELLED 15","TRANSFER_REJECTED 4","TRANSFER_REQUEST 31"],"oldIdsInDetails":69,"newIdsInDetails":0,"helpSeenStore":[]}
+{"user_version":13,"tables":{"gifts":20,"purchases":15},"logTypes":["GIFT_APPROVED 4","GIFT_CANCELLED 15","GIFT_MADE 31","GIFT_REJECTED 4","PURCHASE_MADE 26","PURCHASE_REVOKED 15"],"oldIdsInDetails":0,"newIdsInDetails":69,"helpSeenStore":[]}

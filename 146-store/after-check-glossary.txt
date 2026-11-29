@@ -1,0 +1,15 @@
+# check-glossary at 00346ff, the tree as committed
+check-glossary: 81702 names and texts in 198 files follow the glossary: Achievement (bonus, «Έξτρα», «δραστηριότητα»); Deed (chore (for both kinds)); Purchase (spending, redemption); Gift (transfer, «μεταφορά»); Reward («δώρο», «Εξαργύρωση»); Kid's history («Δραστηριότητα»); Daily set («Κέρδισε αστέρια»)
+exit 0
+
+# The same check with the old words planted back (Rewards.tsx «Εξαργύρωση», StoreModal.tsx «Κέρδισε αστέρια», «📋 Δραστηριότητα» and .transfer-btn, RewardsEditor «Δώρα», the inbox's purchase card «Δώρο» and its gift card «Η μεταφορά εγκρίθηκε»)
+check-glossary: 8 problem(s)
+  frontend/src/components/parent/settings/RewardsEditor.tsx:24 «Δώρα» says «δωρα», Gift's word: only on its screens (Gift in check-glossary.mjs), or another word
+  frontend/src/components/parent/settings/RewardsEditor.tsx:24 «Δώρα» says «δωρα»: Reward, _Avoid_ «δώρο»
+  frontend/src/components/parent/today/InboxCard.tsx:44 «Η μεταφορά εγκρίθηκε» says «μεταφορα»: Gift, _Avoid_ «μεταφορά»
+  frontend/src/components/parent/today/InboxCard.tsx:52 «Δώρο» says «δωρο», Gift's word: only on its screens (Gift in check-glossary.mjs), or another word
+  frontend/src/components/store/Rewards.tsx:51 «Εξαργύρωση» says «εξαργυρωση»: Reward, _Avoid_ «Εξαργύρωση»
+  frontend/src/components/store/StoreModal.tsx:108 «Κέρδισε αστέρια» says «κερδισε αστερια»: Daily set, _Avoid_ «Κέρδισε αστέρια»
+  frontend/src/components/store/StoreModal.tsx:115 string «transfer-btn» says «transfer»: Gift, _Avoid_ transfer
+  frontend/src/components/store/StoreModal.tsx:130 «📋 Δραστηριότητα» says «δραστηριοτητα»: Kid's history, _Avoid_ «Δραστηριότητα»
+exit 1
