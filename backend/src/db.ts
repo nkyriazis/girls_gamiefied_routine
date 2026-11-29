@@ -209,16 +209,21 @@ export function writeRawExercises(data: unknown, options: ConfigSave = {}): stri
   return saveConfigFile(exercisesConfig, data, options, 'Exercises validation failed');
 }
 
+const RELOAD_ACTIONS = { updated: 'CONFIG_RELOADED', migrated: 'CONFIG_MIGRATED', invalid: 'CONFIG_INVALID' } as const;
+
 /**
- * Log what the watcher's reload found new on disk (#98): CONFIG_RELOADED { file, changed } for each file
- * that changed (a hand edit; `restored: true` when a broken edit went back to the live text), CONFIG_INVALID
- * { file, message } once per bad text. The server's own saves never reach it (the reload after one finds
- * the text it wrote), and the reload at startup isn't logged.
+ * Log what the watcher's reload found new on disk (#98), one line per file: CONFIG_RELOADED { file, changed }
+ * for each file that changed (a hand edit; `restored: true` when a broken edit went back to the live text),
+ * CONFIG_MIGRATED { file, from, to, keptAs, changed?, error? } for one written forward (#146: an old backup put
+ * back), CONFIG_INVALID { file, message } once per bad text. The server's own saves never reach it (the reload
+ * after one finds the text it wrote). The reload at startup logs only its migrations (`startup`): the family's
+ * file on the first start of a release that moves the format.
  */
-export function logConfigReload(change: ConfigChange | null): void {
+export function logConfigReload(change: ConfigChange | null, { startup = false } = {}): void {
   for (const report of change?.files ?? []) {
+    if (startup && report.type !== 'migrated') continue;
     const { type, ...details } = report;
-    logAction(type === 'updated' ? 'CONFIG_RELOADED' : 'CONFIG_INVALID', details);
+    logAction(RELOAD_ACTIONS[type], details);
   }
 }
 

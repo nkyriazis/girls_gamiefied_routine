@@ -1,10 +1,11 @@
 import { createHash } from 'crypto';
-import { chownSync, constants, copyFileSync, existsSync, readFileSync, renameSync, statSync, unwatchFile, watchFile, writeFileSync } from 'fs';
+import { chmodSync, chownSync, constants, copyFileSync, existsSync, readFileSync, renameSync, Stats, statSync, unwatchFile, watchFile, writeFileSync } from 'fs';
 import path from 'path';
 import { isDeepStrictEqual } from 'util';
 import type { ErrorObject } from 'ajv';
 import { ConfigWarning, CronWarning, DataConfig, Exercise, ExerciseCategoryDef } from '../../shared/types';
 import { configProblems, refuses } from './configChecks';
+import { migrateData, Migrated } from './configMigrations';
 import { DATA_EXAMPLE_FILE, DATA_FILE, EXERCISES_EXAMPLE_FILE, EXERCISES_FILE } from './paths';
 import { check, dataSchema, exercisesSchema, summarize, ValidationError } from './schemas';
 
@@ -47,6 +48,16 @@ import { check, dataSchema, exercisesSchema, summarize, ValidationError } from '
 // it as it is, so one bad cron never locks out the others' fixes; fixing it
 // is always a save. Every other problem is a warning only: the save goes
 // through, and validate() hands them back for the Advanced editor to list.
+//
+// data.json carries its format version (#146, configMigrations.ts). Every
+// text read or given to save goes through the migrations first, and only then
+// meets the schema, which knows the current version only. A file on disk in an
+// older shape is written forward when it loads: its old text is kept beside as
+// <file>.pre-v<N>-<stamp> (N the version it moved to; never over another) and
+// the new one replaces it with the file's owner and mode. If that write fails,
+// the migrated config is still live (never the empty fallback) and the file
+// stays as it was, to be written forward by the next save or start. A file the
+// schema refuses even after migrating is never rewritten.
 // ============================================================================
 
 /** exercises.json, as described by exercises.schema.json. */
@@ -94,6 +105,26 @@ const asSchemaError = (w: CronWarning): ErrorObject => ({
   message: `η ώρα (cron) «${w.cron}» δεν διαβάζεται: ${w.error}`,
 });
 
+/** A file written forward on a reload (#146): the versions, the old text's name beside it, and why the write failed, if it did. */
+export interface ConfigMigration {
+  from: number;
+  to: number;
+  keptAs: string | null;
+  error?: string;
+}
+
+const NO_MIGRATION = (value: unknown): Migrated => ({ value, from: 0, to: 0 });
+
+/** Give `p` the owner and mode of `like` (the backend runs as root in the image; the host's files stay the host user's). */
+function ownLike(p: string, like: Stats): void {
+  chmodSync(p, like.mode & 0o7777);
+  try {
+    chownSync(p, like.uid, like.gid);
+  } catch {
+    // not root: the file is already ours
+  }
+}
+
 /** What is wrong with a config file, as the parents' screen shows it. */
 export interface ConfigProblem extends ValidationError {
   file: string; // data.json or exercises.json
@@ -114,12 +145,16 @@ export class ConfigFile<T> {
   errorOf: string | null = null;
   /** What the rules find in the live value: it loaded anyway (see the header). */
   warnings: ConfigWarning[] = [];
+  /** What the last reload's migration did, or null when it migrated nothing. */
+  migrated: ConfigMigration | null = null;
 
   constructor(
     readonly file: string,
     private readonly schema: typeof dataSchema,
     private readonly fallback: T,
-    private readonly rules: (value: T) => ConfigWarning[] = () => []
+    private readonly rules: (value: T) => ConfigWarning[] = () => [],
+    /** Brings an older shape forward (configMigrations.ts); none: every text is taken as it is. */
+    readonly migrate: (value: unknown) => Migrated = NO_MIGRATION
   ) {
     this.value = deepFreeze(structuredClone(fallback));
   }
@@ -143,6 +178,11 @@ export class ConfigFile<T> {
     return structuredClone(this.value);
   }
 
+  /** A valid version was read (or saved) since the start. */
+  isLoaded(): boolean {
+    return this.loaded;
+  }
+
   /** The current problem with the file, or null. */
   problem(): ConfigProblem | null {
     return this.error && { ...this.error, file: path.basename(this.file), emptyFallback: !this.loaded };
@@ -152,9 +192,13 @@ export class ConfigFile<T> {
    * What a save of `value` would meet. `error`: why it would be refused for its content, or null: the
    * schema, then the refusing rules' problems it brings in (one already live, the same item with the same
    * value, doesn't count). `warnings`: every other problem the rules find in it, which the save lets
-   * through (none while the schema refuses it).
+   * through (none while the schema refuses it). An older shape is migrated first, as a save would.
    */
   validate(value: unknown, message: string): { error: ValidationError | null; warnings: ConfigWarning[] } {
+    return this.validateMigrated(this.migrate(value).value, message);
+  }
+
+  private validateMigrated(value: unknown, message: string): { error: ValidationError | null; warnings: ConfigWarning[] } {
     const error = check(this.schema, value, message);
     if (error) return { error, warnings: [] };
     const live = new Set(this.warnings.filter(refuses).map(problemKey));
@@ -178,9 +222,11 @@ export class ConfigFile<T> {
 
   /**
    * Re-read the file. Returns 'unchanged', 'updated', or 'invalid' (the
-   * cached value is kept and `error` explains why).
+   * cached value is kept and `error` explains why). A text in an older shape
+   * is migrated, and written forward once valid (`migrated` says how it went).
    */
   reload(): 'unchanged' | 'updated' | 'invalid' {
+    this.migrated = null;
     let text: string;
     try {
       text = readFileSync(this.file, 'utf-8');
@@ -204,18 +250,58 @@ export class ConfigFile<T> {
       this.errorOf = versionOf(text);
       return 'invalid';
     }
-    const error = check(this.schema, parsed, `${path.basename(this.file)} failed schema validation`);
+    const migrated = this.migrate(parsed);
+    const error = check(this.schema, migrated.value, `${path.basename(this.file)} failed schema validation`);
     if (error) {
       this.error = error;
       this.errorOf = versionOf(text);
       return 'invalid';
     }
-    this.liveText = text;
-    this.value = deepFreeze(parsed as T);
+    let live = text;
+    if (migrated.from !== migrated.to) {
+      const { migration, written } = this.writeForward(text, migrated);
+      this.migrated = migration;
+      if (written !== null) live = written;
+    }
+    this.liveText = live;
+    this.value = deepFreeze(migrated.value as T);
     this.warnings = this.rules(this.value);
     this.loaded = true;
     this.error = this.errorOf = null;
     return 'updated';
+  }
+
+  /**
+   * Write a migrated file forward: its old text kept beside first, as <file>.pre-v<to>-<stamp> (never over
+   * another), then the new text in its place, atomically, with the file's owner and mode. `written`: the new
+   * text, or null when the file was left as it was (`migration.error` says why; a file that changed since it
+   * was read is left for the next poll).
+   */
+  private writeForward(old: string, { value, from, to }: Migrated): { migration: ConfigMigration; written: string | null } {
+    const text = JSON.stringify(value, null, 2);
+    let kept: string | null = null;
+    try {
+      const stats = statSync(this.file);
+      const stamp = `${this.file}.pre-v${to}-${localStamp(new Date())}`;
+      for (let n = 0; kept === null; n++) {
+        const name = n ? `${stamp}-${n}` : stamp;
+        try {
+          writeFileSync(name, old, { flag: 'wx' });
+          kept = name;
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        }
+      }
+      ownLike(kept, stats);
+      if (readFileSync(this.file, 'utf-8') !== old) throw new Error(`${path.basename(this.file)} changed while it was being migrated`);
+      const tmp = `${this.file}.tmp`;
+      writeFileSync(tmp, text);
+      ownLike(tmp, stats);
+      renameSync(tmp, this.file);
+      return { migration: { from, to, keptAs: path.basename(kept) }, written: text };
+    } catch (err) {
+      return { migration: { from, to, keptAs: kept && path.basename(kept), error: (err as Error).message }, written: null };
+    }
   }
 
   /**
@@ -224,11 +310,14 @@ export class ConfigFile<T> {
    * file on disk is invalid, unless `replace` asks to replace it; and never with the empty fallback over a file that
    * was never loaded, nor over a live config that has content. A replaced
    * invalid file is kept as <file>.invalid-<stamp>. When `version` is given
-   * and the live version has moved past it, refused as a conflict.
+   * and the live version has moved past it, refused as a conflict. A value in
+   * an older shape is migrated first and saved in the current one; the guards
+   * below see it migrated, so an old empty config is still the empty config.
    */
-  save(value: unknown, { replace = false, version }: { replace?: boolean; version?: string } = {}): SaveRefusal | null {
+  save(given: unknown, { replace = false, version }: { replace?: boolean; version?: string } = {}): SaveRefusal | null {
     const name = path.basename(this.file);
-    const { error } = this.validate(value, `${name} failed schema validation`);
+    const value = this.migrate(given).value;
+    const { error } = this.validateMigrated(value, `${name} failed schema validation`);
     if (error) return error;
     if (version !== undefined && version !== this.version()) {
       return { ...refusal(`Το ${name} άλλαξε στο μεταξύ (από άλλη οθόνη ή στον δίσκο). Φόρτωσε ξανά και κάνε την αλλαγή σου πάλι.`), conflict: true };
@@ -271,7 +360,7 @@ export function changedKeys(before: object, after: object): string[] {
 }
 
 // Both files are required: a missing one is an error the parents see, never a silent empty config.
-export const dataConfig = new ConfigFile<DataConfig>(DATA_FILE, dataSchema, EMPTY_DATA, configProblems);
+export const dataConfig = new ConfigFile<DataConfig>(DATA_FILE, dataSchema, EMPTY_DATA, configProblems, value => migrateData(value));
 export const exercisesConfig = new ConfigFile<ExercisesConfig>(EXERCISES_FILE, exercisesSchema, EMPTY_EXERCISES);
 
 const EXAMPLES = [
@@ -334,11 +423,13 @@ export function configWarnings(): ConfigWarning[] {
 /**
  * What a reload found new in one file, for the action log (#98). `updated`: the live config changed, with
  * the top-level keys that differ; `restored`: the file went back to the live text after a broken edit, so
- * nothing live changed. `invalid`: a bad text not reported before (the poll sees it every time something
- * changes, so each bad text is reported once).
+ * nothing live changed. `migrated`: a text in an older shape loaded and was written forward (#146), with the
+ * keys that differ from what was live before, unless it is the first load. `invalid`: a bad text not reported
+ * before (the poll sees it every time something changes, so each bad text is reported once).
  */
 export type FileReload =
   | { file: string; type: 'updated'; changed: string[]; restored?: true }
+  | ({ file: string; type: 'migrated'; changed?: string[] } & ConfigMigration)
   | { file: string; type: 'invalid'; message: string };
 
 export type ConfigChange = ({ type: 'updated' } | { type: 'invalid'; error: ValidationError }) & { files: FileReload[] };
@@ -349,8 +440,12 @@ const reportedInvalid = new Map<string, string>();
 function reloadFile<T extends object>(config: ConfigFile<T>): { result: ReturnType<ConfigFile<T>['reload']>; report?: FileReload } {
   const file = path.basename(config.file);
   const before = config.get();
+  const wasLoaded = config.isLoaded();
   const result = config.reload();
   if (config.errorOf === null) reportedInvalid.delete(file);
+  if (result === 'updated' && config.migrated) {
+    return { result, report: { file, type: 'migrated', ...config.migrated, ...(wasLoaded ? { changed: changedKeys(before, config.get()) } : {}) } };
+  }
   if (result === 'updated') {
     const after = config.get();
     // The same object: the live text came back after a broken edit, and the live config never changed

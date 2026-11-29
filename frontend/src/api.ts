@@ -63,7 +63,8 @@ const request = async <T>(method: string, path: string, body?: unknown, fallback
 export interface Versioned<T> { data: T; version?: string }
 
 /** A config save's answer: the file's new version, which the editor that saved now holds. */
-export interface Saved { success: boolean; version: string }
+// `data`: the file as saved, when the server migrated an older format to save it (#146)
+export interface Saved { success: boolean; version: string; migrated?: { from: number; to: number }; data?: unknown }
 
 // A config save names the version it edited (a newer live one makes it a 409, #33) and which screen it is
 const saveQuery = (version: string | undefined, source: ConfigSaveSource, replace = false) =>

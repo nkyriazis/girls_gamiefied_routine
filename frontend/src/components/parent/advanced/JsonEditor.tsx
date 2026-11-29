@@ -110,11 +110,13 @@ export function JsonEditor({ initial, load, loadText, save, live, stale, onReloa
         setSaving(true);
         try {
             const result = await save(data, version);
-            const saved = (result as { version?: unknown } | undefined)?.version;
+            const { version: saved, data: stored } = (result ?? {}) as { version?: unknown; data?: unknown };
             if (typeof saved === 'string') { // its own save: the new live version is this text's
                 if (saved !== version) setBehind(version); // what `live` says until the save's STATE lands
                 setVersion(saved);
             }
+            // An older format was saved migrated (#146): the editor shows what is live now, not what it sent
+            if (stored !== undefined) setText(JSON.stringify(stored, null, 2));
             notify('Αποθηκεύτηκε');
         } catch (err) {
             if (err instanceof ApiError && err.status === 409) {

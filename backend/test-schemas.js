@@ -5,6 +5,11 @@ const path = require('path');
 // Validates the shipped examples (data/exercises.example.json, what a new install starts from)
 // and this install's own files when present (data.json and exercises.json are git-ignored;
 // state.json is the legacy runtime state). Exits 1 when any file is invalid.
+// data.json in an older format is checked as the backend loads it: migrated first, in memory
+// (src/configMigrations.ts, #146). The example must already be in the current format.
+
+// Node 24 strips the module's types itself (it imports nothing)
+const { migrateData, DATA_VERSION } = require('./src/configMigrations.ts');
 
 // Don't validate formats strictly (date-time format is not critical for our test)
 const ajv = new Ajv({ allErrors: true, validateFormats: false, discriminator: true });
@@ -12,17 +17,18 @@ const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, name), 'utf
 // Registered under their file names, as the backend does (exercises.schema.json $refs data.schema.json)
 for (const schema of ['data.schema.json', 'exercises.schema.json', 'state.schema.json']) ajv.addSchema(read(schema), schema);
 
+// [file, schema, required, migrate]
 const checks = [
     ['data.example.json', 'data.schema.json', true],
     ['exercises.example.json', 'exercises.schema.json', true],
-    ['data.json', 'data.schema.json', false],
+    ['data.json', 'data.schema.json', false, true],
     ['exercises.json', 'exercises.schema.json', false],
     ['state.json', 'state.schema.json', false],
 ];
 
 console.log('Testing JSON schemas against existing files...\n');
 let failed = false;
-for (const [file, schema, required] of checks) {
+for (const [file, schema, required, migrate] of checks) {
     console.log(`=== Testing ${file} ===`);
     if (!required && !fs.existsSync(path.join(__dirname, file))) {
         console.log(`- ${file} is not here (skipped)\n`);
@@ -30,8 +36,16 @@ for (const [file, schema, required] of checks) {
     }
     try {
         const validate = ajv.getSchema(schema);
-        if (validate(read(file))) {
-            console.log(`✓ ${file} is VALID\n`);
+        let value = read(file);
+        if (migrate) {
+            const migrated = migrateData(value);
+            if (migrated.from !== migrated.to) {
+                console.log(`- ${file} is format v${migrated.from}: the backend migrates it to v${migrated.to} when it loads; checking it migrated`);
+            }
+            value = migrated.value;
+        }
+        if (validate(value)) {
+            console.log(`✓ ${file} is VALID${schema === 'data.schema.json' ? ` (format v${DATA_VERSION})` : ''}\n`);
         } else {
             failed = true;
             console.log(`✗ ${file} is INVALID`);

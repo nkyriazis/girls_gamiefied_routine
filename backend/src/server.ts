@@ -578,13 +578,17 @@ server.get('/api/admin/data/text', async (request, reply) => {
 });
 
 // Admin: Update data.json
+// A text in an older format (an old backup's, #146) is migrated and saved in the current one: the answer then
+// says so (`migrated`) and carries the config as saved (`data`), for the editor to show what is now live.
 server.post('/api/admin/data', async (request, reply) => {
-  const error = check(dataSchema, request.body, 'Validation failed');
+  const { value, from, to } = dataConfig.migrate(request.body);
+  const error = check(dataSchema, value, 'Validation failed');
   if (error) {
     return reply.code(400).send({ error: error.message, errors: error.errors });
   }
   try {
-    return { success: true, version: writeRawConfig(request.body, configSave(request, 'POST /api/admin/data')) };
+    const version = writeRawConfig(request.body, configSave(request, 'POST /api/admin/data'));
+    return from === to ? { success: true, version } : { success: true, version, migrated: { from, to }, data: dataConfig.get() };
   } catch (error) {
     // Stale (another save came first: logged as CONFIG_SAVE_STALE), refused while data.json on disk
     // is invalid, or the write failed
@@ -829,6 +833,10 @@ const start = async () => {
       `Restore it (e.g. from backups/); until then the parents' page shows the error.`));
 
     const change = reloadConfig();
+    logConfigReload(change, { startup: true }); // a file written forward to the current format (#146)
+    change?.files.forEach(f => f.type === 'migrated' && console.log(f.error
+      ? `!!! ${f.file} is in an older format (v${f.from}): running on it migrated to v${f.to}, but it could not be written forward: ${f.error}`
+      : `Migrated ${f.file} from format v${f.from} to v${f.to}; the old file is kept as ${f.keptAs}`));
     // An alarm left ringing while the server was down doesn't come back late
     expireAlarms();
     if (change?.type === 'invalid') {
@@ -836,7 +844,7 @@ const start = async () => {
     }
     await ensureDailyAssignments();
     watchConfig(change => {
-      logConfigReload(change); // a hand edit on disk is in the action log (#98); the startup reload above isn't
+      logConfigReload(change); // a hand edit on disk is in the action log (#98); the startup reload above only its migrations
       if (change.type === 'updated') {
         console.log('Config changed on disk; reloaded');
       } else {
