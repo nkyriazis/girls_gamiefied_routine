@@ -1,6 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { DATA_SCHEMA_VERSION } from '../../shared/types';
@@ -137,6 +137,7 @@ test('the Advanced editor\'s check takes an old text too', async () => {
 });
 
 test('npm run test-schemas reads data.json through the migrations (it finds the module where it runs)', () => {
-  const out = execFileSync(process.execPath, [path.join(__dirname, '../test-schemas.js')], { encoding: 'utf-8' });
-  assert.match(out, /data\.example\.json is VALID \(format v2\)/);
+  // Its exit code also covers this machine's own data.json, if there is one: only the example's line is asserted
+  const { stdout } = spawnSync(process.execPath, [path.join(__dirname, '../test-schemas.js')], { encoding: 'utf-8' });
+  assert.match(stdout, /data\.example\.json is VALID \(format v2\)/);
 });
