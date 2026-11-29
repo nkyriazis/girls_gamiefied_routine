@@ -208,7 +208,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           flex: 1;
         }
 
-        /* Earning next to spending: side by side in landscape, stacked (and scrolling) otherwise */
+        /* Earning next to buying: side by side in landscape, stacked (and scrolling) otherwise */
         .store-content.with-earn { overflow-y: auto; gap: 1.5rem; }
         .store-content.with-earn .rewards-section { flex: none; overflow: visible; }
         .earn-section { display: flex; flex-direction: column; gap: 0.75rem; }

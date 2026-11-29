@@ -79,6 +79,8 @@ const OLD_STORE = {
   // The old tables, gone after the migration
   tables: ['spendings', 'star_transfers'],
   helpSeen: ['store@u1', 'store-transfer@u1', 'store-activity@u1', 'store-transfer@u2', 'store-transferred@u1'],
+  // …after the migration, sorted (another tour whose id only starts like it stays too)
+  helpSeenAfter: ['store-activity@u1', 'store-gift@u1', 'store-gift@u2', 'store-transferred@u1', 'store@u1'],
   /** Write them into a database taken back before the store slice; each table's ids and rowids, in rowid order. */
   write(raw: DatabaseSync) {
     const buy = raw.prepare('INSERT INTO spendings (id, userId, rewardId, cost, createdAt, status, resolvedAt) VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -235,8 +237,7 @@ test('a database from before the store slice moves its purchases and gifts row b
     { ...s7, type: 'GIFT_CANCELLED', details: { giftId: uuid(23), fromUserId: 'u1', toUserId: 'u2', amount: 2 } },
     s8, // not about a purchase or a gift: as it was
   ]);
-  assert.deepEqual(reopened.helpSeen.all().map(h => h.id).sort(),
-    ['store-activity@u1', 'store-gift@u1', 'store-gift@u2', 'store-transferred@u1', 'store@u1'], 'only the gift form\'s tour moves');
+  assert.deepEqual(reopened.helpSeen.all().map(h => h.id).sort(), OLD_STORE.helpSeenAfter, 'only the gift form\'s tour moves');
   // And the tables work under their new names
   reopened.purchases.put({ id: uuid(13), userId: 'u2', rewardId: 'rew-tv', cost: 50, createdAt: 'c', status: 'pending' });
   assert.equal(reopened.purchases.all("status = 'pending'").length, 2);
