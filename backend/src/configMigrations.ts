@@ -42,6 +42,8 @@ export const DATA_MIGRATIONS: DataMigration[] = [
  * A flow's steps with each kid's routine named `kidRoutineId` (data.json v3), from steps written before (v2:
  * `routineId`, and a parallel action's unread `userId`). Steps already in v3's shape, and anything that isn't
  * a routine step or action, come back as they were. Also used by store.ts for the steps of flows on screen.
+ * Frozen: two released migrations run it (DATA_MIGRATIONS v2→v3 and store.ts MIGRATIONS[14]). Never edit it;
+ * a new shape gets a new helper.
  */
 export function kidRoutineSteps(steps: unknown[]): unknown[] {
   const named = (item: Record<string, unknown>, drop: string[]) => (item.type === 'routine' && 'routineId' in item && !('kidRoutineId' in item)

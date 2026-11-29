@@ -178,7 +178,7 @@ _Avoid_: transfer, «μεταφορά».
 | chapter | «κεφάλαιο» (it is read aloud) | «κεφ.» |
 | a kid's picture | «φατσούλα» | «φωτογραφία», «εικονίδιο» |
 | delete (parents) | «Διαγραφή»; «Αφαίρεση» only for stars | |
-| close a kid's routine (parents, Σήμερα) | «Κλείσε τη ρουτίνα» | «Τέλος»; «Κλείσιμο» (that closes a screen) |
+| close a kid's routine (parents, Σήμερα) | «Κλείσε τη ρουτίνα» | «Τέλος»; «Κλείσιμο» (the ✕'s word) |
 
 ## Making content (dev machine only)
 
