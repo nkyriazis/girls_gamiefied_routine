@@ -63,6 +63,7 @@ at a USB disk or a NAS they stay on the SD card. [BACKUP.md](BACKUP.md) says how
 | Doc | What it covers |
 | --- | --- |
 | [CLAUDE.md](CLAUDE.md) | Architecture, commands, decisions, the Pi; the guide for coding agents too |
+| [GLOSSARY.md](GLOSSARY.md) | The names of things: each feature's name in the code and on the screens, and how they relate |
 | [BACKUP.md](BACKUP.md) | Daily backups, where they go, restoring one |
 | [HTTPS.md](HTTPS.md) | Optional https on the home network (DuckDNS name, real certificate, no device setup) |
 | [VALIDATION.md](VALIDATION.md) | How the config and state are checked against their schemas, with examples |

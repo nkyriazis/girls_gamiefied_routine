@@ -17,6 +17,7 @@ Stack: Fastify 5 + TypeScript + WebSockets (backend), React 19 + Vite + Framer M
 - Before committing, always check `git status` and `git diff`. Never `git add .`; add files by name. Split commits into logical chunks using `<type>(<scope>): <subject>` (types: feat, fix, docs, refactor, test, chore…; scopes: backend, frontend, shared, docker, config).
 - If the data model changes, update `shared/types.ts` **and** the matching JSON schema in `backend/*.schema.json` (state: `state.schema.json` and the store.ts migration too). Otherwise validation will reject the data.
 - `backend/data.json` and `backend/exercises.json` are git-ignored (#21): each install has its own, and the dev copy is local. A new install's defaults live in `backend/*.example.json`; change those to change what a fresh clone starts from, and never commit the real files again (`deploy-rpi.sh` refuses a release that touches them). Before checking out any commit or branch from before #21 (they still track the files), copy `backend/data.json` and `exercises.json` aside: the checkout overwrites the ignored copies, and coming back deletes them.
+- Names come from `GLOSSARY.md`: the code uses its dev names down to types, routes and stored data, and the screens its UI words. A new concept gets its entry there first; a word under _Avoid_ in code or on a screen is a bug, renamed with a migration, never kept behind an alias.
 
 ## Pull requests
 
