@@ -58,7 +58,9 @@ _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened 
 **Chore**: a job around the house a kid takes and reports done, paid when a parent confirms. UI: «δουλειά», 🧹.
 
 **Achievement**: something a kid did outside the app (ate her school lunch) that she reports, paid when a parent
-confirms. A kind of chore. UI: «επιτυχία», 🌟. _Avoid_: bonus, «Έξτρα», «δραστηριότητα».
+confirms. A kind of chore. UI: «επιτυχία», 🌟; she reports one with «Το πέτυχα!» («Ποιο παιδί το πέτυχε;»).
+«Επιτυχία» and «πέτυχα» mean only this: never a «Επιτυχία!» for something that went through.
+_Avoid_: bonus, «Έξτρα», «δραστηριότητα».
 
 ### Exercises
 
