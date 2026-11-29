@@ -13,7 +13,7 @@ function progressOf(user: User, run?: RoutineRunOnScreen): { label: string; done
 }
 
 // A kid: balance, and the routine they are doing right now. Tap to give or take stars.
-// «Τέλος» ends a running routine (#63): the kids' ✕'s close, so a waiting flow moves on, and her
+// Its button closes a running routine (#63): the kids' ✕'s close, so a waiting flow moves on, and her
 // lane on the kids' screens says a parent closed it. A finished one isn't offered: any kids'
 // screen closes it with its reward in a few seconds.
 export function KidCard({ user, run, onOpen }: { user: User; run?: RoutineRunOnScreen; onOpen: () => void }) {
@@ -35,7 +35,7 @@ export function KidCard({ user, run, onOpen }: { user: User; run?: RoutineRunOnS
             {/* Keyed on the run: an armed «Σίγουρα;» never carries over to a newer run */}
             {progress && run && !run.completedAt && (
                 <ConfirmButton key={run.id} className="p-btn danger p-kid-end"
-                    onConfirm={() => feedback.run(() => api.endRoutine(run.id), 'Η ρουτίνα έκλεισε')}>
+                    onConfirm={() => feedback.run(() => api.closeRoutine(run.id, 'parent'), 'Η ρουτίνα έκλεισε')}>
                     Τέλος
                 </ConfirmButton>
             )}

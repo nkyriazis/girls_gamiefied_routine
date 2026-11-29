@@ -646,8 +646,8 @@ export type ServerEvent =
   | { type: 'DEED_CONFIRMED'; payload: DeedEventPayload & { starsAwarded: number } }
   | { type: 'DEED_REJECTED'; payload: DeedEventPayload }
   | { type: 'DEED_EXPIRED'; payload: DeedEventPayload }
-  // A parent ended a kid's routine from /parent (#63): her lane on the kids' screens says so.
-  // Sent before the STATE without the run; kidRoutineId is the run's (as RoutineRun.kidRoutineId).
-  | { type: 'ROUTINE_ENDED_BY_PARENT'; payload: { runId: string; userId: string; kidRoutineId: string } };
+  // A parent closed a kid's routine from /parent (#63; GLOSSARY.md: Close): her lane on the kids' screens says
+  // so. Sent before the STATE without the run; kidRoutineId is the run's (as RoutineRun.kidRoutineId).
+  | { type: 'ROUTINE_CLOSED_BY_PARENT'; payload: { runId: string; userId: string; kidRoutineId: string } };
 
 export type ServerMessage = { type: 'STATE'; payload: AppState } | { type: 'HEARTBEAT' } | ServerEvent;

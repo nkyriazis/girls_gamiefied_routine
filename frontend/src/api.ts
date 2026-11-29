@@ -80,9 +80,9 @@ export const api = {
   // Running routines and flows: report what the kid did; the server moves them on.
   completeTask: (runId: string, taskId: string) =>
     post<{ success: boolean, starsAwarded: number }>(`/routine-runs/${runId}/tasks/${taskId}/complete`, {}, 'Failed to complete task'),
-  closeRoutine: (runId: string) => post(`/routine-runs/${runId}/close`, {}, 'Failed to close routine'),
-  // A parent's «Τέλος» on /parent (#63): the same close; the kids' screens hear it was a parent's
-  endRoutine: (runId: string) => post(`/routine-runs/${runId}/close`, { by: 'parent' }, 'Failed to end routine'),
+  // Close a routine (GLOSSARY.md: Close): the kids' ✕ or reward, or a parent from Σήμερα (#63), the same close;
+  // the kids' screens hear it was a parent's
+  closeRoutine: (runId: string, by?: 'parent') => post(`/routine-runs/${runId}/close`, by ? { by } : {}, 'Failed to close routine'),
   dismissAlarm: (runId: string, stepIndex: number) => post(`/flow-runs/${runId}/steps/${stepIndex}/dismiss`, {}, 'Failed to dismiss alarm'),
 
   // Stars and rewards

@@ -413,22 +413,23 @@ export function dismissAlarm(runId: string, stepIndex: number): boolean {
 }
 
 /**
- * A routine left the screen (reward shown, or the kid pressed ✕), or a parent ended it from
- * /parent («Τέλος», #63): the same close, and the kids' screens hear it was a parent's, so her
- * lane says so instead of just vanishing. Repeats are no-ops.
+ * Close a routine (GLOSSARY.md: Close): it leaves the screen (reward shown, or the kid pressed ✕), or a
+ * parent closes it from /parent (Σήμερα, #63): the same close, and the kids' screens hear it was a
+ * parent's, so her lane says so instead of just vanishing. Repeats are no-ops.
  */
 export function closeRoutine(runId: string, by: 'kid' | 'parent' = 'kid'): boolean {
   const run = store.transaction(() => {
     const [run] = runsOnScreen('id = ?', runId);
-    if (run) endRoutine(run, 'ROUTINE_CLOSED');
+    if (run) closeRun(run, 'ROUTINE_CLOSED');
     return run;
   });
-  if (run && by === 'parent' && !run.completedAt) sync.notify({ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId, userId: run.userId, kidRoutineId: run.kidRoutineId } });
+  if (run && by === 'parent' && !run.completedAt) sync.notify({ type: 'ROUTINE_CLOSED_BY_PARENT', payload: { runId, userId: run.userId, kidRoutineId: run.kidRoutineId } });
   return !!run;
 }
 
-// The run leaves the screen (its place goes); the run itself stays, as history.
-function endRoutine(run: RoutineRunOnScreen, logType: string): void {
+// The close itself, by the kid, a parent or the day's end: the run leaves the screen (its place goes) and
+// stays as history, and the flow waiting for it moves on.
+function closeRun(run: RoutineRunOnScreen, logType: string): void {
   store.routineRunPlaces.deleteWhere('id = ?', run.id);
   logAction(logType, { runId: run.id, userId: run.userId, finished: !!run.completedAt });
   if (run.flowRunId) childClosed(run.flowRunId);
@@ -445,7 +446,7 @@ export function closeStaleRoutines(userId?: string): number {
     const today = localDateStr(timezone);
     const runs = userId ? runsOnScreen('userId = ?', userId) : runsOnScreen();
     const stale = runs.filter(run => localDateStr(timezone, new Date(run.startedAt)) < today);
-    stale.forEach(run => endRoutine(run, 'ROUTINE_CLOSED_STALE'));
+    stale.forEach(run => closeRun(run, 'ROUTINE_CLOSED_STALE'));
     return stale.length;
   });
 }

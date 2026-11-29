@@ -415,7 +415,7 @@ server.post('/api/routine-runs/:runId/tasks/:taskId/complete', async (request, r
   return result.success ? result : reply.code(409).send(result);
 });
 
-// A parent's «Τέλος» on /parent sends { by: 'parent' } (#63): the same close, and her lane says so.
+// A parent's close on /parent (Σήμερα) sends { by: 'parent' } (#63): the same close, and her lane says so.
 server.post<{ Body: CloseBody }>('/api/routine-runs/:runId/close', {
   schema: { body: closeBody },
   preValidation: async (request) => { request.body ??= {}; }, // no body at all: the kids' close, as before
