@@ -17,7 +17,7 @@ import { ExerciseGame } from './ExerciseGame';
 import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
 import { help } from '../help/anchors';
-import { sound } from '../sound/sfx';
+import { sound, soundAllowed } from '../sound/sfx';
 import { HelpCover, HelpScreen } from '../help/HelpProvider';
 import { homeTour, routineTour } from './Dashboard.help';
 
@@ -74,7 +74,15 @@ export const Dashboard: React.FC = () => {
   // Daily Exercises Drawer State
   const [dailyExercisesOpen, setDailyExercisesOpen] = useState(false);
 
-  const [hasInteracted, setHasInteracted] = useState(false);
+  // The start overlay («Πάτα για να ξεκινήσουμε!») is the touch a page needs before it may make sound. Where
+  // the browser lets it sound at once (the kiosk's autoplay flag) there is none, so a page that reloaded
+  // itself for a new build (#147) is back as it was; null while the browser is asked
+  const [hasInteracted, setHasInteracted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void soundAllowed().then(allowed => { if (live) setHasInteracted(prev => prev || allowed); });
+    return () => { live = false; };
+  }, []);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
 
   // Count active chores (available, claimed, attempted) - filtered by category
@@ -218,7 +226,7 @@ export const Dashboard: React.FC = () => {
   return (
     <HelpScreen tour={tour}>
     <div className="dashboard">
-      {!hasInteracted && (
+      {hasInteracted === false && (
         <div className="interaction-overlay" {...sound('open')} onClick={() => setHasInteracted(true)}>
           <div className="start-btn">Πάτα για να ξεκινήσουμε!</div>
         </div>
