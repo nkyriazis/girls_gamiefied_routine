@@ -1,5 +1,5 @@
 // Where a fill-blank's taps go, as plain data (fillBlank.test.ts). No tap checks the sentence: only
-// «Έλεγχος Πρότασης» sends it, once it is full (#50 part 6).
+// «Έλεγχος ✓» sends it, once it is full (#50 part 6).
 
 /** The words in the gaps (null: empty) and the active gap: where the next word goes, or which word it replaces */
 export interface Blanks { gaps: (string | null)[]; active: number }

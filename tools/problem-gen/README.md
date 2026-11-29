@@ -333,7 +333,7 @@ even in long words), and a match to 4 pairs (`REVEAL_PAIRS`, the card's 4 lines 
 21 characters a line (`REVEAL_PAIR_MAX`, one line at 390×844). `revealTooLong()` says why an answer
 doesn't fit, for both generators and both audits; `match()` refuses a longer line (the family draws
 again) and throws on more than 4 pairs. The match screen fits fewer rows than the card: at 800×480 three
-rows already put «Έλεγχος Ζευγαριών» half off the screen, so the times tables ask for 3 pairs. The caps
+rows already put «Έλεγχος ✓» half off the screen, so the times tables ask for 3 pairs. The caps
 depend on the card's CSS (`.feedback-overlay.answer` in AssignmentPlayer.tsx): after a change to its font,
 padding or width, rerun reveal-fit.mjs and move them.
 

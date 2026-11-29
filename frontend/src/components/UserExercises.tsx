@@ -70,7 +70,7 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
       sfx('nope');
       const why = err instanceof ApiError ? err.message : '';
       const text = why.startsWith('No problems for this kid') ? 'Δεν υπάρχουν ακόμα προβλήματα για την τάξη σου.'
-        : why === 'No more extra problems today' ? 'Για σήμερα φτάνει! Αύριο κι άλλα.'
+        : why === 'No more extra problems today' ? 'Για σήμερα φτάνει! 🎉'
         : (Object.values(extraRefusals) as string[]).includes(why) ? why
         : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.';
       setRefusal(text);
@@ -88,7 +88,7 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
       {header ?? null}
       {daily.length > 0 && (
         <div className="ue-summary">
-          {completed === daily.length ? 'Τα σημερινά τελείωσαν! 🎉' : `Σήμερα: ${completed} από ${daily.length}`}
+          {completed === daily.length ? 'Όλα έτοιμα! 🎉' : `Σήμερα: ${completed} από ${daily.length}`}
         </div>
       )}
       <div className="assignment-list">
@@ -153,7 +153,7 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
                 <div className="assignment-icon">{l.icon ?? '📖'}</div>
                 <div className="assignment-info">
                   <h4>{l.title}</h4>
-                  <span className="assignment-meta">{l.subject}{l.chapter ? ` · κεφ. ${l.chapter}` : ''}</span>
+                  <span className="assignment-meta">{l.subject}{l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''}</span>
                 </div>
                 <div className="assignment-status lesson-status">{status}</div>
               </motion.button>

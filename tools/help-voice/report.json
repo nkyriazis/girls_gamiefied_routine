@@ -2,7 +2,7 @@
  {
   "say": "Γεια σου! Είμαι η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.",
   "where": [
-   "home-3/hello"
+   "home-4/hello"
   ],
   "id": "3ea1d5f8e3da",
   "ok": true,
@@ -33,7 +33,7 @@
  {
   "say": "Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.",
   "where": [
-   "home-3/home.clock"
+   "home-4/home.clock"
   ],
   "id": "81cc494f6809",
   "ok": true,
@@ -62,40 +62,41 @@
   "lufs": -16.8
  },
  {
-  "say": "Η δική σου γωνιά. Πάτα τη φωτογραφία σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.",
+  "say": "Η δική σου γωνιά. Πάτα τη φατσούλα σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.",
   "where": [
-   "home-3/home.kid"
+   "home-4/home.kid"
   ],
-  "id": "e96cbc1544af",
+  "id": "2197a02efa47",
   "ok": true,
   "takes": 3,
-  "seed": 3,
-  "heard": "Η δική σου γωνιά. Πάτα τη φωτογραφία σου. Βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και ταξοδεύεις σε ανταμοιβές.",
+  "tried": 3,
+  "seed": 2,
+  "heard": "Η δική σου γωνιά. Πάτα τη φατσούλα σου. Βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και ταξοδεύεις σε ανταμοιβές.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.9912,
-  "f0": 247,
-  "lively": 4.47,
-  "secs": 6.95,
-  "peak": 0.486,
-  "rate": 16.4,
-  "same_voice": 0.96,
-  "clip": "help-voice/e96cbc1544af.mp3",
-  "shipped_cer": 0.0,
-  "shipped_heard": "Η δική σου γωνιά. Πάτα τη φωτογραφία σου. Βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και ταξοδεύεις σε ανταμοιβές.",
-  "kb": 54.9,
+  "greek": 0.9917,
+  "f0": 269,
+  "lively": 5.53,
+  "secs": 7.22,
+  "peak": 0.608,
+  "rate": 15.5,
   "clean": {
-   "pesq": 3.86,
-   "stoi": 0.996,
-   "si_sdr": 28.2,
+   "pesq": 3.8,
+   "stoi": 0.99,
+   "si_sdr": 26.2,
    "outlier": false
   },
-  "lufs": -16.1
+  "same_voice": 0.948,
+  "clip": "help-voice/2197a02efa47.mp3",
+  "shipped_cer": 0.0225,
+  "shipped_heard": "Η δική σου γωνιά. Πάτα τη φατσούλα σου. Βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και ταξοδεύεις ανταμοιβές.",
+  "kb": 57.0,
+  "lufs": -16.2
  },
  {
   "say": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.",
   "where": [
-   "home-3/home.exercises"
+   "home-4/home.exercises"
   ],
   "id": "e2814f506bc6",
   "ok": true,
@@ -127,7 +128,7 @@
  {
   "say": "Δουλειές του σπιτιού! Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.",
   "where": [
-   "home-3/home.chores"
+   "home-4/home.chores"
   ],
   "id": "0cc5e478af19",
   "ok": true,
@@ -159,7 +160,7 @@
  {
   "say": "Επιτυχίες στο σχολείο και έξω! Πατάς «Το πέτυχα», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.",
   "where": [
-   "home-3/home.achievements"
+   "home-4/home.achievements"
   ],
   "id": "f1cb490edc68",
   "ok": true,
@@ -191,7 +192,7 @@
  {
   "say": "Παιχνίδι παρέας. Ερωτήσεις για όλα τα παιδιά μαζί, με τη σειρά, μπροστά στην οθόνη.",
   "where": [
-   "home-3/home.game"
+   "home-4/home.game"
   ],
   "id": "a3bda84a091b",
   "ok": true,
@@ -223,7 +224,7 @@
  {
   "say": "Είμαι πάντα εδώ. Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω.",
   "where": [
-   "home-3/help.owl",
+   "home-4/help.owl",
    "routine-2/help.owl"
   ],
   "id": "f466331271b8",
@@ -1580,7 +1581,7 @@
    "exercise-multiple-choice/answer.options",
    "exercise-multiple-choice/answer.options",
    "exercise-show/answer.options",
-   "game-multiple-choice/answer.options"
+   "game-multiple-choice-2/answer.options"
   ],
   "id": "5850aa246aee",
   "ok": true,
@@ -1653,7 +1654,7 @@
   "lufs": -16.2
  },
  {
-  "say": "Έξοδος. Θες να σταματήσεις; Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
+  "say": "Κλείσιμο. Θες να σταματήσεις; Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
   "where": [
    "exercise-multiple-choice/exercise.exit",
    "exercise-multiple-choice/exercise.exit",
@@ -1674,30 +1675,31 @@
    "exercise-show/exercise.exit",
    "exercise-show/exercise.exit"
   ],
-  "id": "63b2aa761be3",
+  "id": "d6cf68a88f37",
   "ok": true,
   "takes": 3,
-  "seed": 2,
-  "heard": "Έξοδος. Θες να σταματήσεις. Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
+  "tried": 3,
+  "seed": 3,
+  "heard": "Κλείσιμο. Θες να σταματήσεις, πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.9941,
-  "f0": 293,
-  "lively": 7.15,
+  "greek": 0.9937,
+  "f0": 254,
+  "lively": 5.63,
   "secs": 4.9,
-  "peak": 0.613,
-  "rate": 14.9,
-  "same_voice": 0.941,
-  "clip": "help-voice/63b2aa761be3.mp3",
-  "shipped_cer": 0.0,
-  "shipped_heard": "Έξοδος. Θες να σταματήσεις. Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
-  "kb": 38.8,
+  "peak": 0.575,
+  "rate": 15.3,
   "clean": {
-   "pesq": 3.87,
-   "stoi": 0.992,
-   "si_sdr": 21.3,
+   "pesq": 3.93,
+   "stoi": 0.988,
+   "si_sdr": 29.8,
    "outlier": false
   },
+  "same_voice": 0.948,
+  "clip": "help-voice/d6cf68a88f37.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Κλείσιμο. Θες να σταματήσεις, πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.",
+  "kb": 38.8,
   "lufs": -16.1
  },
  {
@@ -1743,7 +1745,7 @@
    "exercise-true-false/answer.truefalse",
    "exercise-true-false/answer.truefalse",
    "exercise-show/answer.truefalse",
-   "game-true-false/answer.truefalse"
+   "game-true-false-2/answer.truefalse"
   ],
   "id": "bafc68f819d5",
   "ok": true,
@@ -1777,7 +1779,7 @@
    "exercise-match-pairs/answer.match-left",
    "exercise-match-pairs/answer.match-left",
    "exercise-show/answer.match-left",
-   "game-match-pairs/answer.match-left"
+   "game-match-pairs-2/answer.match-left"
   ],
   "id": "93a494f151f0",
   "ok": true,
@@ -1811,7 +1813,7 @@
    "exercise-match-pairs/answer.match-right",
    "exercise-match-pairs/answer.match-right",
    "exercise-show/answer.match-right",
-   "game-match-pairs/answer.match-right"
+   "game-match-pairs-2/answer.match-right"
   ],
   "id": "5f29c819cb25",
   "ok": true,
@@ -1846,7 +1848,7 @@
    "exercise-match-pairs/answer.match-check",
    "exercise-match-pairs/answer.match-check",
    "exercise-show/answer.match-check",
-   "game-match-pairs/answer.match-check"
+   "game-match-pairs-2/answer.match-check"
   ],
   "id": "b5e2ea1ef792",
   "ok": true,
@@ -1881,7 +1883,7 @@
    "exercise-ordering/answer.order",
    "exercise-ordering/answer.order",
    "exercise-show/answer.order",
-   "game-ordering/answer.order"
+   "game-ordering-2/answer.order"
   ],
   "id": "c9b60acc8f7c",
   "ok": true,
@@ -1916,7 +1918,7 @@
    "exercise-ordering/answer.order-submit",
    "exercise-ordering/answer.order-submit",
    "exercise-show/answer.order-submit",
-   "game-ordering/answer.order-submit"
+   "game-ordering-2/answer.order-submit"
   ],
   "id": "407dea5fe86e",
   "ok": true,
@@ -1951,7 +1953,7 @@
    "exercise-fill-blank/answer.blank",
    "exercise-fill-blank/answer.blank",
    "exercise-show/answer.blank",
-   "game-fill-blank/answer.blank"
+   "game-fill-blank-2/answer.blank"
   ],
   "id": "4e35e331b6e5",
   "ok": true,
@@ -1985,7 +1987,7 @@
    "exercise-fill-blank/answer.words",
    "exercise-fill-blank/answer.words",
    "exercise-show/answer.words",
-   "game-fill-blank/answer.words"
+   "game-fill-blank-2/answer.words"
   ],
   "id": "27bf34a8d79b",
   "ok": true,
@@ -2019,7 +2021,7 @@
    "exercise-fill-blank/answer.blank-check",
    "exercise-fill-blank/answer.blank-check",
    "exercise-show/answer.blank-check",
-   "game-fill-blank/answer.blank-check"
+   "game-fill-blank-2/answer.blank-check"
   ],
   "id": "be1f450cfd5a",
   "ok": true,
@@ -2054,7 +2056,7 @@
    "exercise-number-input/answer.number",
    "exercise-number-input/answer.number",
    "exercise-show/answer.number",
-   "game-number-input/answer.number"
+   "game-number-input-2/answer.number"
   ],
   "id": "5240b21d60a8",
   "ok": true,
@@ -2088,7 +2090,7 @@
    "exercise-number-input/answer.numpad",
    "exercise-number-input/answer.numpad",
    "exercise-show/answer.numpad",
-   "game-number-input/answer.numpad"
+   "game-number-input-2/answer.numpad"
   ],
   "id": "97d6efd611d9",
   "ok": true,
@@ -3044,13 +3046,13 @@
  {
   "say": "Ποιο παιδί παίζει; Φωτίζεται το παιδί που απαντάει τώρα. Παίζετε με τη σειρά.",
   "where": [
-   "game-question/game.turn",
-   "game-multiple-choice/game.turn",
-   "game-true-false/game.turn",
-   "game-match-pairs/game.turn",
-   "game-ordering/game.turn",
-   "game-fill-blank/game.turn",
-   "game-number-input/game.turn"
+   "game-question-2/game.turn",
+   "game-multiple-choice-2/game.turn",
+   "game-true-false-2/game.turn",
+   "game-match-pairs-2/game.turn",
+   "game-ordering-2/game.turn",
+   "game-fill-blank-2/game.turn",
+   "game-number-input-2/game.turn"
   ],
   "id": "e1f029ed6125",
   "ok": true,
@@ -3082,13 +3084,13 @@
  {
   "say": "Γύροι. Σε ποιο γύρο και σε ποια ερώτηση είστε.",
   "where": [
-   "game-question/game.progress",
-   "game-multiple-choice/game.progress",
-   "game-true-false/game.progress",
-   "game-match-pairs/game.progress",
-   "game-ordering/game.progress",
-   "game-fill-blank/game.progress",
-   "game-number-input/game.progress"
+   "game-question-2/game.progress",
+   "game-multiple-choice-2/game.progress",
+   "game-true-false-2/game.progress",
+   "game-match-pairs-2/game.progress",
+   "game-ordering-2/game.progress",
+   "game-fill-blank-2/game.progress",
+   "game-number-input-2/game.progress"
   ],
   "id": "b7fb4a56393d",
   "ok": true,
@@ -3120,13 +3122,13 @@
  {
   "say": "Η ερώτηση. Διάβασέ την προσεκτικά.",
   "where": [
-   "game-question/game.question",
-   "game-multiple-choice/game.question",
-   "game-true-false/game.question",
-   "game-match-pairs/game.question",
-   "game-ordering/game.question",
-   "game-fill-blank/game.question",
-   "game-number-input/game.question"
+   "game-question-2/game.question",
+   "game-multiple-choice-2/game.question",
+   "game-true-false-2/game.question",
+   "game-match-pairs-2/game.question",
+   "game-ordering-2/game.question",
+   "game-fill-blank-2/game.question",
+   "game-number-input-2/game.question"
   ],
   "id": "5eefa7611b66",
   "ok": true,
@@ -3157,13 +3159,13 @@
  {
   "say": "Η απάντηση. Εδώ απαντάει το παιδί που έχει σειρά. Σωστή απάντηση, αστέρια!",
   "where": [
-   "game-question/game.answer",
-   "game-multiple-choice/game.answer",
-   "game-true-false/game.answer",
-   "game-match-pairs/game.answer",
-   "game-ordering/game.answer",
-   "game-fill-blank/game.answer",
-   "game-number-input/game.answer"
+   "game-question-2/game.answer",
+   "game-multiple-choice-2/game.answer",
+   "game-true-false-2/game.answer",
+   "game-match-pairs-2/game.answer",
+   "game-ordering-2/game.answer",
+   "game-fill-blank-2/game.answer",
+   "game-number-input-2/game.answer"
   ],
   "id": "856e3a841a84",
   "ok": true,
@@ -3193,42 +3195,42 @@
   "lufs": -16.4
  },
  {
-  "say": "Έξοδος. Με την Έξοδο σταματάει το παιχνίδι για όλα τα παιδιά.",
+  "say": "Κλείσιμο. Με το Χ σταματάει το παιχνίδι για όλα τα παιδιά.",
   "where": [
-   "game-question/game.exit",
-   "game-multiple-choice/game.exit",
-   "game-true-false/game.exit",
-   "game-match-pairs/game.exit",
-   "game-ordering/game.exit",
-   "game-fill-blank/game.exit",
-   "game-number-input/game.exit"
+   "game-question-2/game.exit",
+   "game-multiple-choice-2/game.exit",
+   "game-true-false-2/game.exit",
+   "game-match-pairs-2/game.exit",
+   "game-ordering-2/game.exit",
+   "game-fill-blank-2/game.exit",
+   "game-number-input-2/game.exit"
   ],
-  "id": "4b36a02cd290",
+  "id": "f5fa70017cc2",
   "ok": true,
   "takes": 3,
-  "tried": 6,
-  "seed": 4,
-  "heard": "Έξοδος. Με την έξοδο σταματάει το παιχνίδι για όλα τα παιδιά.",
+  "tried": 3,
+  "seed": 2,
+  "heard": "Κλείσιμο. Με το Χ σταματάει το παιχνίδι για όλα τα παιδιά.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.9961,
-  "f0": 267,
-  "lively": 5.64,
-  "secs": 3.94,
-  "peak": 0.543,
-  "rate": 15.5,
+  "greek": 0.9976,
+  "f0": 274,
+  "lively": 6.1,
+  "secs": 3.83,
+  "peak": 0.491,
+  "rate": 15.2,
   "clean": {
-   "pesq": 3.91,
-   "stoi": 0.99,
-   "si_sdr": 29.1,
+   "pesq": 3.95,
+   "stoi": 0.987,
+   "si_sdr": 30.0,
    "outlier": false
   },
-  "same_voice": 0.938,
-  "clip": "help-voice/4b36a02cd290.mp3",
+  "same_voice": 0.932,
+  "clip": "help-voice/f5fa70017cc2.mp3",
   "shipped_cer": 0.0,
-  "shipped_heard": "Έξοδος. Με την έξοδο σταματάει το παιχνίδι για όλα τα παιδιά.",
-  "kb": 31.3,
-  "lufs": -16.1
+  "shipped_heard": "Κλείσιμο. Με το Χ σταματάει το παιχνίδι για όλα τα παιδιά.",
+  "kb": 30.5,
+  "lufs": -16.2
  },
  {
   "say": "Τα αποτελέσματα. Πόσα αστέρια κέρδισε κάθε παιδί. Μπαίνουν κατευθείαν στα αστέρια σας!",

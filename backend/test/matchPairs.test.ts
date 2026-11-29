@@ -44,7 +44,7 @@ const seven: MatchPairsExercise = {
 type Tap = ['L' | 'R', number];
 const play = (m: Matching, ...taps: Tap[]) => taps.reduce((s, [side, i]) => (side === 'L' ? tapLeft(s, i) : tapRight(s, i)), m);
 
-test('matching the last pair completes it and nothing more: only «Έλεγχος Ζευγαριών» sends it', () => {
+test('matching the last pair completes it and nothing more: only «Έλεγχος ✓» sends it', () => {
   const m = play(emptyMatching(), ['L', 0], ['R', 0], ['L', 1], ['R', 1], ['L', 2], ['R', 2]);
   assert.deepEqual(m, { pairs: [{ left: 0, right: 0 }, { left: 1, right: 1 }, { left: 2, right: 2 }], selected: null });
   assert.ok(isComplete(m, 3));

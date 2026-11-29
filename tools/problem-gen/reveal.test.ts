@@ -45,7 +45,7 @@ test('anything else: up to REVEAL_MAX characters, an ordering with its no-break 
   assert.equal(revealTooLong(order(27)), null);
 });
 
-test('the times tables ask for 3 pairs: a fourth row would push «Έλεγχος Ζευγαριών» off 800×480', () => {
+test('the times tables ask for 3 pairs: a fourth row would push «Έλεγχος ✓» off 800×480', () => {
   for (const id of ['tables-match-a', 'tables-match-b']) {
     const f = G3_MATHS.find(x => x.id === id)!;
     const r = rng(hash(`g3-math:${id}`));

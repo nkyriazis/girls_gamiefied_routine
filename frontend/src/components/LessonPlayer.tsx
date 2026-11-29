@@ -538,7 +538,7 @@ function render(exercise: Exercise, onAnswer: (a: unknown) => void, disabled: bo
   }
 }
 
-/** Cards into two boxes: each card has a button for each box; «Έλεγχος» once every card has one */
+/** Cards into two boxes: each card has a button for each box; «Έλεγχος ✓» once every card has one */
 const Sort: React.FC<{ q: Extract<LessonQuestion, { type: 'sort' }>; disabled: boolean; onAnswer: (a: number[]) => void }> = ({ q, disabled, onAnswer }) => {
   const [placed, setPlaced] = useState<(0 | 1 | null)[]>(() => q.items.map(() => null));
   const set = (i: number, b: 0 | 1) => setPlaced(p => p.map((x, j) => (j === i ? (x === b ? null : b) : x)));
@@ -552,7 +552,7 @@ const Sort: React.FC<{ q: Extract<LessonQuestion, { type: 'sort' }>; disabled: b
           <button type="button" className={`lp-sort-bin ${placed[i] === 1 ? 'on' : ''}`} {...sound('place')} disabled={disabled} onClick={() => set(i, 1)}>▶</button>
         </div>
       ))}
-      <button type="button" className="fb-check lp-check" disabled={disabled || placed.some(p => p === null)} onClick={() => onAnswer(placed as number[])}>Έλεγχος</button>
+      <button type="button" className="fb-check lp-check" disabled={disabled || placed.some(p => p === null)} onClick={() => onAnswer(placed as number[])}>Έλεγχος ✓</button>
     </div>
   );
 };

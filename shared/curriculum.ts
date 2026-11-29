@@ -306,9 +306,9 @@ export function chaptersAhead(grade: CurriculumGrade, subject: Subject, position
   };
 }
 
-/** «κεφ. 12» (maths), «ενότητα 2, μάθημα 3» or «ενότητα 1, Λεξιλόγιο» (language): a place in a word or two. */
+/** «κεφάλαιο 12» (maths), «ενότητα 2, μάθημα 3» or «ενότητα 1, Λεξιλόγιο» (language): a place in a word or two. */
 export function placeLabel(subject: Subject, id: string): string {
-  if (subject === 'maths') return `κεφ. ${id}`;
+  if (subject === 'maths') return `κεφάλαιο ${id}`;
   const [unit, n] = id.split('.');
   return `ενότητα ${unit}, ${n === '0' ? 'Λεξιλόγιο' : `μάθημα ${n}`}`;
 }

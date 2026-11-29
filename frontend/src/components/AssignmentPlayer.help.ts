@@ -26,13 +26,13 @@ export const exerciseTour = (userId: string, type: Exercise['type'], rung: Forgi
     ...(stuck ? [SHOW] : []),
   ],
   intro: {
-    id: `exercise-${rung}`,
+    id: `exercise-${rung}-2`, // a new edition whenever a step's words change (#146: the ✕ is «Κλείσιμο»)
     steps: [
       { el: 'exercise.stars', title: 'Το έπαθλο', text: 'Τόσα αστέρια κερδίζεις αν απαντήσεις σωστά με την πρώτη.', side: 'bottom' },
     ],
     after: [
       { el: 'exercise.answer', ...MISTAKES[rung], side: 'left' },
-      { el: 'exercise.exit', title: 'Έξοδος', text: 'Θες να σταματήσεις; Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.', side: 'bottom' },
+      { el: 'exercise.exit', title: 'Κλείσιμο', text: 'Θες να σταματήσεις; Πάτα εδώ. Η άσκηση σε περιμένει για αργότερα.', side: 'bottom' },
     ],
   },
 });

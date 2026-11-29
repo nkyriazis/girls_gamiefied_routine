@@ -5,13 +5,13 @@ import type { HelpStep, Tour } from '../help/tour';
 const OWL: HelpStep = { el: 'help.owl', title: 'Είμαι πάντα εδώ', text: 'Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω.' };
 
 // A new edition whenever a step's words change, so the owl offers it again (#146: «Επιτυχίες»; the group game's
-// questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»)
+// questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»; a kid's picture is her «φατσούλα»)
 export const homeTour = (): Tour => ({
-  id: 'home-3',
+  id: 'home-4',
   steps: [
     { id: 'hello', title: 'Γεια σου! 🦉', text: 'Είμαι η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.' },
     { el: 'home.clock', title: 'Η ώρα', text: 'Η ώρα και η μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.', say: 'Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.' },
-    { el: 'home.kid', title: 'Η δική σου γωνιά', text: 'Πάτα τη φωτογραφία σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.', side: 'top', demo: 'tap' },
+    { el: 'home.kid', title: 'Η δική σου γωνιά', text: 'Πάτα τη φατσούλα σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.', side: 'top', demo: 'tap' },
     { el: 'home.exercises', title: 'Ασκήσεις της ημέρας', text: 'Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.', side: 'left' },
     // The two side buttons say the pay rule alike (GLOSSARY.md: a parent confirms both), each with its drawer's own words
     { el: 'home.chores', title: 'Δουλειές', text: 'Δουλειές του σπιτιού. Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.', side: 'left', say: 'Δουλειές του σπιτιού! Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.' },

@@ -29,7 +29,7 @@
 // problems'), which is why the Greek words are checked in the term's own files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { codeTexts, cssNames, formsIn, parseGlossary, stemIn, nameSays } from './glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, parseSmallWords, smallWordIn, stemIn, nameSays } from './glossary.mjs';
 
 // Paths are the repo's (frontend/src/…); in the dev container the frontend is /app and the repo's other
 // folders are mounted beside it (docker-compose.dev.yml), so frontend/ is this script's parent wherever it runs
@@ -259,6 +259,29 @@ const ENFORCED = [
   },
 ];
 
+// The small words (#146 slice 6): GLOSSARY.md's table «Words on the kids' screens». Every item of its Avoid column
+// (a row added there is checked here) is in no string a screen shows (STRINGS), the kids', the parents' or the
+// owl's, in any of its forms; except where SMALL_AVOID_IN gives an item its own places, because the word is right
+// elsewhere: «εικονίδιο» is a reward's or a task's icon, only a kid's picture is her «φατσούλα»; «Τέλος» and
+// «Κλείσιμο» are avoided only on Σήμερα's button that closes a kid's routine (the group game ends on «Τέλος», the
+// ✕'s word is «Κλείσιμο»). The Parent's «γονέας» (its _Avoid_) is checked the same way, by the stem of its own
+// forms (γονέας, γονέα): «γονείς» is γονιός's plural too.
+const KID_PICTURE = [
+  'frontend/src/components/parent/settings/KidsEditor.tsx', { file: 'frontend/src/components/Dashboard.help.ts', parts: ['home.kid'] },
+];
+const CLOSE_ROUTINE = ['frontend/src/components/parent/today/KidCard.tsx'];
+const SMALL_AVOID_IN = { 'εικονίδιο': KID_PICTURE, 'Τέλος': CLOSE_ROUTINE, 'Κλείσιμο': CLOSE_ROUTINE };
+const SMALL_TERMS = { Parent: { 'γονέας': 'γονεα' } };
+// What the Say column asks for, where a string could say it otherwise: a string that starts like the word is
+// the word itself (no «Έλεγχος Σειράς», no «Για σήμερα φτάνει! Αύριο κι άλλα.»), and «Αφαίρεση» on the parents'
+// page is the stars' (StarsSheet), never a delete. The owl may name the button in a sentence or a title
+// («πάτα Έλεγχος»), so its tour files (*.help.ts) are left out of the first rule.
+const SMALL_SAY = [
+  { say: 'Έλεγχος ✓', starts: /^Έλεγχος(?![\p{L}])/u, notIn: /\.help\.ts$/ },
+  { say: 'Για σήμερα φτάνει! 🎉', starts: /^Για σήμερα φτάνει/u },
+  { say: 'Αφαίρεση', only: /^frontend\/src\/components\/parent\//, allowed: ['frontend/src/components/parent/today/StarsSheet.tsx'] },
+];
+
 // Where the code is, and what may name the old words: the migrations that rename them
 const CODE = ['frontend/src', 'shared', 'backend/src', 'backend/test'];
 const DATA = ['backend/data.schema.json', 'backend/exercises.schema.json', 'backend/state.schema.json', 'backend/data.example.json', 'backend/exercises.example.json',
@@ -298,9 +321,23 @@ for (const p of [glossaryFile, ...CODE.map(abs)]) {
     process.exit(1);
   }
 }
-const glossary = parseGlossary(fs.readFileSync(glossaryFile, 'utf8'));
+const glossaryText = fs.readFileSync(glossaryFile, 'utf8');
+const glossary = parseGlossary(glossaryText);
 
 const problems = [];
+// The small words: each Avoid item with the places it is checked in (null: every string a screen shows)
+const smallRows = parseSmallWords(glossaryText);
+if (!smallRows.length) problems.push("GLOSSARY.md has no table «Words on the kids' screens»: check-glossary reads its small words there");
+const smallAvoid = smallRows.flatMap(r => r.avoid.map(word => ({ word, meaning: r.meaning, places: SMALL_AVOID_IN[word] ? placesOf(SMALL_AVOID_IN[word]) : null })));
+for (const [term, words] of Object.entries(SMALL_TERMS)) {
+  for (const [word, given] of Object.entries(words)) {
+    if (!glossary.get(term)?.avoid.some(a => a.greek && a.word === word)) problems.push(`${term}: «${word}» is not one of its _Avoid_ words, which SMALL_TERMS checks`);
+    else smallAvoid.push({ word, given, meaning: term, places: null });
+  }
+}
+for (const word of Object.keys(SMALL_AVOID_IN)) if (!smallAvoid.some(a => a.word === word)) problems.push(`SMALL_AVOID_IN names «${word}», which is no Avoid item of the small words`);
+for (const { say } of SMALL_SAY) if (!smallRows.some(r => r.say.includes(say))) problems.push(`SMALL_SAY names «${say}», which no row of the small words says`);
+for (const a of smallAvoid) for (const f of a.places ? a.places.keys() : []) if (!fs.existsSync(abs(f))) problems.push(`small words: ${f} is in «${a.word}»'s places but not here`);
 const rules = ENFORCED.map(rule => {
   const entry = glossary.get(rule.term);
   if (!entry) {
@@ -350,7 +387,7 @@ const SKIP = [/^frontend\/src\/help\/voice\//];
 
 let texts = 0;
 // The parts of a file some term's scope names, and those seen in it (a part gone from the file is a problem)
-const partsIn = rel => [...new Set(rules.flatMap(r => r.places.flatMap(m => m.get(rel) ?? [])))];
+const partsIn = rel => [...new Set([...rules.flatMap(r => r.places), ...smallAvoid.map(a => a.places).filter(Boolean)].flatMap(m => m.get(rel) ?? []))];
 // Each text: where it is, what it is (an identifier, a key or a string), its text, and the part it is in
 function* textsOf(rel) {
   const src = fs.readFileSync(abs(rel), 'utf8');
@@ -391,6 +428,17 @@ for (const rel of files) {
   const onScreen = STRINGS.some(d => rel.startsWith(`${d}/`));
   for (const { line, kind, text, part } of textsOf(rel)) {
     texts++;
+    if (kind === 'string' && onScreen) {
+      for (const a of smallAvoid) {
+        if (!inPlaces(a.places, rel, part)) continue;
+        for (const w of smallWordIn(text, a.word, a.given)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}»: small words (${a.meaning}), _Avoid_ «${a.word}»`);
+      }
+      const t = text.trim();
+      for (const r of SMALL_SAY) {
+        if (r.starts && !(r.notIn?.test(rel)) && r.starts.test(t) && t !== r.say) problems.push(`${rel}:${line} «${t.slice(0, 60)}»: small words, say «${r.say}» as it is`);
+        if (r.only?.test(rel) && !r.allowed.includes(rel) && formsIn(t, r.say).length) problems.push(`${rel}:${line} «${t.slice(0, 60)}» says «${r.say}», which is only for stars: say «Διαγραφή»`);
+      }
+    }
     for (const rule of rules) {
       const parts = rule.scope.get(rel);
       const inScope = parts === null || (parts !== undefined && part !== undefined && parts.includes(part));
@@ -429,4 +477,4 @@ if (problems.length) {
   process.exit(1);
 }
 const enforced = rules.map(r => `${r.term} (${[...r.english, ...r.greek.map(w => `«${w}»`), ...Object.keys(r.uses ?? {})].join(', ')})`).join('; ');
-console.log(`check-glossary: ${texts} names and texts in ${files.length} files follow the glossary: ${enforced}`);
+console.log(`check-glossary: ${texts} names and texts in ${files.length} files follow the glossary: ${enforced}; small words (${smallAvoid.map(a => `«${a.word}»`).join(', ')})`);

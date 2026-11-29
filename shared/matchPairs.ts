@@ -1,6 +1,6 @@
 // A match-pairs on the kids' screen, as plain data (#86): where her taps go, what the screen sends, and
 // the order of its right column. MatchPairsRenderer holds a Matching; no tap checks it, only «Έλεγχος
-// Ζευγαριών» sends it, once every item is matched. backend/test/matchPairs.test.ts holds it against the
+// ✓» sends it, once every item is matched. backend/test/matchPairs.test.ts holds it against the
 // server's checkExerciseAnswer and every shipped match-pairs.
 import type { MatchPairsExercise } from './types';
 import { shuffle } from './shuffle';

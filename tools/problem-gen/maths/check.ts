@@ -342,7 +342,7 @@ export const REVEAL_MAX = 120;
 export const REVEAL_PAIR_MAX = 21;
 /**
  * A match's pairs: the held card shows 4 lines at 800×480 before it scrolls. That is the card's limit; the
- * match screen's own is tighter: at 800×480 three rows already put «Έλεγχος Ζευγαριών» half off the
+ * match screen's own is tighter: at 800×480 three rows already put «Έλεγχος ✓» half off the
  * screen, so the families ask for 3 (g3.ts tables-match-a, -b).
  */
 export const REVEAL_PAIRS = 4;

@@ -94,7 +94,7 @@ export const G3_MATHS: MathsFamily[] = [
       const t = r.pick([2, 3, 4, 5, 10]);
       const ks = r.sample([2, 3, 4, 5, 6, 7, 8, 9, 10], 4);
       const pairs = ks.map((k): [string, string] => (r.chance(0.5) ? [`${t} × ${k}`, fmt(t * k)] : [`${k} × ${t}`, fmt(t * k)]));
-      // Three pairs: a fourth row would put «Έλεγχος Ζευγαριών» off the 800×480 screen (#72). It draws
+      // Three pairs: a fourth row would put «Έλεγχος ✓» off the 800×480 screen (#72). It draws
       // four, as it did when match() cut them to three, so the pool stays as it was.
       return match(`Προπαίδεια του ${t}`, 'Σύνδεσε κάθε πολλαπλασιασμό με το αποτέλεσμά του.', pairs.slice(0, 3));
     },
@@ -105,7 +105,7 @@ export const G3_MATHS: MathsFamily[] = [
       const t = r.pick([6, 7, 8, 9]);
       const ks = r.sample([2, 3, 4, 5, 6, 7, 8, 9, 10], 4);
       const pairs = ks.map((k): [string, string] => (r.chance(0.5) ? [`${t} × ${k}`, fmt(t * k)] : [`${k} × ${t}`, fmt(t * k)]));
-      // Three pairs: a fourth row would put «Έλεγχος Ζευγαριών» off the 800×480 screen (#72). It draws
+      // Three pairs: a fourth row would put «Έλεγχος ✓» off the 800×480 screen (#72). It draws
       // four, as it did when match() cut them to three, so the pool stays as it was.
       return match(`Προπαίδεια του ${t}`, 'Σύνδεσε κάθε πολλαπλασιασμό με το αποτέλεσμά του.', pairs.slice(0, 3));
     },
