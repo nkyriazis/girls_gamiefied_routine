@@ -17,5 +17,6 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w $IMAGE sh -euc '
   for p in $(seq "$2" "$3"); do
     pdftoppm -f "$p" -l "$p" -r 150 -png -singlefile "$1" "$4/page-$p"
     pdftotext -f "$p" -l "$p" -layout "$1" "$4/page-$p.txt"
+    mkdir -p "$4/pages-text"; pdftotext -f "$p" -l "$p" "$1" "$4/pages-text/page-$p.txt"  # as the checks read it
     echo "$4/page-$p.png  $4/page-$p.txt"
   done' sh "$pdf" "$first" "$last" "$out"
