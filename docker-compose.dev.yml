@@ -17,6 +17,9 @@ services:
     volumes:
       - ./frontend:/app
       - ./shared:/shared
+      # Read by the lint's glossary check (frontend/scripts/check-glossary.mjs, #146)
+      - ./GLOSSARY.md:/GLOSSARY.md:ro
+      - ./backend:/backend:ro
     ports:
       - "5173:5173"
     command: sh -c "if [ ! -d node_modules ]; then npm install; fi && npm run dev -- --host"
