@@ -51,7 +51,9 @@ and first in every image build.
 1. Once: create a GitHub token, see [GITHUB_TOKEN.md](GITHUB_TOKEN.md).
 2. On the development machine: `./build.sh` (Windows: `build.ps1`) starts the image build on GitHub Actions. It runs the
    Checks first; if one fails, nothing is built. The images are multi-arch, tagged `:latest` and
-   `:sha-<first 7 of the commit>`, so an older build can be pulled back by its commit.
+   `:sha-<first 7 of the commit>`, so an older build can be pulled back by its commit. Roll the backend and the
+   frontend back to the same tag: with two builds the pages hold their last screen for 2 minutes, then show what
+   their bundle may not fit (#147).
 3. On the Pi, in its checkout: `./deploy-rpi.sh`. It backs up the data, pulls the code and the images
    (`docker-compose.release.yml`) and restarts. The kiosks and the parents' phones then reload themselves into the
    new release (#147); only the release that brought that needs one reload by hand.
