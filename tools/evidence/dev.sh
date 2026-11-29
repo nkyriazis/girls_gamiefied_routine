@@ -7,7 +7,7 @@
 #   dev.sh stars u1 100 u2 20        set balances, clear their pending gifts and rewards
 #   dev.sh game u1,u2 math-mc-1,lang-tf-1  a group game running with these questions, one round, alone
 #   dev.sh history 120 | undo        purchases and gifts decided 31-120 days ago (ids cafe0000-…), or remove them
-#   dev.sh chore u1 chore-dishes [available|claimed|attempted]  a chore (or achievement) in that state, attempted by default (ids c4073000-…); chore undo
+#   dev.sh deed u1 chore-dishes [available|claimed|attempted]  a deed (chore or achievement) in that state, attempted by default (ids c4073000-…); deed undo
 # Dev stack only: never against piserve.
 set -e
 repo=$(cd "$(dirname "$0")/../.." && pwd)
