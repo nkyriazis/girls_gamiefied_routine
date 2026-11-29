@@ -1,17 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppState, ServerMessage } from '@shared/types';
 import { GameContext, type EventListener } from './GameContext';
+import { decide, fetchServed, pageBuild, reloadedFor, reloadFor } from './build';
 
 // The server is the source of truth. It sends the whole AppState on connect and
 // after every change; we replace ours with it. Reconnecting (after a network
 // drop or a server restart) needs nothing extra: the server sends the state on
 // connect. Events are one-off effects, delivered to listeners added with
 // subscribe().
+//
+// Only a STATE from this page's own build is rendered (#147, build.ts): one from another build (a release
+// landed) is held, the last screen stays, and the page reloads as soon as nginx serves that build, asked
+// at every STATE and every CHECK_MS meanwhile. Events are dropped while a STATE is held.
 
 const RECONNECT_DELAY_MS = 3000;
 // The server sends at least a heartbeat every 10 s. Silence for longer means
 // the link is dead (e.g. Wi-Fi dropped without closing the socket): reconnect.
 const STALE_MS = 25000;
+// While a STATE from another build is held: how often nginx is asked what it serves
+const CHECK_MS = 5000;
 
 const EMPTY_STATE: AppState = {
     build: 'dev',
@@ -55,6 +62,39 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         let staleTimer: ReturnType<typeof setTimeout> | undefined;
 
+        const mine = pageBuild();
+        let held: AppState | null = null; // the latest STATE from another build
+        let checkTimer: ReturnType<typeof setTimeout> | undefined;
+        let checking = false;
+        let reloading = false;
+
+        const apply = (payload: AppState) => {
+            held = null;
+            clearTimeout(checkTimer);
+            setState(payload);
+            setHasState(true);
+        };
+        // Asks nginx what it serves, then applies, reloads or keeps holding the latest STATE held
+        const check = async () => {
+            if (checking || reloading) return;
+            checking = true;
+            clearTimeout(checkTimer);
+            const served = await fetchServed();
+            checking = false;
+            if (!held || stopped) return;
+            const verdict = decide({ mine, server: held.build, served, reloadedFor: reloadedFor() });
+            if (verdict === 'reload') {
+                reloading = true;
+                if (await reloadFor(held.build)) return;
+                reloading = false; // this tab can't remember a reload (no sessionStorage): applies as before
+                apply(held);
+            } else if (verdict === 'apply') {
+                apply(held);
+            } else {
+                checkTimer = setTimeout(check, CHECK_MS);
+            }
+        };
+
         const connect = () => {
             socket = new WebSocket(url);
             const lost = () => {
@@ -77,9 +117,13 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 alive();
                 const message: ServerMessage = JSON.parse(data);
                 if (message.type === 'STATE') {
-                    setState(message.payload);
-                    setHasState(true);
-                } else if (message.type !== 'HEARTBEAT') {
+                    if (decide({ mine, server: message.payload.build, served: undefined, reloadedFor: null }) === 'apply') {
+                        apply(message.payload);
+                    } else {
+                        held = message.payload;
+                        void check();
+                    }
+                } else if (message.type !== 'HEARTBEAT' && !held && !reloading) {
                     listeners.current.forEach(listener => listener(message));
                 }
             };
@@ -90,6 +134,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             stopped = true;
             clearTimeout(reconnectTimer);
             clearTimeout(staleTimer);
+            clearTimeout(checkTimer);
             socket.onclose = null;
             socket.close();
         };

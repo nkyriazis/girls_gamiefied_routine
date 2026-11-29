@@ -14,6 +14,15 @@ RUN npm run build
 # serves a .gz whatever the type), the originals kept for clients without gzip. Not sw.js or workbox-*.js in the
 # root: they stay exactly as Workbox wrote them.
 RUN find dist/assets -type f \( -name '*.js' -o -name '*.css' -o -name '*.ttf' \) -size +1k -exec gzip -9 -k -n {} +
+# The build this page is (#147): the release's commit (docker-build.yml), 'dev' for a local image, which never
+# reloads. Written into index.html's <meta name="build"> (what the bundle reads as its own build) and build.json
+# (what nginx serves now, asked while a page holds a STATE from another build). After the vite build, so a new
+# commit reruns only this; here and not in the nginx stage, which runs nothing on arm64 (no QEMU, #101).
+ARG BUILD_ID=dev
+RUN grep -q '<meta name="build" content="dev" />' dist/index.html \
+ && sed -i "s|<meta name=\"build\" content=\"dev\" />|<meta name=\"build\" content=\"$BUILD_ID\" />|" dist/index.html \
+ && grep -q "<meta name=\"build\" content=\"$BUILD_ID\" />" dist/index.html \
+ && printf '{"build":"%s"}\n' "$BUILD_ID" > dist/build.json
 
 FROM nginx:alpine
 COPY --from=builder /app/frontend/dist /usr/share/nginx/html
