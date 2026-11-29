@@ -11,7 +11,19 @@
 /** One step: a version n file (its `schemaVersion` already dropped) to version n + 1's shape. */
 export type DataMigration = (data: Record<string, unknown>) => Record<string, unknown>;
 
-export const DATA_MIGRATIONS: DataMigration[] = [];
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Rename a key in place, keeping the others' order (a diff of the file then shows only what changed). */
+const renameKey = (o: Record<string, unknown>, from: string, to: string, value: (v: unknown) => unknown) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => (k === from ? [to, value(v)] : [k, v])));
+
+export const DATA_MIGRATIONS: DataMigration[] = [
+  // v1 → v2 (#146): a chore's `category` is its `kind`, and 'bonus' is 'achievement' (GLOSSARY.md, Achievement).
+  // The ids stay: the database's chore instances and the action log name them.
+  data => (Array.isArray(data.chores)
+    ? { ...data, chores: data.chores.map(c => (isObject(c) ? renameKey(c, 'category', 'kind', v => (v === 'bonus' ? 'achievement' : v)) : c)) }
+    : data),
+];
 
 /** The version every file is migrated to, and the only one the schema accepts. */
 export const DATA_VERSION = DATA_MIGRATIONS.length + 1;
@@ -22,8 +34,6 @@ export interface Migrated {
   from: number;
   to: number;
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** The version a parsed file says it has: its `schemaVersion`, or 1 without one. */
 export function dataVersionOf(value: unknown): number {

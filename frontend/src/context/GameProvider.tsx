@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { AppState, ServerMessage } from '@shared/types';
+import { DATA_SCHEMA_VERSION, type AppState, type ServerMessage } from '@shared/types';
 import { GameContext, type EventListener } from './GameContext';
 
 // The server is the source of truth. It sends the whole AppState on connect and
@@ -15,6 +15,7 @@ const STALE_MS = 25000;
 
 const EMPTY_STATE: AppState = {
     config: {
+        schemaVersion: DATA_SCHEMA_VERSION,
         users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
         flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
     },

@@ -3,7 +3,7 @@ import { chmodSync, chownSync, constants, copyFileSync, existsSync, readFileSync
 import path from 'path';
 import { isDeepStrictEqual } from 'util';
 import type { ErrorObject } from 'ajv';
-import { ConfigWarning, CronWarning, DataConfig, Exercise, ExerciseCategoryDef } from '../../shared/types';
+import { ConfigWarning, CronWarning, DATA_SCHEMA_VERSION, DataConfig, Exercise, ExerciseCategoryDef } from '../../shared/types';
 import { configProblems, refuses } from './configChecks';
 import { migrateData, Migrated } from './configMigrations';
 import { DATA_EXAMPLE_FILE, DATA_FILE, EXERCISES_EXAMPLE_FILE, EXERCISES_FILE } from './paths';
@@ -67,6 +67,7 @@ export interface ExercisesConfig {
 }
 
 const EMPTY_DATA: DataConfig = {
+  schemaVersion: DATA_SCHEMA_VERSION,
   users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
   flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
 };

@@ -13,6 +13,7 @@ import { hasCurriculum } from '../../shared/curriculum';
 const dir = tempDir();
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [
     { id: 'g3', name: 'Γ', avatar: icon, color: 'blue', grade: 3 },
     { id: 'g4', name: 'Δ', avatar: icon, color: 'red', grade: 4 },

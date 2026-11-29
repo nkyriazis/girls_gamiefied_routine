@@ -12,9 +12,9 @@ function ChoreForm({ value, onChange }: FormProps<Chore>) {
         <>
             <TextField label="Όνομα" value={value.title} onChange={title => onChange({ ...value, title })} />
             <IconField value={value.icon} onChange={icon => onChange({ ...value, icon })} />
-            <SelectField label="Είδος" value={value.category ?? 'chore'}
-                options={[{ value: 'chore', label: 'Δουλειά του σπιτιού' }, { value: 'bonus', label: 'Έξτρα (σχολείο, έξω)' }]}
-                onChange={category => onChange({ ...value, category: category as Chore['category'] })} />
+            <SelectField label="Είδος" value={value.kind ?? 'chore'}
+                options={[{ value: 'chore', label: 'Δουλειά του σπιτιού' }, { value: 'achievement', label: 'Έξτρα (σχολείο, έξω)' }]}
+                onChange={kind => onChange({ ...value, kind: kind as Chore['kind'] })} />
             <NumberField label="Αστέρια" value={value.defaultStars} onChange={defaultStars => onChange({ ...value, defaultStars })} />
             <WhenField label="Διαθέσιμη από" cron={value.availabilityCron} onChange={availabilityCron => onChange({ ...value, availabilityCron })} />
             <NumberField label="Λήγει μετά από (ώρες)" value={value.expirationHours} min={0.5} step={0.5}
@@ -25,16 +25,16 @@ function ChoreForm({ value, onChange }: FormProps<Chore>) {
     );
 }
 
-// Chores and bonus activities the kids can claim for stars.
+// Chores and achievements (choreKinds.ts) the kids report done for stars.
 export function ChoresEditor() {
     const { chores, configWarnings } = useGame();
     const save = useConfigSave();
     const unreadable = (c: Chore) => configWarnings.some(w => w.kind === 'chore' && w.id === c.id);
     return (
         <CollectionEditor<Chore> title="Δουλειές & έξτρα" empty="Δεν υπάρχουν δουλειές. Πρόσθεσε μία και τα παιδιά θα τη βλέπουν στην ώρα της." addLabel="Νέα δουλειά" items={chores} Form={ChoreForm}
-            create={() => ({ id: newId('chore'), title: '', icon: { type: 'emoji', value: '🧹' }, defaultStars: 10, availabilityCron: '0 17 * * *', expirationHours: 4, category: 'chore' })}
+            create={() => ({ id: newId('chore'), title: '', icon: { type: 'emoji', value: '🧹' }, defaultStars: 10, availabilityCron: '0 17 * * *', expirationHours: 4, kind: 'chore' })}
             row={c => ({
-                icon: c.icon, title: c.title, sub: `${c.category === 'bonus' ? 'Έξτρα' : 'Δουλειά'} · ${describeCron(c.availabilityCron)} · ⭐ ${c.defaultStars}`,
+                icon: c.icon, title: c.title, sub: `${c.kind === 'achievement' ? 'Έξτρα' : 'Δουλειά'} · ${describeCron(c.availabilityCron)} · ⭐ ${c.defaultStars}`,
                 warning: unreadable(c) ? 'Η ώρα δεν διαβάζεται: δεν θα εμφανίζεται μέχρι να διορθωθεί' : undefined,
             })}
             isValid={c => c.title.trim() !== '' && Number.isInteger(c.defaultStars) && c.defaultStars >= 1 && c.expirationHours >= 0.5}

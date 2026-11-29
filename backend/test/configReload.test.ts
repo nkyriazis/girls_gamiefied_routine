@@ -14,6 +14,7 @@ const DATA = path.join(dir, 'data.json');
 const EXERCISES = path.join(dir, 'exercises.json');
 const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [{ id: 'sweet', title: 'Γλυκό', cost: 30, icon }],

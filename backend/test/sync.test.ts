@@ -17,7 +17,7 @@ class FakeClient implements Client {
 // A tiny AppState whose only varying part is the number of spendings.
 function stateWith(n: number): AppState {
   return {
-    config: { users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
+    config: { schemaVersion: 2, users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
     configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], starTransfers: [], choreInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
     spendings: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };

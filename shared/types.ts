@@ -125,8 +125,8 @@ export interface StarTransfer {
   resolvedAt?: string;
 }
 
-// Chores and Bonus Activities System
-export type ChoreCategory = 'chore' | 'bonus';
+// Chores, and achievements: a kind of chore (GLOSSARY.md)
+export type ChoreKind = 'chore' | 'achievement';
 
 export interface Chore {
   id: string;
@@ -136,7 +136,7 @@ export interface Chore {
   availabilityCron: string; // Cron expression for when chore becomes available (e.g., "0 8 * * *" for 8am daily)
   expirationHours: number; // Hours after availability when chore expires
   eligibleUsers?: string[]; // Optional: restrict to specific user IDs. If omitted, all users can claim.
-  category?: ChoreCategory; // 'chore' for household tasks (default), 'bonus' for school/outside achievements
+  kind?: ChoreKind; // 'chore' (the default): a job around the house; 'achievement': something done outside the app (at school, out)
 }
 
 export type ChoreInstanceStatus = 'available' | 'claimed' | 'attempted' | 'confirmed' | 'rejected' | 'expired';
@@ -486,7 +486,11 @@ export interface Schedule {
   targetId: string;
 }
 
+/** data.json's format version (#146): backend/src/configMigrations.ts brings an older file forward to it. */
+export const DATA_SCHEMA_VERSION = 2;
+
 export interface DataConfig {
+  schemaVersion: typeof DATA_SCHEMA_VERSION;
   users: ConfigUser[];
   tasks: ConfigTask[];
   routines: ConfigRoutine[];

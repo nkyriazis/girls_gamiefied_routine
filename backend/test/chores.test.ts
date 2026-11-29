@@ -13,6 +13,7 @@ const icon = { type: 'emoji' as const, value: 'x' };
 const chore = (id: string, availabilityCron: string): Chore =>
   ({ id, title: id, icon, defaultStars: 10, availabilityCron, expirationHours: 1 });
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [{ id: 'u1', name: 'A', avatar: icon, color: 'red' }],
   tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [], rewards: [],
   chores: [

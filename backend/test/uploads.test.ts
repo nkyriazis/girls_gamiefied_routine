@@ -14,6 +14,7 @@ const dir = tempDir();
 const uploads = path.join(dir, 'uploads');
 mkdirSync(uploads);
 const cfg: DataConfig = {
+  schemaVersion: 2,
   users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
   rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }
 };

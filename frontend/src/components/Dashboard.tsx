@@ -16,6 +16,7 @@ import { ExerciseSetup } from './ExerciseSetup';
 import { ExerciseGame } from './ExerciseGame';
 import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
+import { openCount } from './choreKinds';
 import { help } from '../help/anchors';
 import { sound } from '../sound/sfx';
 import { HelpCover, HelpScreen } from '../help/HelpProvider';
@@ -65,8 +66,8 @@ export const Dashboard: React.FC = () => {
   // Chores Drawer State
   const [choresOpen, setChoresOpen] = useState(false);
   
-  // Bonus Activities Drawer State
-  const [bonusOpen, setBonusOpen] = useState(false);
+  // Achievements Drawer State
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
 
   // Exercise State
   const [setupOpen, setSetupOpen] = useState(false);
@@ -77,26 +78,12 @@ export const Dashboard: React.FC = () => {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
 
-  // Count active chores (available, claimed, attempted) - filtered by category
-  const activeChoresCount = useMemo(() => {
-    return choreInstances.filter(ci => {
-      if (!['available', 'claimed', 'attempted'].includes(ci.status)) return false;
-      const chore = chores.find(c => c.id === ci.choreId);
-      return chore && (chore.category || 'chore') === 'chore';
-    }).length;
-  }, [choreInstances, chores]);
+  // Each side button's badge: its kind's chores still open (choreKinds.ts)
+  const activeChoresCount = useMemo(() => openCount('chore', choreInstances, chores), [choreInstances, chores]);
+  const activeAchievementsCount = useMemo(() => openCount('achievement', choreInstances, chores), [choreInstances, chores]);
 
   // The daily sets still to do (the drawer counts the same; extra problems are apart)
   const pendingExercisesCount = useMemo(() => waitingCount(exerciseAssignments), [exerciseAssignments]);
-
-  // Count active bonus activities
-  const activeBonusCount = useMemo(() => {
-    return choreInstances.filter(ci => {
-      if (!['available', 'claimed', 'attempted'].includes(ci.status)) return false;
-      const chore = chores.find(c => c.id === ci.choreId);
-      return chore && chore.category === 'bonus';
-    }).length;
-  }, [choreInstances, chores]);
 
   // Server events: a parent ended a routine, or the chore toasts
   useEffect(() => subscribe(event => {
@@ -262,22 +249,22 @@ export const Dashboard: React.FC = () => {
         </motion.button>
       )}
 
-      {/* Floating Bonus Activities Button */}
+      {/* Floating Achievements Button */}
       {totalActiveCount === 0 && (
         <motion.button
-          className="bonus-fab"
-          {...help('home.bonus')}
+          className="achievements-fab"
+          {...help('home.achievements')}
           {...sound('open')}
-          onClick={() => setBonusOpen(true)}
+          onClick={() => setAchievementsOpen(true)}
           initial={{ x: 100 }}
           animate={{ x: 0 }}
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
           🌟
-          {activeBonusCount > 0 && (
-            <span className="bonus-fab-badge">
-              {activeBonusCount}
+          {activeAchievementsCount > 0 && (
+            <span className="achievements-fab-badge">
+              {activeAchievementsCount}
             </span>
           )}
         </motion.button>
@@ -324,14 +311,14 @@ export const Dashboard: React.FC = () => {
       <ChoresDrawer
         isOpen={choresOpen}
         onClose={() => setChoresOpen(false)}
-        category="chore"
+        kind="chore"
       />
 
-      {/* Bonus Activities Drawer */}
+      {/* Achievements Drawer */}
       <ChoresDrawer
-        isOpen={bonusOpen}
-        onClose={() => setBonusOpen(false)}
-        category="bonus"
+        isOpen={achievementsOpen}
+        onClose={() => setAchievementsOpen(false)}
+        kind="achievement"
       />
 
       {/* Daily Exercises Drawer */}
@@ -848,8 +835,8 @@ export const Dashboard: React.FC = () => {
           text-align: center;
         }
 
-        /* Floating Bonus Activities Button */
-        .bonus-fab {
+        /* Floating Achievements Button */
+        .achievements-fab {
           position: fixed;
           right: 1.5rem;
           top: calc(var(--fab-at) + var(--fab-step));
@@ -870,7 +857,7 @@ export const Dashboard: React.FC = () => {
           z-index: var(--z-dock);
         }
 
-        .bonus-fab-badge {
+        .achievements-fab-badge {
           position: absolute;
           top: -5px;
           right: -5px;

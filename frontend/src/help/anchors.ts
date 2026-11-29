@@ -7,7 +7,7 @@ export const ANCHORS = [
   // The owl itself
   'help.owl',
   // Home screen
-  'home.clock', 'home.kid', 'home.exercises', 'home.chores', 'home.bonus', 'home.game',
+  'home.clock', 'home.kid', 'home.exercises', 'home.chores', 'home.achievements', 'home.game',
   // Routines and alarms on screen
   'routine.timeline', 'routine.task', 'routine.done', 'routine.exit', 'alarm.dismiss',
   // A kid's own screen, and its popups
@@ -18,7 +18,7 @@ export const ANCHORS = [
   // A lesson (the library's long-text lessons)
   'lesson.progress', 'lesson.text', 'lesson.key', 'lesson.listen', 'lesson.word', 'lesson.easy', 'lesson.book', 'lesson.next', 'lesson.choose', 'lesson.ask', 'lesson.answer',
   'lesson.think', 'lesson.picture', 'lesson.sort', 'lesson.spot', 'lesson.explain', 'lesson.break', 'lesson.again', 'lesson.exit',
-  // Chores and bonus activities
+  // Chores and achievements
   'chores.card', 'chores.claim', 'chores.done', 'chores.waiting', 'chores.empty',
   // One exercise, and the ways to answer one
   'exercise.ask', 'exercise.answer', 'exercise.stars', 'exercise.exit', 'exercise.show', 'exercise.revealed',

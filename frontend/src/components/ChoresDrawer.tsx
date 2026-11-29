@@ -6,13 +6,14 @@ import { api } from '../api';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
 import { choresTour } from './ChoresDrawer.help';
-import type { Chore, ChoreInstance, User, ChoreCategory } from '@shared/types';
+import type { Chore, ChoreInstance, User, ChoreKind } from '@shared/types';
+import { kindOf } from './choreKinds';
 import { sfx, sound } from '../sound/sfx';
 
 interface ChoresDrawerProps {
     isOpen: boolean;
     onClose: () => void;
-    category?: ChoreCategory; // 'chore' for household tasks, 'bonus' for achievements
+    kind?: ChoreKind; // which kind of chore it lists (choreKinds.ts)
 }
 
 // Helper to format time remaining
@@ -33,12 +34,12 @@ function formatTimeRemaining(expiresAt: string): string {
 }
 
 // Get status badge info
-function getStatusBadge(status: ChoreInstance['status'], isBonus: boolean): { text: string; color: string } {
+function getStatusBadge(status: ChoreInstance['status'], isAchievement: boolean): { text: string; color: string } {
     switch (status) {
         case 'available':
             return { text: 'Διαθέσιμο', color: '#4cc9f0' };
         case 'claimed':
-            return { text: isBonus ? 'Αναφέρθηκε' : 'Σε εξέλιξη', color: '#ffd60a' };
+            return { text: isAchievement ? 'Αναφέρθηκε' : 'Σε εξέλιξη', color: '#ffd60a' };
         case 'attempted':
             return { text: 'Αναμονή επιβεβαίωσης', color: '#fb8500' };
         case 'confirmed':
@@ -59,9 +60,9 @@ interface ChoreWithInstance {
     claimedByUser?: User;
 }
 
-// Get drawer configuration based on category
-function getDrawerConfig(category: ChoreCategory) {
-    if (category === 'bonus') {
+// Get drawer configuration based on kind
+function getDrawerConfig(kind: ChoreKind) {
+    if (kind === 'achievement') {
         return {
             title: '🌟 Έξτρα δραστηριότητες',
             emptyIcon: '🌟',
@@ -83,10 +84,10 @@ function getDrawerConfig(category: ChoreCategory) {
     };
 }
 
-export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, category = 'chore' }) => {
+export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kind = 'chore' }) => {
     const { users, chores, choreInstances } = useGame();
-    const config = getDrawerConfig(category);
-    const isBonus = category === 'bonus';
+    const config = getDrawerConfig(kind);
+    const isAchievement = kind === 'achievement';
 
     // Group active chore instances with their chore definitions
     const activeChores = useMemo(() => {
@@ -99,9 +100,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
             const chore = chores.find(c => c.id === instance.choreId);
             if (!chore) continue;
             
-            // Filter by category (default to 'chore' if not specified)
-            const choreCategory = chore.category || 'chore';
-            if (choreCategory !== category) continue;
+            if (kindOf(chore) !== kind) continue;
 
             // Get eligible users for this chore
             const eligibleUsers = chore.eligibleUsers && chore.eligibleUsers.length > 0
@@ -128,7 +127,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
         return result.sort((a, b) =>
             (statusOrder[a.instance.status] ?? 99) - (statusOrder[b.instance.status] ?? 99)
         );
-    }, [chores, choreInstances, users, category]);
+    }, [chores, choreInstances, users, kind]);
 
     const handleClaim = async (instanceId: string, userId: string) => {
         try {
@@ -149,7 +148,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
     };
 
     return (
-        <HelpScreen tour={isOpen ? choresTour(isBonus) : null}>
+        <HelpScreen tour={isOpen ? choresTour(kind) : null}>
         <AnimatePresence>
             {isOpen && (
                 <>
@@ -165,7 +164,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
 
                     {/* Drawer */}
                     <motion.div
-                        className={`chores-drawer ${isBonus ? 'bonus' : ''}`}
+                        className={`chores-drawer ${isAchievement ? 'achievement' : ''}`}
                         initial={{ x: '100%' }}
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
@@ -186,7 +185,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                             ) : (
                                 <div className="chore-list">
                                     {activeChores.map(({ chore, instance, eligibleUsers, claimedByUser }) => {
-                                        const badge = getStatusBadge(instance.status, isBonus);
+                                        const badge = getStatusBadge(instance.status, isAchievement);
                                         const isAvailable = instance.status === 'available';
                                         const isClaimed = instance.status === 'claimed';
                                         const isAttempted = instance.status === 'attempted';
@@ -195,7 +194,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                                         return (
                                             <motion.div
                                                 key={instance.id}
-                                                className={`chore-card ${instance.status} ${isBonus ? 'bonus' : ''}`}
+                                                className={`chore-card ${instance.status} ${isAchievement ? 'achievement' : ''}`}
                                                 {...help('chores.card')}
                                                 initial={{ opacity: 0, y: 10 }}
                                                 animate={{ opacity: 1, y: 0 }}
@@ -248,7 +247,7 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
                                                 {isClaimed && claimedByUser && (
                                                     <div className="chore-actions">
                                                         <button
-                                                            className={`done-btn ${isBonus ? 'bonus' : ''}`}
+                                                            className={`done-btn ${isAchievement ? 'achievement' : ''}`}
                                                             {...help('chores.done')}
                                                             onClick={() => handleAttempt(instance.id)}
                                                             style={{ '--user-color': claimedByUser.color } as React.CSSProperties}
@@ -513,22 +512,22 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, cat
           opacity: 0.7;
         }
 
-        /* Bonus-specific styles */
-        .chores-drawer.bonus {
+        /* An achievement's own colours */
+        .chores-drawer.achievement {
           background: linear-gradient(135deg, #1a1a2e 0%, #2d1b4e 100%);
         }
 
-        .chore-card.bonus.available {
+        .chore-card.achievement.available {
           border-color: rgba(102, 126, 234, 0.4);
           background: rgba(102, 126, 234, 0.1);
         }
 
-        .chore-card.bonus.claimed {
+        .chore-card.achievement.claimed {
           border-color: rgba(118, 75, 162, 0.4);
           background: rgba(118, 75, 162, 0.1);
         }
 
-        .done-btn.bonus {
+        .done-btn.achievement {
           background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
           border-color: #764ba2;
         }
