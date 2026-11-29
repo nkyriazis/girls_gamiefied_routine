@@ -155,7 +155,10 @@ export const GiftForm: React.FC<{
           gap: 1rem;
           min-height: 0;
           overflow-y: auto;
+          /* The scroll box clips at its content edge: room under the button so it isn't cut at rest */
+          padding-bottom: 0.25rem;
         }
+
 
         .gift-fields .store-refusal {
           text-align: center;
@@ -293,6 +296,15 @@ export const GiftForm: React.FC<{
         .success-hint {
           font-size: 0.85rem !important;
           color: #888 !important;
+        }
+
+        /* Short screens (800x480): tighter, last so it wins over the rules above, so the button shows whole without scrolling */
+        @media (max-height: 520px) {
+          .gift-fields { gap: 0.5rem; }
+          .form-field { gap: 0.25rem; }
+          .form-field select { padding: 0.5rem; }
+          .amount-input input { padding: 0.5rem; }
+          .gift-send-btn { padding: 0.6rem; margin-top: 0; }
         }
       `}</style>
     </motion.div>

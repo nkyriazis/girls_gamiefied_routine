@@ -288,6 +288,12 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           cursor: pointer;
           padding: 0.25rem 0.5rem;
           line-height: 1;
+          /* A finger's 44 px, like the −/+ and «Ακύρωση» in the same popups */
+          min-width: 44px;
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           opacity: 0.7;
           transition: opacity 0.2s;
         }
