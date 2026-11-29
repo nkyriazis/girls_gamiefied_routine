@@ -41,9 +41,11 @@ export function LessonsEditor() {
                                 {kids.map(u => {
                                     const r = lessonRuns.find(x => x.userId === u.id && x.lessonId === l.id);
                                     const wrong = r ? Object.values(r.mistakes).reduce((n, m) => n + m, 0) : 0;
-                                    const where = !r || r.at === 0 && !r.completedAt ? 'δεν το άνοιξε'
-                                        : r.completedAt ? `τελείωσε${r.round > 1 ? ` (${r.round}η φορά)` : ''} · ⭐${r.paid.length}`
-                                        : `στη μέση · ⭐${r.paid.length}/${l.stars[pathOf(u)]}`;
+                                    // Which time through, from the second on (a replay starts another)
+                                    const time = r && r.round > 1 ? ` (${r.round}η φορά)` : '';
+                                    const where = !r || r.at === 0 && r.round === 1 && !r.completedAt ? 'δεν το άνοιξε'
+                                        : r.completedAt ? `τελείωσε${time} · ⭐${r.paid.length}`
+                                        : `στη μέση${time} · ⭐${r.paid.length}/${l.stars[pathOf(u)]}`;
                                     return (
                                         <span key={u.id} className="p-lesson-kid">
                                             <Avatar icon={u.avatar} color={u.color} size={24} /> {u.name}: {where}{r && wrong > 0 ? ` · ${wrong} λάθη` : ''}

@@ -120,12 +120,43 @@ test('a kid plays the script: choice, a wrong try with its evidence, the answer 
   assert.ok(sorted.run.completedAt);
   assert.equal(await stars(), before + 2);
 
-  // Again from the start: the stars stay and nothing pays twice
+  // A replay, from the end: a new time through. Her place is the start again and the lesson isn't finished until
+  // she reaches its end again; the stars stay, and a starred script step never pays twice
   const replayed = (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/replay', payload: { userId: 'u1' } })).json() as LessonRun;
   assert.equal(replayed.at, 0);
   assert.equal(replayed.round, 2);
-  for (const [s, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) await play(s, a);
+  assert.equal(replayed.completedAt, undefined, 'a new time through is not finished');
+  assert.deepEqual(replayed.paid, [3, 4], 'what paid stays paid');
+  let last: ScriptStepResult | undefined;
+  for (const [s, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) {
+    last = await play(s, a);
+    assert.equal(last.starsAwarded, 0, `script step ${s} pays nothing the second time`);
+    if (s < 4) assert.equal(last.run.completedAt, undefined, 'not finished on the way');
+  }
   assert.equal(await stars(), before + 2);
+  assert.ok(last?.run.completedAt, 'finished again at the end');
+  assert.equal(last?.run.round, 2);
+  const finished = store.recentLogs(50).filter(l => l.type === 'LESSON_FINISHED' && (l.details as { lessonId: string }).lessonId === 'test-e-1');
+  assert.deepEqual(finished.map(l => (l.details as { round: number }).round), [2, 1], 'each time through logs its round');
+});
+
+test('a replay is only from the end: anywhere else it changes nothing and answers her run', async () => {
+  const replay = async (userId: string) =>
+    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/replay', payload: { userId } })).json() as LessonRun;
+  const replays = () => store.recentLogs(200).filter(l => l.type === 'LESSON_REPLAYED').length;
+  const logged = replays();
+  // Never opened: her run as it would start, nothing written
+  const fresh = await replay('u2');
+  assert.equal(fresh.at, 0);
+  assert.equal(fresh.round, 1);
+  assert.equal(store.lessonRuns.get('u2:test-e-1'), undefined, 'nothing stored');
+  // In the middle: as she is
+  await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: { userId: 'u2', at: 0 } });
+  const middle = store.lessonRuns.get('u2:test-e-1');
+  assert.equal(middle?.at, 1);
+  assert.deepEqual(await replay('u2'), middle, 'her run, unchanged');
+  assert.deepEqual(store.lessonRuns.get('u2:test-e-1'), middle);
+  assert.equal(replays(), logged, 'no LESSON_REPLAYED');
 });
 
 // One lesson, two paths: the ADHD switch (ConfigUser.adhd) plays the script steps masked `for: 'adhd'`, every other

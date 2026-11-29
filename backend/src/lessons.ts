@@ -240,13 +240,22 @@ export function playScriptStep(lessonId: string, userId: string, at: number, ans
   });
 }
 
-/** A replay («Από την αρχή»): back to the start. The stars she earned stay, and a script step never pays twice. */
+/**
+ * A replay («Από την αρχή»), from the lesson's end only: a new time through. Her place is the start again, `round`
+ * counts it, and the lesson is not finished (completedAt) until she reaches its end again, so her ✏️ card and the
+ * parents' page show where she is. The stars she earned stay, and a starred script step never pays twice (`paid`).
+ * Anywhere but the end it changes nothing and answers her run, as a script step that isn't hers does.
+ */
 export function replayLesson(lessonId: string, userId: string): LessonRun {
-  kid(userId);
-  getLesson(lessonId);
-  const run = runOf(userId, lessonId);
-  const next = { ...run, at: 0, mistakes: {}, round: run.round + (run.at > 0 ? 1 : 0), updatedAt: new Date().toISOString() };
-  store.lessonRuns.put(next);
-  logAction('LESSON_REPLAYED', { lessonId, userId, round: next.round });
-  return next;
+  const path = pathOf(kid(userId));
+  const lesson = getLesson(lessonId);
+  return store.transaction(() => {
+    const stored = runOf(userId, lessonId);
+    const run = { ...stored, at: nextAt(lesson, stored.at, path) };
+    if (run.at < lesson.script.length - 1) return run;
+    const next: LessonRun = { ...run, at: 0, mistakes: {}, round: run.round + 1, completedAt: undefined, updatedAt: new Date().toISOString() };
+    store.lessonRuns.put(next);
+    logAction('LESSON_REPLAYED', { lessonId, userId, round: next.round });
+    return next;
+  });
 }

@@ -149,8 +149,8 @@ export interface LessonRun {
   choices?: Record<string, string>; // what she picked (mode: listen | read)
   startedAt: string;
   updatedAt: string;
-  completedAt?: string;
-  round: number; // 1 the first time through, +1 for each replay
+  completedAt?: string; // she reached the end, this time through (a replay starts another: it clears it)
+  round: number; // which time through: 1 the first, +1 for each replay
 }
 
 /** What a script step answers: her run after it, whether she was right; after a wrong try the sentences to light,
