@@ -3,10 +3,16 @@
 // then the page reloads into it, once per build per tab. 'dev' (the dev stack, a local image) never reloads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, servedBuild } from './build.ts';
+import { crashReloads, decide, reloadedFor, remember, servedBuild, type Memory } from './build.ts';
 
 const at = (mine: string, server: string, served?: string, reloadedFor: string | null = null) =>
     decide({ mine, server, served, reloadedFor });
+
+// A tab's sessionStorage
+const tab = (): Memory => {
+    const items = new Map<string, string>();
+    return { getItem: key => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value); } };
+};
 
 test('the same build applies', () => {
     assert.equal(at('a1', 'a1'), 'apply');
@@ -35,6 +41,33 @@ test('a tab reloads at most once per build: after that it applies as before #147
     assert.equal(at('a1', 'b2', 'b2', 'b2'), 'apply');
     // An earlier reload, for another build, doesn't count
     assert.equal(at('a1', 'c3', 'c3', 'b2'), 'reload');
+});
+
+test('a crash reloads once per build, whatever reloaded the tab before', () => {
+    const memory = tab();
+    const crash = (mine: string, build: string) => crashReloads({ mine, build, crashedFor: reloadedFor('crash', memory) });
+    // The kiosk reloaded itself into b2 (a release)...
+    assert.ok(remember('release', 'b2', memory));
+    assert.equal(reloadedFor('release', memory), 'b2');
+    // ...then a screen throws on b2: it still reloads, once
+    assert.equal(crash('b2', 'b2'), true);
+    assert.ok(remember('crash', 'b2', memory));
+    assert.equal(crash('b2', 'b2'), false);
+    // The crash's reload doesn't use up the next release's
+    assert.equal(reloadedFor('release', memory), 'b2');
+    assert.equal(at('b2', 'c3', 'c3', reloadedFor('release', memory)), 'reload');
+    // A crash on the next build reloads again
+    assert.equal(crash('c3', 'c3'), true);
+    // An old page given a new build's STATE: keyed by the STATE's build
+    assert.equal(crash('b2', 'c3'), true);
+});
+
+test("a crash never reloads 'dev', nor a tab that can't remember", () => {
+    assert.equal(crashReloads({ mine: 'dev', build: 'a1', crashedFor: null }), false);
+    assert.equal(crashReloads({ mine: 'a1', build: 'dev', crashedFor: null }), false);
+    assert.equal(remember('crash', 'a1', null), false); // no sessionStorage: reloadFor doesn't reload
+    const full: Memory = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
+    assert.equal(remember('crash', 'a1', full), false);
 });
 
 test("what nginx serves is build.json's build", () => {

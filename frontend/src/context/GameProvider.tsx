@@ -82,10 +82,10 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             const served = await fetchServed();
             checking = false;
             if (!held || stopped) return;
-            const verdict = decide({ mine, server: held.build, served, reloadedFor: reloadedFor() });
+            const verdict = decide({ mine, server: held.build, served, reloadedFor: reloadedFor('release') });
             if (verdict === 'reload') {
                 reloading = true;
-                if (await reloadFor(held.build)) return;
+                if (await reloadFor(held.build, 'release')) return;
                 reloading = false; // this tab can't remember a reload (no sessionStorage): applies as before
                 apply(held);
             } else if (verdict === 'apply') {

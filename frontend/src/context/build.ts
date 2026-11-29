@@ -1,7 +1,8 @@
 // A page renders only a STATE from the build it was loaded with (#147). The build is the commit a release was
 // built from: frontend/Dockerfile writes it into index.html (<meta name="build">) and /build.json, the backend
 // gets it as BUILD_ID and sends it in every STATE (AppState.build). 'dev' (the dev stack, a local image) never
-// reloads. GameProvider asks decide() at every STATE from another build, and every few seconds while it holds one.
+// reloads. GameProvider asks decide() at every STATE from another build, and every few seconds while it holds one;
+// ReloadOnCrash asks crashReloads().
 // Pure but for the helpers at the end, so npm test runs it (build.test.ts).
 
 export const DEV = 'dev';
@@ -12,7 +13,7 @@ export function decide({ mine, server, served, reloadedFor }: {
     mine: string;               // the build this page was loaded with
     server: string;             // the build the STATE came from
     served: string | undefined; // what nginx serves now (build.json), undefined when it can't be asked
-    reloadedFor: string | null; // the build this tab last reloaded for
+    reloadedFor: string | null; // the build this tab last reloaded for, to follow a release
 }): Verdict {
     if (mine === DEV || server === DEV || mine === server) return 'apply';
     // This tab reloaded for that build and still runs another page: a service worker (the https profile,
@@ -22,13 +23,23 @@ export function decide({ mine, server, served, reloadedFor }: {
     return served === server ? 'reload' : 'hold';
 }
 
+/** A screen that crashed reloads the page, once per build: its own memory, apart from a release's reload,
+ *  so a page that reloaded itself into a build can still recover from a crash on it */
+export function crashReloads({ mine, build, crashedFor }: {
+    mine: string;               // the build this page was loaded with
+    build: string;              // the build of the STATE it renders (its own before the first STATE)
+    crashedFor: string | null;  // the build this tab last reloaded for after a crash
+}): boolean {
+    return mine !== DEV && build !== DEV && crashedFor !== build;
+}
+
 /** The build in build.json's answer; undefined for anything else (an image without it answers index.html) */
 export function servedBuild(json: unknown): string | undefined {
     const build = (json as { build?: unknown } | null)?.build;
     return typeof build === 'string' && build ? build : undefined;
 }
 
-// ---- The page's side (not in the tests) ----
+// ---- The page's side (the tests reach only the memory, with their own) ----
 
 /** The build this page was loaded with (index.html's <meta name="build">) */
 export function pageBuild(): string {
@@ -45,21 +56,32 @@ export async function fetchServed(): Promise<string | undefined> {
     }
 }
 
-const KEY = 'reloaded-for-build';
+// Why a tab reloaded, each remembered apart: the release's reload must not use up the crash's, nor the other way
+export type Reason = 'release' | 'crash';
+const KEYS: Record<Reason, string> = { release: 'reloaded-for-build', crash: 'crash-reloaded-for-build' };
+export type Memory = Pick<Storage, 'getItem' | 'setItem'>;
+const session = (): Memory | null => {
+    try { return sessionStorage; } catch { return null; }
+};
 
-/** The build this tab last reloaded for (sessionStorage outlives the reload, per tab) */
-export function reloadedFor(): string | null {
-    try { return sessionStorage.getItem(KEY); } catch { return null; }
+/** The build this tab last reloaded for, for that reason (sessionStorage outlives the reload, per tab) */
+export function reloadedFor(reason: Reason, memory: Memory | null = session()): string | null {
+    try { return memory?.getItem(KEYS[reason]) ?? null; } catch { return null; }
 }
 
-/** Reloads the page for that build, once: false (and no reload) when this tab can't remember it did */
-export async function reloadFor(build: string): Promise<boolean> {
+/** Remembers a reload for that build and reason: false when this tab can't */
+export function remember(reason: Reason, build: string, memory: Memory | null = session()): boolean {
     try {
-        sessionStorage.setItem(KEY, build);
-        if (sessionStorage.getItem(KEY) !== build) return false;
+        memory?.setItem(KEYS[reason], build);
+        return reloadedFor(reason, memory) === build;
     } catch {
         return false;
     }
+}
+
+/** Reloads the page for that build, once per reason: false (and no reload) when this tab can't remember it did */
+export async function reloadFor(build: string, reason: Reason): Promise<boolean> {
+    if (!remember(reason, build)) return false;
     // A service worker (https only) is asked for the new one first, so the reload has a chance to bring it
     try {
         const registration = await navigator.serviceWorker?.getRegistration();
