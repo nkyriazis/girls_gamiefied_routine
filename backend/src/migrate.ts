@@ -19,7 +19,7 @@ export const LEGACY_IMPORT_KEY = 'legacy_import';
 
 const COLLECTIONS = [
   'routineRuns', 'routineRunTasks', 'purchases', 'gifts',
-  'deedInstances', 'exerciseSessions', 'exerciseAssignments'
+  'deedInstances', 'groupGames', 'exerciseAssignments'
 ] as const;
 
 export interface LegacySources {
@@ -42,7 +42,7 @@ export interface LegacyData {
 export function readLegacyState(file: string): StateSnapshot {
   const empty: StateSnapshot = {
     userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [],
-    gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: []
   };
   if (!existsSync(file)) return empty;
   // Written before #146, a file names its deeds as chores, its purchases spendings and its gifts transfers:

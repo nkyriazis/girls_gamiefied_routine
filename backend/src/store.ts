@@ -1,6 +1,6 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
-  ActionLog, DeedInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
+  ActionLog, DeedInstance, ExerciseAssignment, GroupGame, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
   RoutineRunTask, Gift, Purchase, StateSnapshot
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
@@ -212,6 +212,18 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
         WHERE substr(type, 1, 7) = 'CONFIG_' AND instr(details, '"routineAssignments"') > 0;
     `);
   },
+  // The group game by its glossary name (#146, GLOSSARY.md: Group game): the table (a rename keeps every row and
+  // its rowid, so an untouched snapshot hashes the same after it, #98), the log's EXERCISE_SESSION_* entries and
+  // the game's id in them (`gameId` for sessionId), and STATE_REPLACED's `changed`, which lists the snapshot's
+  // collections by name. No tour moves: those whose bubbles changed have new ids.
+  `
+  ALTER TABLE exercise_sessions RENAME TO group_games;
+  UPDATE action_logs SET type = 'GROUP_GAME_' || substr(type, 18) WHERE substr(type, 1, 17) = 'EXERCISE_SESSION_';
+  UPDATE action_logs SET details = replace(details, '"sessionId":', '"gameId":')
+    WHERE substr(type, 1, 11) = 'GROUP_GAME_' AND instr(details, '"sessionId":') > 0;
+  UPDATE action_logs SET details = replace(details, '"exerciseSessions"', '"groupGames"')
+    WHERE type = 'STATE_REPLACED' AND instr(details, '"exerciseSessions"') > 0;
+  `,
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -312,7 +324,7 @@ export class Store {
   readonly purchases: Table<Purchase>;
   readonly gifts: Table<Gift>;
   readonly deedInstances: Table<DeedInstance>;
-  readonly exerciseSessions: Table<ExerciseSession>;
+  readonly groupGames: Table<GroupGame>;
   readonly exerciseAssignments: Table<ExerciseAssignment>;
   readonly logs: Table<ActionLog>;
   readonly flowRuns: Table<Omit<FlowRun, 'userIds'>>;
@@ -342,7 +354,7 @@ export class Store {
       id: 'text', deedId: 'text', status: 'text', availableAt: 'text', expiresAt: 'text', claimedBy: 'text',
       claimedAt: 'text', attemptedAt: 'text', confirmedAt: 'text', rejectedAt: 'text', starsAwarded: 'int'
     });
-    this.exerciseSessions = new Table<ExerciseSession>(db, 'exercise_sessions', onChange, {
+    this.groupGames = new Table<GroupGame>(db, 'group_games', onChange, {
       id: 'text', playerIds: 'json', categories: 'json', totalRounds: 'int', currentRound: 'int',
       questionsPerRound: 'int', currentQuestionIndex: 'int', exerciseIds: 'json', answers: 'json',
       startedAt: 'text', completedAt: 'text', totalStarsEarned: 'json', dismissedAt: 'text'
@@ -407,7 +419,7 @@ export class Store {
    */
   hasHistory(): boolean {
     const tables = ['user_stars', 'routine_runs', 'routine_run_tasks', 'purchases', 'gifts',
-      'deed_instances', 'exercise_sessions', 'exercise_assignments', 'action_logs', 'flow_runs',
+      'deed_instances', 'group_games', 'exercise_assignments', 'action_logs', 'flow_runs',
       'routine_run_places', 'help_seen', 'lesson_runs'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
     return (this.db.prepare(sql).get() as { used: number }).used === 1;
@@ -469,7 +481,7 @@ export class Store {
       purchases: this.purchases.all(),
       gifts: this.gifts.all(),
       deedInstances: this.deedInstances.all(),
-      exerciseSessions: this.exerciseSessions.all(),
+      groupGames: this.groupGames.all(),
       exerciseAssignments: this.exerciseAssignments.all()
     };
   }
@@ -480,7 +492,7 @@ export class Store {
       this.db.exec(`
         DELETE FROM user_stars; DELETE FROM routine_run_places; DELETE FROM routine_runs; DELETE FROM routine_run_tasks;
         DELETE FROM purchases; DELETE FROM gifts; DELETE FROM deed_instances;
-        DELETE FROM exercise_sessions; DELETE FROM exercise_assignments;
+        DELETE FROM group_games; DELETE FROM exercise_assignments;
         DELETE FROM flow_runs;
       `);
       this.onChange();
@@ -498,7 +510,7 @@ export class Store {
       state.purchases.forEach(r => this.purchases.insertNew(r));
       state.gifts.forEach(r => this.gifts.insertNew(r));
       state.deedInstances.forEach(r => this.deedInstances.insertNew(r));
-      state.exerciseSessions.forEach(r => this.exerciseSessions.insertNew(r));
+      state.groupGames.forEach(r => this.groupGames.insertNew(r));
       state.exerciseAssignments.forEach(r => this.exerciseAssignments.insertNew(r));
     });
   }

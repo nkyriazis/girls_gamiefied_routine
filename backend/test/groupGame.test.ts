@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'fs';
 import path from 'path';
-import { DataConfig, Exercise, ExerciseSession } from '../../shared/types';
+import { DataConfig, Exercise, GroupGame } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
 // The group game (📚, #26): an answer counts once, for the question on screen and the player whose
@@ -35,40 +35,40 @@ const MINUTE = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
 
 /** A fresh scene: no games, both kids at 100, and one running game of these questions. */
-function game(exerciseIds = ['mc', 'tf'], extra: Partial<ExerciseSession> = {}): ExerciseSession {
-  store.exerciseSessions.deleteWhere('1');
+function game(exerciseIds = ['mc', 'tf'], extra: Partial<GroupGame> = {}): GroupGame {
+  store.groupGames.deleteWhere('1');
   store.setStars('u1', 100);
   store.setStars('u2', 100);
   return newGame(1, exerciseIds, extra);
 }
-function newGame(n: number, exerciseIds = ['mc', 'tf'], extra: Partial<ExerciseSession> = {}): ExerciseSession {
-  const session: ExerciseSession = {
+function newGame(n: number, exerciseIds = ['mc', 'tf'], extra: Partial<GroupGame> = {}): GroupGame {
+  const made: GroupGame = {
     id: uuid(n), playerIds: ['u1', 'u2'], categories: [], totalRounds: 1, currentRound: 1,
     questionsPerRound: exerciseIds.length, currentQuestionIndex: 0, exerciseIds,
     answers: { u1: [], u2: [] }, startedAt: ago(10), totalStarsEarned: { u1: 0, u2: 0 }, ...extra
   };
-  store.exerciseSessions.put(session);
-  return session;
+  store.groupGames.put(made);
+  return made;
 }
-const answer = (id: string, userId: string, exerciseId: string, value: unknown) => db.submitExerciseAnswer(id, userId, exerciseId, value);
+const answer = (id: string, userId: string, exerciseId: string, value: unknown) => db.answerGroupGame(id, userId, exerciseId, value);
 const right: Record<string, unknown> = { mc: 1, tf: true };
-const onScreen = async () => (await db.appState()).exerciseSessions.map(s => s.id);
+const onScreen = async () => (await db.appState()).groupGames.map(g => g.id);
 
 test('the same answer sent twice pays once, and the repeat is refused with nothing stored', () => {
   const { id } = game();
   assert.equal(answer(id, 'u1', 'mc', 1).earnedStars, 5);
   assert.throws(() => answer(id, 'u1', 'mc', 1), /σειρά|turn/i);
   assert.equal(store.getStars('u1'), 105);
-  const session = store.exerciseSessions.get(id)!;
-  assert.equal(session.answers.u1.length, 1);
-  assert.equal(session.totalStarsEarned.u1, 5);
+  const played = store.groupGames.get(id)!;
+  assert.equal(played.answers.u1.length, 1);
+  assert.equal(played.totalStarsEarned.u1, 5);
 });
 
 test('an answer to a question that is not on screen is refused, and pays nothing', () => {
   const { id } = game();
   assert.throws(() => answer(id, 'u1', 'tf', true), /ερώτηση|question/i);
   assert.equal(store.getStars('u1'), 100);
-  assert.deepEqual(store.exerciseSessions.get(id)!.answers.u1, []);
+  assert.deepEqual(store.groupGames.get(id)!.answers.u1, []);
 });
 
 test('a player cannot answer out of turn, so surplus answers never skip anyone', () => {
@@ -81,21 +81,21 @@ test('a player cannot answer out of turn, so surplus answers never skip anyone',
   assert.throws(() => answer(id, 'u2', 'tf', true), /σειρά|turn/i);
   answer(id, 'u1', 'tf', true);
   const last = answer(id, 'u2', 'tf', true);
-  assert.ok(last.session.completedAt, 'both played both questions: the game is over');
-  assert.deepEqual(last.session.totalStarsEarned, { u1: 8, u2: 8 });
+  assert.ok(last.game.completedAt, 'both played both questions: the game is over');
+  assert.deepEqual(last.game.totalStarsEarned, { u1: 8, u2: 8 });
   assert.deepEqual([store.getStars('u1'), store.getStars('u2')], [108, 108]);
-  assert.throws(() => answer(id, 'u2', 'tf', true), /completed/);
+  assert.throws(() => answer(id, 'u2', 'tf', true), /over/);
 });
 
 test('a finished game stays on the screens with its results, a long finished one does not', async () => {
   const { id } = game();
   for (const q of ['mc', 'tf']) for (const u of ['u1', 'u2']) answer(id, u, q, right[q]);
-  assert.ok(store.exerciseSessions.get(id)!.completedAt);
+  assert.ok(store.groupGames.get(id)!.completedAt);
   assert.deepEqual(await onScreen(), [id], 'just finished: «Μπράβο! 🎉» on every screen');
 
-  store.exerciseSessions.put({ ...store.exerciseSessions.get(id)!, completedAt: ago(db.GAME_RESULTS_MINUTES - 1) });
+  store.groupGames.put({ ...store.groupGames.get(id)!, completedAt: ago(db.GAME_RESULTS_MINUTES - 1) });
   assert.deepEqual(await onScreen(), [id]);
-  store.exerciseSessions.put({ ...store.exerciseSessions.get(id)!, completedAt: ago(db.GAME_RESULTS_MINUTES + 1) });
+  store.groupGames.put({ ...store.groupGames.get(id)!, completedAt: ago(db.GAME_RESULTS_MINUTES + 1) });
   assert.deepEqual(await onScreen(), [], 'past the window: gone');
 });
 
@@ -110,14 +110,14 @@ test('running games come first, then finished ones newest first', async () => {
 
 test('«Επιστροφή» on a finished game hides it and keeps its record; on a running game it cancels it', async () => {
   game(['mc', 'tf'], { currentQuestionIndex: 2, completedAt: ago(1) });
-  db.closeExerciseSession(uuid(1));
-  const kept = store.exerciseSessions.get(uuid(1));
+  db.closeGroupGame(uuid(1));
+  const kept = store.groupGames.get(uuid(1));
   assert.ok(kept?.dismissedAt, 'the finished game is kept, marked dismissed');
   assert.deepEqual(await onScreen(), []);
 
   newGame(2);
-  db.closeExerciseSession(uuid(2));
-  assert.equal(store.exerciseSessions.get(uuid(2)), undefined, 'a running game is cancelled as before');
+  db.closeGroupGame(uuid(2));
+  assert.equal(store.groupGames.get(uuid(2)), undefined, 'a running game is cancelled as before');
 });
 
 test('the minute check finds a game whose results window just ended, once', () => {

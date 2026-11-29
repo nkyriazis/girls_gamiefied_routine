@@ -16,8 +16,8 @@ import {
   store, sync, triggerAction, completeTask, closeRoutine, closeStaleRoutines, expireAlarms, dismissAlarm, history,
   readLastLogs, MAX_LOGS, awardStars, takeStars, buyReward, resolvePurchase, createGift, resolveGift, StarsError, UPLOADS_DIR, getDeedsWithInstances, claimDeed,
   attemptDeed, confirmDeed, rejectDeed, readExercises, readCategories,
-  writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startExerciseSession, submitExerciseAnswer,
-  closeExerciseSession, gameResultsLeaving, getExerciseSession, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
+  writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startGroupGame, answerGroupGame,
+  closeGroupGame, gameResultsLeaving, getGroupGame, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
   logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, startExtraProblem, usersView,
   stateText, replaceState, StateConflict, logConfigReload, ensureDailyAssignments, markHelpSeen, resetHelp, cronDue
 } from './db';
@@ -635,7 +635,7 @@ server.get('/api/admin/uploads/list', async (request, reply) => {
 });
 
 // ============================================
-// SCHOOL EXERCISES SYSTEM
+// EXERCISES: THE GROUP GAME'S QUESTIONS AND CATEGORIES, AND THE GROUP GAME
 // ============================================
 
 server.get('/api/exercises', async (request, reply) => {
@@ -673,38 +673,37 @@ server.post('/api/admin/exercises', async (request, reply) => {
   }
 });
 
-server.post<{ Body: GameBody }>('/api/exercises/sessions', { schema: { body: gameBody } }, async (request, reply) => {
+// The group game (📚, GLOSSARY.md: Group game): started from the setup, answered in turns, closed with ✕
+server.post<{ Body: GameBody }>('/api/group-games', { schema: { body: gameBody } }, async (request, reply) => {
   try {
     const { playerIds, categories, totalRounds, questionsPerRound } = request.body;
-    const session = startExerciseSession(playerIds, categories, totalRounds, questionsPerRound);
-    return session;
+    return startGroupGame(playerIds, categories, totalRounds, questionsPerRound);
   } catch (error) {
     return reply.code(400).send({ error: (error as Error).message });
   }
 });
 
-server.get('/api/exercises/sessions/:id', async (request, reply) => {
+server.get('/api/group-games/:id', async (request, reply) => {
   const { id } = request.params as { id: string };
-  const session = getExerciseSession(id);
-  if (!session) return reply.code(404).send({ error: 'Session not found' });
-  return session;
+  const game = getGroupGame(id);
+  if (!game) return reply.code(404).send({ error: 'Game not found' });
+  return game;
 });
 
-server.post<{ Params: Id; Body: GameAnswerBody }>('/api/exercises/sessions/:id/answer', { schema: { body: gameAnswerBody } }, async (request, reply) => {
+server.post<{ Params: Id; Body: GameAnswerBody }>('/api/group-games/:id/answer', { schema: { body: gameAnswerBody } }, async (request, reply) => {
   try {
     const { id } = request.params;
     const { userId, exerciseId, answer } = request.body;
-    const result = submitExerciseAnswer(id, userId, exerciseId, answer);
-    return result;
+    return answerGroupGame(id, userId, exerciseId, answer);
   } catch (error) {
     return reply.code(400).send({ error: (error as Error).message });
   }
 });
 
-server.delete('/api/exercises/sessions/:id', async (request, reply) => {
+server.delete('/api/group-games/:id', async (request, reply) => {
   try {
     const { id } = request.params as { id: string };
-    closeExerciseSession(id);
+    closeGroupGame(id);
     return { success: true };
   } catch (error) {
     return reply.code(400).send({ error: (error as Error).message });

@@ -8,7 +8,7 @@ import { importLegacy, verifyLegacyImport } from '../src/migrate';
 import { Gift, Purchase, RoutineRun, RoutineRunTask, StateSnapshot } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
-// A state.json from an older deployment: no exerciseSessions/exerciseAssignments, and in the names it had before
+// A state.json from an older deployment: no group games or exercise assignments, and in the names it had before
 // #146: its deeds named as chores (`choreInstances`, `choreId`), its purchases `spendings`, its gifts `starTransfers`,
 // its routine runs `routineExecutions` and the tasks done in them `taskExecutions` (with `executionId`).
 const legacyState: Pick<StateSnapshot, 'userStars'>
@@ -39,11 +39,11 @@ const logLines = [
   '{"id":"log-3","timestamp":"2025-11-2', // truncated by a crash mid-append
 ];
 
-function setup(state: unknown = legacyState) {
+function setup(state: unknown = legacyState, lines: string[] = logLines) {
   const dir = tempDir();
   const sources = { stateFile: path.join(dir, 'state.json'), logsFile: path.join(dir, 'logs.jsonl') };
   writeFileSync(sources.stateFile, JSON.stringify(state, null, 2));
-  writeFileSync(sources.logsFile, logLines.join('\n') + '\n');
+  writeFileSync(sources.logsFile, lines.join('\n') + '\n');
   const store = new Store(path.join(dir, 'routine.db'));
   return { sources, store };
 }
@@ -62,7 +62,7 @@ test('imports every record, balance and log line, and verifies clean', () => {
   assert.deepEqual(snapshot.routineRuns, legacyRecords.routineRuns);
   assert.deepEqual(snapshot.routineRunTasks, legacyRecords.routineRunTasks);
   assert.deepEqual(store.logs.get('log-1')?.details, { runId: uuid(1), taskId: 't1', starsAwarded: 10 });
-  assert.deepEqual(snapshot.exerciseSessions, []);
+  assert.deepEqual(snapshot.groupGames, []);
   // The deeds in today's names (#146), every other field as it was
   assert.deepEqual(snapshot.deedInstances, [{ id: uuid(6), deedId: 'school-lunch', status: 'confirmed', availableAt: 'a', expiresAt: 'b',
     claimedBy: 'electra', claimedAt: 'c', attemptedAt: 'd', confirmedAt: 'e', starsAwarded: 5 }]);
@@ -87,6 +87,31 @@ test('imports every record, balance and log line, and verifies clean', () => {
 
   // Originals are untouched
   assert.deepEqual([hash(sources.stateFile), hash(sources.logsFile)], before);
+});
+
+// #146 (group game): a state.json written while the group game was an «exercise session» holds its games under
+// `exerciseSessions`, and logs.jsonl names them EXERCISE_SESSION_* with `sessionId`. They import as group games.
+const legacyGames = {
+  games: [{ id: uuid(7), playerIds: ['electra', 'iphigenia'], categories: ['Γλώσσα'], totalRounds: 1, currentRound: 1, questionsPerRound: 1,
+    currentQuestionIndex: 1, exerciseIds: ['lang-tf-1'], answers: { electra: [], iphigenia: [] }, startedAt: 's', completedAt: 'c',
+    totalStarsEarned: { electra: 1, iphigenia: 0 } }],
+  lines: [
+    JSON.stringify({ id: 'log-7', timestamp: '2025-11-24T20:05:00.000Z', type: 'EXERCISE_SESSION_START', details: { sessionId: uuid(7), players: ['electra', 'iphigenia'], categories: ['Γλώσσα'] } }),
+    JSON.stringify({ id: 'log-8', timestamp: '2025-11-24T20:06:00.000Z', type: 'EXERCISE_SESSION_COMPLETE', details: { sessionId: uuid(7), totalStars: { electra: 1, iphigenia: 0 } } }),
+  ],
+};
+
+test('a state.json with group games under their old name imports them as group games, and its log follows', () => {
+  const { sources, store } = setup({ ...legacyState, exerciseSessions: legacyGames.games }, legacyGames.lines);
+  assert.equal(importLegacy(store, sources).imported, true);
+  assert.deepEqual(store.snapshot().groupGames, legacyGames.games, 'every game, every field');
+  assert.deepEqual(store.logs.get('log-7'), { id: 'log-7', timestamp: '2025-11-24T20:05:00.000Z', type: 'GROUP_GAME_START',
+    details: { gameId: uuid(7), players: ['electra', 'iphigenia'], categories: ['Γλώσσα'] } });
+  assert.deepEqual(store.logs.get('log-8'), { id: 'log-8', timestamp: '2025-11-24T20:06:00.000Z', type: 'GROUP_GAME_COMPLETE',
+    details: { gameId: uuid(7), totalStars: { electra: 1, iphigenia: 0 } } });
+  const v = verifyLegacyImport(store, sources);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.rows.find(r => r.name === 'groupGames'), { name: 'groupGames', source: 1, db: 1, missing: 0, changed: 0 });
 });
 
 test('is idempotent: a second run imports nothing and never overwrites newer state', () => {

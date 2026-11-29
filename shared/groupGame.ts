@@ -3,15 +3,15 @@
 //
 // Type imports only, so the backend (CommonJS) and the frontend (Vite) can both load it.
 
-import type { ExerciseSession } from './types';
+import type { GroupGame } from './types';
 
 /** The question on screen, counted across rounds (answers accumulate across rounds). */
-export const currentQuestion = (s: ExerciseSession): number =>
-  (s.currentRound - 1) * s.questionsPerRound + s.currentQuestionIndex;
+export const currentQuestion = (g: GroupGame): number =>
+  (g.currentRound - 1) * g.questionsPerRound + g.currentQuestionIndex;
 
 /**
  * The player on turn: the first one, in the game's order, who hasn't answered the question on
  * screen. `players` leaves out the kids no longer in the config (their turn never comes).
  */
-export const playerOnTurn = (s: ExerciseSession, players: string[] = s.playerIds): string | undefined =>
-  players.find(pid => (s.answers[pid]?.length ?? 0) <= currentQuestion(s));
+export const playerOnTurn = (g: GroupGame, players: string[] = g.playerIds): string | undefined =>
+  players.find(pid => (g.answers[pid]?.length ?? 0) <= currentQuestion(g));

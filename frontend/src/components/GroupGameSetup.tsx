@@ -5,17 +5,17 @@ import { api, ApiError } from '../api';
 import type { Category, User } from '@shared/types';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
-import { gameSetupTour } from './ExerciseSetup.help';
+import { gameSetupTour } from './GroupGameSetup.help';
 import { sfx, sound } from '../sound/sfx';
 
-interface ExerciseSetupProps {
+interface GroupGameSetupProps {
   users: User[];
   onClose: () => void;
   // Resolves once the game has started; rejects with the server's refusal (the setup then says why)
   onStart: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) => Promise<void>;
 }
 
-export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, onStart }) => {
+export const GroupGameSetup: React.FC<GroupGameSetupProps> = ({ users, onClose, onStart }) => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]); // array of category IDs

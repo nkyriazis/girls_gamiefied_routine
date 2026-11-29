@@ -26,7 +26,7 @@ const EMPTY_STATE: AppState = {
     purchases: [],
     gifts: [],
     deedInstances: [],
-    exerciseSessions: [],
+    groupGames: [],
     exerciseAssignments: [],
     flowRuns: [],
     routineRuns: [],

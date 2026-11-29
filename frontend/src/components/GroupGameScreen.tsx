@@ -2,12 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext';
 import { api } from '../api';
-import type { Exercise, ExerciseSession, User } from '@shared/types';
+import type { Exercise, GroupGame, User } from '@shared/types';
 import { useAppSounds } from '../hooks/useAppSounds';
 import { SmartIcon } from './SmartIcon';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
-import { gameResultsTour, gameTour } from './ExerciseGame.help';
+import { gameResultsTour, gameTour } from './GroupGameScreen.help';
 
 // Sub-components for exercise types
 import { MultipleChoiceRenderer } from './exercises/MultipleChoiceRenderer';
@@ -19,19 +19,19 @@ import { NumberInputRenderer } from './exercises/NumberInputRenderer';
 import { sfx, sound } from '../sound/sfx';
 import { currentQuestion, playerOnTurn } from '@shared/groupGame';
 
-interface ExerciseGameProps {
-  session: ExerciseSession;
+interface GroupGameScreenProps {
+  game: GroupGame;
   onClose: () => void;
 }
 
-export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) => {
-  const { users, exerciseSessions } = useGame();
+export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose }) => {
+  const { users, groupGames } = useGame();
   const { playSuccess, playError, playComplete } = useAppSounds();
   
-  // Get the latest session state from context
-  const currentSession = useMemo(() => 
-    exerciseSessions.find(s => s.id === session.id) || session,
-  [exerciseSessions, session]);
+  // The game as the latest STATE has it
+  const currentGame = useMemo(() =>
+    groupGames.find(g => g.id === game.id) || game,
+  [groupGames, game]);
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,42 +39,42 @@ export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) 
   // What the server said about the answer just sent: its stars, not the next question's
   const [feedback, setFeedback] = useState<{ userId: string, correct: boolean, stars: number } | null>(null);
 
-  // Load all exercises needed for this session
+  // Load the game's questions
   useEffect(() => {
     const loadExercises = async () => {
       try {
         const allExercises = await api.getExercises();
-        const sessionExercises = currentSession.exerciseIds.map((id: string) => 
+        const questions = currentGame.exerciseIds.map((id: string) => 
           allExercises.find(e => e.id === id)
         ).filter(Boolean) as Exercise[];
-        setExercises(sessionExercises);
+        setExercises(questions);
       } catch (err) {
-        console.error('Failed to load session exercises:', err);
+        console.error('Failed to load the game\'s questions:', err);
       } finally {
         setIsLoading(false);
       }
     };
     loadExercises();
-  }, [currentSession.exerciseIds]);
+  }, [currentGame.exerciseIds]);
 
   // Overall question index (answers accumulate across rounds). Past the end once the last answer
   // is in: the last question stays under its feedback until the results show.
-  const overallQuestionIndex = currentQuestion(currentSession);
+  const overallQuestionIndex = currentQuestion(currentGame);
   const currentExercise = exercises[Math.min(overallQuestionIndex, exercises.length - 1)];
   
   const players = useMemo(() => 
-    currentSession.playerIds.map((id: string) => users.find(u => u.id === id)).filter(Boolean) as User[],
-  [currentSession.playerIds, users]);
+    currentGame.playerIds.map((id: string) => users.find(u => u.id === id)).filter(Boolean) as User[],
+  [currentGame.playerIds, users]);
 
   // The server takes an answer only from this player (shared/groupGame.ts)
-  const nextPlayerId = playerOnTurn(currentSession, players.map(p => p.id)) ?? currentSession.playerIds[0];
+  const nextPlayerId = playerOnTurn(currentGame, players.map(p => p.id)) ?? currentGame.playerIds[0];
 
   const handleAnswer = async (answer: unknown) => {
     if (submittingUser || feedback) return;
     
     setSubmittingUser(nextPlayerId);
     try {
-      const result = await api.submitExerciseAnswer(currentSession.id, nextPlayerId, currentExercise.id, answer);
+      const result = await api.answerGroupGame(currentGame.id, nextPlayerId, currentExercise.id, answer);
       
       setFeedback({ userId: nextPlayerId, correct: result.correct, stars: result.earnedStars });
       if (result.correct) {
@@ -88,7 +88,7 @@ export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) 
       setTimeout(() => {
         setFeedback(null);
         setSubmittingUser(null);
-        if (result.session.completedAt) {
+        if (result.game.completedAt) {
           playComplete();
         }
       }, 1500);
@@ -102,10 +102,10 @@ export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) 
   };
 
   if (isLoading) return <div className="game-loading">Προετοιμασία ερωτήσεων...<style>{styles}</style></div>;
-  if (!currentExercise && !currentSession.completedAt) return <div className="game-error">Σφάλμα φόρτωσης άσκησης.</div>;
+  if (!currentExercise && !currentGame.completedAt) return <div className="game-error">Σφάλμα φόρτωσης άσκησης.</div>;
 
   // Final Results Screen, once the last answer's «+⭐» has shown
-  if (currentSession.completedAt && !feedback) {
+  if (currentGame.completedAt && !feedback) {
     return (
       <HelpScreen tour={gameResultsTour()}>
       <motion.div 
@@ -125,7 +125,7 @@ export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) 
                 </div>
                 <div className="player-info">
                   <span className="player-name">{player.name}</span>
-                  <span className="player-stars">⭐ {currentSession.totalStarsEarned[player.id] || 0}</span>
+                  <span className="player-stars">⭐ {currentGame.totalStarsEarned[player.id] || 0}</span>
                 </div>
               </div>
             ))}
@@ -176,15 +176,15 @@ export const ExerciseGame: React.FC<ExerciseGameProps> = ({ session, onClose }) 
       {/* Header Info */}
       <div className="game-header">
         <div className="game-progress" {...help('game.progress')}>
-          <div className="round-indicator">Γύρος {currentSession.currentRound} / {currentSession.totalRounds}</div>
-          <div className="question-indicator">Ερώτηση {Math.min(currentSession.currentQuestionIndex + 1, currentSession.questionsPerRound)} / {currentSession.questionsPerRound}</div>
+          <div className="round-indicator">Γύρος {currentGame.currentRound} / {currentGame.totalRounds}</div>
+          <div className="question-indicator">Ερώτηση {Math.min(currentGame.currentQuestionIndex + 1, currentGame.questionsPerRound)} / {currentGame.questionsPerRound}</div>
         </div>
         
         <div className="players-scores" {...help('game.turn')}>
           {players.map((player: User) => (
-            <div key={player.id} className={`player-puck ${!currentSession.completedAt && nextPlayerId === player.id ? 'active-turn' : ''}`}>
+            <div key={player.id} className={`player-puck ${!currentGame.completedAt && nextPlayerId === player.id ? 'active-turn' : ''}`}>
               <span className="player-puck-name">{player.name}</span>
-              <span className="player-puck-stars">⭐ {currentSession.totalStarsEarned[player.id] || 0}</span>
+              <span className="player-puck-stars">⭐ {currentGame.totalStarsEarned[player.id] || 0}</span>
             </div>
           ))}
         </div>

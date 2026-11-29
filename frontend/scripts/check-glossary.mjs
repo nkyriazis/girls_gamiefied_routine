@@ -154,7 +154,7 @@ const ENFORCED = [
     term: 'Close (a routine)',
     // «Τέλος» for closing a routine: the routine card, the kids' lane a parent's close leaves (the home screen
     // has no other «Τέλος»), Σήμερα's button, and the warning about a cycle after a routine. The group game's
-    // «Τέλος» (ExerciseGame) and a lesson's «Τέλος μαθήματος!» are other screens.
+    // «Τέλος» (GroupGameScreen) and a lesson's «Τέλος μαθήματος!» are other screens.
     scope: [
       'frontend/src/components/InlineRoutinePlayer.tsx', 'frontend/src/components/Dashboard.tsx',
       'frontend/src/components/parent/today/KidCard.tsx', { file: 'backend/src/configChecks.ts', parts: ['flowCycles'] },

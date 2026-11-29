@@ -1,6 +1,6 @@
 import type {
   ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, Category,
-  ExerciseSession, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
+  GroupGame, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
@@ -156,12 +156,13 @@ export const api = {
   // Exercises
   getExercises: (category?: string) => get<Exercise[]>(category ? `/exercises?category=${category}` : '/exercises', 'Failed to fetch exercises'),
   getCategories: () => get<Category[]>('/exercises/categories', 'Failed to fetch the categories'),
-  startExerciseSession: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) =>
-    post<ExerciseSession>('/exercises/sessions', { playerIds, categories, totalRounds, questionsPerRound }, 'Failed to start exercise session'),
-  submitExerciseAnswer: (sessionId: string, userId: string, exerciseId: string, answer: unknown) =>
-    post<{ correct: boolean, earnedStars: number, session: ExerciseSession }>(`/exercises/sessions/${sessionId}/answer`, { userId, exerciseId, answer }, 'Failed to submit answer'),
+  // The group game (📚): started from the setup, answered in turns, closed with ✕
+  startGroupGame: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) =>
+    post<GroupGame>('/group-games', { playerIds, categories, totalRounds, questionsPerRound }, 'Failed to start the group game'),
+  answerGroupGame: (gameId: string, userId: string, exerciseId: string, answer: unknown) =>
+    post<{ correct: boolean, earnedStars: number, game: GroupGame }>(`/group-games/${gameId}/answer`, { userId, exerciseId, answer }, 'Failed to submit answer'),
   // A running game is cancelled; a finished one is taken off the screens (its record stays)
-  closeExerciseSession: (sessionId: string) => request<void>('DELETE', `/exercises/sessions/${sessionId}`, undefined, 'Failed to close exercise session'),
+  closeGroupGame: (gameId: string) => request<void>('DELETE', `/group-games/${gameId}`, undefined, 'Failed to close the group game'),
   startExtraProblem: (userId: string) =>
     post<ExerciseAssignmentWithExercise>('/exercise-assignments/extra', { userId }, 'Failed to start a problem'),
   // Help tours played (the owl stops offering them), and letting it offer again

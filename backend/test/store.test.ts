@@ -2,14 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'path';
 import { writeFileSync } from 'fs';
+import { createHash } from 'crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store';
-import { DeedInstance, ExerciseAssignment, ExerciseSession, StateSnapshot } from '../../shared/types';
+import { DeedInstance, ExerciseAssignment, GroupGame, StateSnapshot } from '../../shared/types';
 import { tempDir, uuid } from './helpers';
 
 function openStore() {
   const file = path.join(tempDir(), 'test.db');
   return { file, store: new Store(file) };
+}
+
+/** Undo #146's group game migration (slice 4) on a closed database: the group games' table by its old name. */
+function beforeGames(raw: DatabaseSync): void {
+  raw.exec('ALTER TABLE group_games RENAME TO exercise_sessions;');
 }
 
 /** Undo #146's routines migration (slice 3) on a closed database with no runs: an execution and, while on screen,
@@ -123,13 +129,13 @@ test('records round-trip exactly, including optional, boolean and JSON fields', 
   const chore: DeedInstance = {
     id: uuid(1), deedId: 'c1', status: 'claimed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c'
   };
-  const session: ExerciseSession = {
+  const game: GroupGame = {
     id: uuid(2), playerIds: ['u1', 'u2'], categories: [], totalRounds: 2, currentRound: 1, questionsPerRound: 3,
     currentQuestionIndex: 0, exerciseIds: ['e1'], answers: { u1: [{ exerciseId: 'e1', status: 'correct', answeredAt: 'x', earnedStars: 2 }] },
     startedAt: 's', totalStarsEarned: { u1: 2 }
   };
   store.deedInstances.put(chore);
-  store.exerciseSessions.put(session);
+  store.groupGames.put(game);
   store.routineRunTasks.put({ id: uuid(3), runId: uuid(4), taskId: 't', duration: 0, isOnTime: false, completedAt: 'z' });
   // A problem with a step shown worked (#68), and a row with none: no `shown` at all, as rows from before
   const shown: ExerciseAssignment = {
@@ -144,7 +150,7 @@ test('records round-trip exactly, including optional, boolean and JSON fields', 
   store.exerciseAssignments.put(retry);
 
   assert.deepEqual(store.deedInstances.get(uuid(1)), chore);
-  assert.deepEqual(store.exerciseSessions.get(uuid(2)), session);
+  assert.deepEqual(store.groupGames.get(uuid(2)), game);
   assert.equal(store.routineRunTasks.get(uuid(3))?.isOnTime, false);
   assert.deepEqual(store.exerciseAssignments.get(uuid(5)), shown);
   assert.deepEqual(store.exerciseAssignments.get(uuid(6)), plain);
@@ -160,12 +166,13 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (six migrations back: #136's column, the lessons' table after it, #146's deeds, its store, its routine runs
-  // and its kids' routines)
+  // (seven migrations back: #136's column, the lessons' table after it, #146's deeds, its store, its routine runs,
+  // its kids' routines and its group game)
+  beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 6}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 7}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -182,10 +189,11 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 5}`);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 6}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -204,10 +212,11 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`PRAGMA user_version = ${version - 4}`);
+  raw.exec(`PRAGMA user_version = ${version - 5}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -240,9 +249,10 @@ test('a database from before the store slice moves its purchases and gifts row b
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
-  raw.exec(`PRAGMA user_version = ${version - 3}`);
+  raw.exec(`PRAGMA user_version = ${version - 4}`);
   const rowids = OLD_STORE.write(raw);
   raw.close();
 
@@ -325,8 +335,9 @@ test('a database from before the routines slice moves each run to one row of rou
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeGames(raw);
   beforeRuns(raw);
-  raw.exec(`PRAGMA user_version = ${version - 2}`);
+  raw.exec(`PRAGMA user_version = ${version - 3}`);
   const rowids = OLD_RUNS.write(raw);
   raw.close();
 
@@ -362,6 +373,82 @@ test('a database from before the routines slice moves each run to one row of rou
     rowids, 'each run keeps its rowid');
   assert.equal((after.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN (?, ?)').get(...OLD_RUNS.tables) as { n: number }).n, 0, 'the old tables are gone');
   after.close();
+});
+
+// #146 (group game): the group game by its glossary name. piserve's database holds its games in exercise_sessions
+// and a log that names them EXERCISE_SESSION_* with `sessionId`. After the migration every game is in group_games,
+// every field as it was, in its rowid; the log says GROUP_GAME_* with `gameId`, and a STATE_REPLACED's `changed`
+// lists `groupGames`; nothing else in the log moves. The snapshot's key is new, so the state's version after the
+// migration is not the one before it (an editor left open across the deploy gets one 409 and reloads); but it is
+// stable after it: the rows keep their rowids, so an untouched state hashes the same on every read and reopen (#98).
+const OLD_GAMES = {
+  rows: [
+    // finished and closed; finished, results on screen; running (inserted against their ids' order)
+    { id: uuid(62), playerIds: ['u1', 'u2'], categories: ['Γλώσσα'], totalRounds: 1, currentRound: 1, questionsPerRound: 1, currentQuestionIndex: 1,
+      exerciseIds: ['lang-tf-1'], answers: { u1: [{ exerciseId: 'lang-tf-1', status: 'correct', answeredAt: 'a', earnedStars: 1 }], u2: [] },
+      startedAt: '2026-11-01T17:00:00.000Z', completedAt: '2026-11-01T17:05:00.000Z', totalStarsEarned: { u1: 1, u2: 0 }, dismissedAt: '2026-11-01T17:06:00.000Z' },
+    { id: uuid(61), playerIds: ['u2'], categories: [], totalRounds: 2, currentRound: 2, questionsPerRound: 1, currentQuestionIndex: 1,
+      exerciseIds: ['math-mc-1', 'lang-tf-1'], answers: { u2: [] }, startedAt: '2026-11-02T17:00:00.000Z', completedAt: '2026-11-02T17:04:00.000Z',
+      totalStarsEarned: { u2: 2 }, dismissedAt: null },
+    { id: uuid(63), playerIds: ['u1', 'u2'], categories: ['Μαθηματικά'], totalRounds: 1, currentRound: 1, questionsPerRound: 2, currentQuestionIndex: 0,
+      exerciseIds: ['math-mc-1', 'math-tp-1'], answers: { u1: [], u2: [] }, startedAt: '2026-11-03T17:00:00.000Z', completedAt: null,
+      totalStarsEarned: { u1: 0, u2: 0 }, dismissedAt: null },
+  ],
+  logs: [
+    { id: 'g1', timestamp: '2026-11-01T17:00:00.000Z', type: 'EXERCISE_SESSION_START', details: { sessionId: uuid(62), players: ['u1', 'u2'], categories: ['Γλώσσα'] } },
+    { id: 'g2', timestamp: '2026-11-01T17:05:00.000Z', type: 'EXERCISE_SESSION_COMPLETE', details: { sessionId: uuid(62), totalStars: { u1: 1, u2: 0 } } },
+    { id: 'g3', timestamp: '2026-11-02T08:00:00.000Z', type: 'STATE_REPLACED', details: { source: 'advanced', stars: {}, changed: ['exerciseSessions', 'purchases'], cleared: { flowRuns: 0, routineRuns: 0 } } },
+    { id: 'g4', timestamp: '2026-11-02T09:00:00.000Z', type: 'X', details: { sessionId: 'not a game of ours' } },
+  ],
+  /** Write them into a database taken back before the group game slice; the games' ids and rowids, in rowid order. */
+  write(raw: DatabaseSync) {
+    const json = new Set(['playerIds', 'categories', 'exerciseIds', 'answers', 'totalStarsEarned']);
+    const keys = Object.keys(OLD_GAMES.rows[0]);
+    const insert = raw.prepare(`INSERT INTO exercise_sessions (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`);
+    for (const r of OLD_GAMES.rows) insert.run(...Object.entries(r).map(([k, v]) => (json.has(k) ? JSON.stringify(v) : v) as string | number | null));
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    for (const l of OLD_GAMES.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+    return raw.prepare('SELECT id, rowid FROM exercise_sessions ORDER BY rowid').all();
+  },
+};
+
+test('a database from before the group game slice moves each game to group_games row by row, its log following, and its version holds after', () => {
+  const { file, store } = openStore();
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeGames(raw);
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const rowids = OLD_GAMES.write(raw);
+  raw.close();
+
+  const reopened = new Store(file);
+  const noNulls = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null));
+  assert.deepEqual(reopened.groupGames.all().map(g => ({ ...g })), OLD_GAMES.rows.map(noNulls), 'every game, every field, in rowid order');
+  assert.deepEqual(reopened.snapshot().groupGames.map(g => g.id), OLD_GAMES.rows.map(r => r.id));
+  const [g1, g2, g3, g4] = OLD_GAMES.logs;
+  assert.deepEqual(reopened.recentLogs(10).reverse(), [
+    { ...g1, type: 'GROUP_GAME_START', details: { gameId: uuid(62), players: ['u1', 'u2'], categories: ['Γλώσσα'] } },
+    { ...g2, type: 'GROUP_GAME_COMPLETE', details: { gameId: uuid(62), totalStars: { u1: 1, u2: 0 } } },
+    { ...g3, details: { ...g3.details, changed: ['groupGames', 'purchases'] } },
+    g4, // not about a group game: as it was
+  ]);
+  // The state's version after the migration: the same on every read, and after a reopen
+  const stateVersion = (s: Store) => createHash('sha256').update(JSON.stringify(s.snapshot())).digest('hex').slice(0, 12);
+  const after = stateVersion(reopened);
+  assert.equal(stateVersion(reopened), after);
+  // And the table works under its new name
+  reopened.groupGames.put({ ...noNulls(OLD_GAMES.rows[2]) as unknown as GroupGame, currentQuestionIndex: 1 });
+  reopened.groupGames.put(noNulls(OLD_GAMES.rows[2]) as unknown as GroupGame); // back as it was
+  assert.equal(stateVersion(reopened), after, 'an update keeps its rowid, so the version holds');
+  reopened.close();
+  const again = new Store(file);
+  assert.equal(stateVersion(again), after, 'and after a reopen');
+  again.close();
+  const db = new DatabaseSync(file);
+  assert.deepEqual(db.prepare('SELECT id, rowid FROM group_games ORDER BY rowid').all(), rowids, 'each game keeps its rowid');
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'exercise_sessions'").get() as { n: number }).n, 0, 'the old table is gone');
+  db.close();
 });
 
 test('hasHistory: a new database has none; any star, run, log or seen tour is history', () => {
@@ -429,7 +516,7 @@ test('replaceState swaps all runtime state but keeps the log', () => {
   const state: StateSnapshot = {
     userStars: { u1: 7 },
     routineRuns: [{ id: uuid(1), userId: 'u1', routineId: 'r', kidRoutineId: 'a1', startedAt: 's', totalStars: 7, completedAt: 'c' }],
-    routineRunTasks: [], purchases: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    routineRunTasks: [], purchases: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: []
   };
   store.replaceState(state);
   assert.deepEqual(store.snapshot(), state);
@@ -484,7 +571,8 @@ test('a flow on screen from before the kids\' routines slice, at its alarm: its 
   old.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  beforeGames(raw);
+  raw.exec(`PRAGMA user_version = ${version - 2}`);
   OLD_FLOW_RUN.write(raw);
   raw.close();
   const { alarm } = OLD_FLOW_RUN;

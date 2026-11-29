@@ -157,7 +157,7 @@ export interface DeedWithInstance extends Deed {
   instance?: DeedInstance;
 }
 
-// --- School Exercises System ---
+// --- Exercises: the daily set and the group game ---
 
 // A group of the group game's questions (GLOSSARY.md: Category), listed in exercises.json's `categories`
 export interface Category {
@@ -352,7 +352,8 @@ export interface ExerciseAssignmentWithExercise extends ExerciseAssignment {
   revision?: boolean; // from a lower grade's pool, as revision (#49): her card says «Επανάληψη»
 }
 
-export interface ExerciseSession {
+// A group game (GLOSSARY.md: Group game): kids answer its questions in turns on one screen
+export interface GroupGame {
   id: string;
   playerIds: string[];
   categories: string[];
@@ -360,7 +361,7 @@ export interface ExerciseSession {
   currentRound: number;
   questionsPerRound: number;
   currentQuestionIndex: number;
-  exerciseIds: string[]; // pre-drawn for the session
+  exerciseIds: string[]; // its questions, drawn when it starts
   answers: Record<string, ExerciseAnswer[]>; // keyed by userId
   startedAt: string;
   completedAt?: string;
@@ -425,7 +426,7 @@ export interface StateSnapshot {
   purchases: Purchase[];
   gifts: Gift[];
   deedInstances: DeedInstance[];
-  exerciseSessions: ExerciseSession[];
+  groupGames: GroupGame[];
   exerciseAssignments: ExerciseAssignment[];
 }
 
@@ -594,7 +595,7 @@ export interface AppState {
   purchases: Purchase[];
   gifts: Gift[];
   deedInstances: DeedInstance[]; // open ones, plus ones closed in the last 24h
-  exerciseSessions: ExerciseSession[]; // running group games, then those finished in the last 30 minutes and not closed
+  groupGames: GroupGame[]; // running group games, then those finished in the last 30 minutes and not closed
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
   flowRuns: FlowRun[];
   routineRuns: RoutineRunOnScreen[];

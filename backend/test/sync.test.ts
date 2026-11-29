@@ -18,7 +18,7 @@ class FakeClient implements Client {
 function stateWith(n: number): AppState {
   return {
     config: { schemaVersion: 3, users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
-    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
+    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
     purchases: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };
 }
@@ -113,7 +113,7 @@ test('the store reports every runtime-state write, and only those', () => {
   store.appendLog({ id: uuid(2), timestamp: 't', type: 'X', details: {} }); expect(0, 'action log');
   store.replaceState({
     userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
-    deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    deedInstances: [], groupGames: [], exerciseAssignments: []
   });
   assert.ok(changes > 0, 'replaceState');
 });

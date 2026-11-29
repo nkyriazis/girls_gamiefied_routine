@@ -12,8 +12,8 @@ import { StoreModal } from './store/StoreModal';
 import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
 import { useTouchDevice } from '../hooks/useTouchDevice';
-import { ExerciseSetup } from './ExerciseSetup';
-import { ExerciseGame } from './ExerciseGame';
+import { GroupGameSetup } from './GroupGameSetup';
+import { GroupGameScreen } from './GroupGameScreen';
 import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
 import { openCount } from './deedKinds';
@@ -49,7 +49,7 @@ const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected'
 export const Dashboard: React.FC = () => {
   const {
     users, deeds, deedInstances,
-    exerciseSessions, exerciseAssignments, flowRuns, routineRuns, subscribe
+    groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
   const dismissDeedNotification = useCallback((id: string) => {
@@ -263,10 +263,10 @@ export const Dashboard: React.FC = () => {
         </motion.button>
       )}
 
-      {/* Floating School Exercises Button */}
+      {/* Floating group game button (📚) */}
       {totalActiveCount === 0 && (
         <motion.button
-          className="exercise-fab"
+          className="group-game-fab"
           {...help('home.game')}
           {...sound('open')}
           onClick={() => setSetupOpen(true)}
@@ -323,11 +323,11 @@ export const Dashboard: React.FC = () => {
       {/* Exercise Overlays */}
       <AnimatePresence>
         {setupOpen && (
-          <ExerciseSetup
+          <GroupGameSetup
             users={users}
             onClose={() => setSetupOpen(false)}
             onStart={async (p, c, r, q) => {
-              await api.startExerciseSession(p, c, r, q);   // a refusal stays in the setup, which says why
+              await api.startGroupGame(p, c, r, q);   // a refusal stays in the setup, which says why
               setSetupOpen(false);
             }}
           />
@@ -335,11 +335,11 @@ export const Dashboard: React.FC = () => {
       </AnimatePresence>
 
       <AnimatePresence>
-        {exerciseSessions.length > 0 && (
-          <ExerciseGame
-            key={exerciseSessions[0].id}
-            session={exerciseSessions[0]}
-            onClose={() => api.closeExerciseSession(exerciseSessions[0].id)}
+        {groupGames.length > 0 && (
+          <GroupGameScreen
+            key={groupGames[0].id}
+            game={groupGames[0]}
+            onClose={() => api.closeGroupGame(groupGames[0].id)}
           />
         )}
       </AnimatePresence>
@@ -864,8 +864,8 @@ export const Dashboard: React.FC = () => {
           text-align: center;
         }
 
-        /* Floating School Exercises Button */
-        .exercise-fab {
+        /* Floating group game button (📚) */
+        .group-game-fab {
           position: fixed;
           right: 1.5rem;
           top: calc(var(--fab-at) + 2 * var(--fab-step));
