@@ -15,10 +15,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [dir, casePath] = process.argv.slice(2);
-const src = JSON.parse(fs.readFileSync(path.join(dir, 'lesson.src.json'), 'utf8'));
-const lesson = JSON.parse(fs.readFileSync(path.join(dir, 'package', 'lesson.json'), 'utf8'));
-const expect = casePath ? JSON.parse(fs.readFileSync(casePath, 'utf8')) : {};
+// The checks as a function, for the build (below, as a script) and for the lesson-authoring server, which checks a
+// lesson as it is written. Input: the source, the lesson as the Pi reads it, the pages' text, the work dir (for
+// figures.json and its name), and a case's expectations. Returns one result per check: {name, ok, detail, look?, pending?, how?}.
+export function runChecks({ dir, src, lesson, pageText, expect = {} }) {
 const results = [];
 // A LOOK is for a person to judge (it may be the PDF's layout, not the lesson); it doesn't fail the build
 const check = (name, ok, detail = '', look = false) => results.push({ name, ok, detail, look });
@@ -30,7 +30,6 @@ const how = text => { results.at(-1).how = text; };
 // The book's text, the way the sentences may quote it: hyphenated line ends joined, bullets and spacing flattened
 const norm = t => t.normalize('NFC').replace(/-\s*\n\s*/g, '').replace(/(\p{L})-\s+(\p{Ll})/gu, '$1$2').replace(/[•W]\s/g, ' ').replace(/[’'`]/g, '’')
   .replace(/[«»"“”]/g, '"').replace(/\s+/g, ' ').toLowerCase();
-const pageText = fs.readdirSync(path.join(dir, 'pages-text')).map(f => fs.readFileSync(path.join(dir, 'pages-text', f), 'utf8')).join('\n');
 const book = norm(pageText);
 const words = t => norm(t).replace(/[.,;:!?·()"…—–]/g, ' ').split(' ').filter(Boolean);
 const bookWords = words(pageText);
@@ -45,7 +44,10 @@ function fromBook(sentence) {
 }
 
 const wc = p => p.sentences.join(' ').split(/\s+/).length;
-check('5-8 pieces', lesson.pieces.length >= 5 && lesson.pieces.length <= 8, `${lesson.pieces.length}`);
+// No cap (2026-11-28): the count follows from covering every section in pieces of one idea; a cap made the writer
+// drop a section. Over 10 the owner looks; under 3 is no lesson.
+check('at least 3 pieces', lesson.pieces.length >= 3, `${lesson.pieces.length}`);
+check('10 pieces or fewer (more: is each one idea, and is it all the chapter?)', lesson.pieces.length <= 10, `${lesson.pieces.length}`, true);
 how('Attention fades on long text: one idea a piece. Too few: split a piece that holds two ideas. Too many: leave out the passage that matters least (never merge into a long piece).');
 const long = lesson.pieces.filter(p => wc(p) > 75 || p.sentences.length > 4 || p.sentences.length < 2);
 check('pieces of 2-4 sentences, at most ~70 words', !long.length, long.map(p => `${p.id}: ${p.sentences.length} sentences, ${wc(p)} words`).join('; '));
@@ -68,8 +70,10 @@ for (const profile of ['adhd', 'plain']) {
   check(on + 'book (after) right before end', S.at(-1)?.do === 'end' && S.at(-2)?.do === 'book' && S.at(-2)?.when === 'after');
   how('The script closes book (when: after) → end.');
   const between = reads.map((r, k) => S.slice(r + 1, reads[k + 1] ?? S.length).filter(s => s.do === 'ask' && !s.review).length);
-  check(on + '1-3 questions after every piece', between.every(n => n >= 1 && n <= 3), between.join(' '));
-  how('Each read is followed by 1-3 ask steps on that piece (not review) before the next read, on this path: the answer comes at once, while the piece is fresh.');
+  // 1-2, not 1-3 (the owner, 2026-11-28): 27 questions for two pages was too much for her, and every step of making
+  // a lesson grows with the count
+  check(on + '1-2 questions after every piece', between.every(n => n >= 1 && n <= 2), between.map((n, k) => [S[reads[k]].piece, n]).filter(([, n]) => n < 1 || n > 2).map(([p, n]) => `${p}: ${n}`).join(', '));
+  how('Each read is followed by 1-2 ask steps on that piece (not review) before the next read, on this path: the answer comes at once, while the piece is fresh.');
   check(on + 'an explain', at('explain').length >= 1 && at('explain').length <= 2, `${at('explain').length}`);
   how('One or two explain steps a lesson, after a piece with a cause or a why (saying it to someone is what makes it stay).');
   const review = asks.filter(i => S[i].review);
@@ -157,6 +161,78 @@ const unsaid = own.filter(t => UNSAID.test(t));
 check('your own text is written as it is said (no brackets, abbreviations or unit symbols)', !unsaid.length, unsaid.map(t => t.slice(0, 50)).join(' | '));
 how("The owl says all of it aloud. Write it as it is said: «μέτρα», «μετά Χριστόν»; a thing in brackets becomes its own short sentence, or goes. (The book's own sentences keep theirs: the speech rules say them.)");
 
+// --- Material quality (2026-11-28): what two blind judges found in κεφ. 17's lessons that a machine can decide.
+
+// Coverage: every lettered section of the chapter («α. Οι Σλάβοι») has a piece, or the writer says why it is out
+// (`leftOut` in the source, which the owner sees): one judge's lesson dropped the Arabs, a quarter of the chapter.
+const HEAD = /^([α-θ])[.΄]\s+(\p{Lu}.{2,60})$/u;
+const sections = [];
+for (const line of pageText.split('\n')) {
+  const m = line.trim().match(HEAD);
+  if (m) sections.push({ head: `${m[1]}. ${m[2]}`, text: '' });
+  else if (sections.length) sections.at(-1).text += line + '\n';
+}
+const pieceGrams = new Set(lesson.pieces.flatMap(p => p.sentences).flatMap(t => { const w = words(t); return w.slice(2).map((x, i) => `${w[i]} ${w[i + 1]} ${x}`); }));
+const named = (src.leftOut ?? []).map(x => norm(typeof x === 'string' ? x : x.section ?? '').toLowerCase());
+const uncovered = sections.filter(sec => {
+  const w = words(sec.text);
+  const hits = w.slice(2).filter((x, i) => pieceGrams.has(`${w[i]} ${w[i + 1]} ${x}`)).length;
+  return hits < 3 && !named.some(n => n && norm(sec.head).toLowerCase().includes(n.replace(/^[α-θ][.΄]\s*/, '')));
+});
+check('every section of the chapter has a piece, or is named in leftOut', !uncovered.length, uncovered.map(x => x.head).join(' | '));
+how('Give the section a piece (its main sentences), or add it to "leftOut": [{"section": "δ. Οι Άραβες και ο Μωάμεθ", "why": "…"}]: the owner decides.');
+if (src.leftOut?.length) check(`left out on purpose: ${src.leftOut.map(x => x.section ?? x).join(' | ')}`, false, (src.leftOut ?? []).map(x => x.why ?? '').join(' | '), true);
+
+// A picture's box against the one measured from the PDF (tools/lessons/figures.sh): a box the writer drew by eye
+// is checked by a machine, not by a second look (the review, 2026-11-28). A LOOK: a part cut on purpose is fine.
+const figPath = path.join(dir, 'figures.json');
+if (fs.existsSync(figPath)) {
+  const figs = JSON.parse(fs.readFileSync(figPath, 'utf8')).pages ?? {};
+  const iou = (a, b) => { const w = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]), h = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+    const i = Math.max(0, w) * Math.max(0, h); return i / (a[2] * a[3] + b[2] * b[3] - i); };
+  const off = Object.entries(src.pictures ?? {}).flatMap(([name, pic]) => (Array.isArray(pic.box?.[0]) ? pic.box : [pic.box]).map(b => {
+    const cands = (figs[pic.page] ?? []).flatMap(f => [f.box, ...(f.parts ?? [])]);
+    const best = cands.reduce((m, c) => Math.max(m, iou(c, b)), 0);
+    return best < 0.9 ? `${name} ${b.join(',')} (best measured ${Math.round(best * 100)}%)` : null;
+  })).filter(Boolean);
+  check('every picture\'s box is one measured from the PDF (figures.md)', !off.length, off.join(' | '), true);
+  how('Copy the box from figures.md. A part of a picture cut on purpose: leave it and say so.');
+}
+
+// «μη»/«δε» take their ν before a vowel and κ π τ ξ ψ μπ ντ γκ τσ τζ: «μην μπαίνει», «δεν έχει» (the grammar's rule;
+// the judges found «να μη μπαίνει» twice)
+const NOT_N = /(?<![\p{L}])(μη|δε)\s+(?=[αεηιουωάέήίόύώϊϋΐΰ]|κ|π|τ|ξ|ψ|μπ|ντ|γκ)/iu;
+const notN = own.filter(t => NOT_N.test(t));
+check('«μην»/«δεν» before a vowel and κ π τ ξ ψ μπ ντ γκ τσ τζ', !notN.length, notN.map(t => t.slice(0, 50)).join(' | '));
+how('«μην μπαίνει», «δεν έχει», «μην τους»; «μη» and «δε» only before the other consonants («μη φύγεις»).');
+
+const asksQ = lesson.script.map((s, i) => ({ s, i, q: s.question })).filter(x => x.s.do === 'ask');
+// A fill-blank checks each gap in place: «από {0} και {1}» marks «θάλασσα και στεριά», which is as right, wrong
+const swappable = asksQ.filter(x => x.q.type === 'fill-blank' && /\{\d+\}\s*(?:,|και|κι|ή|μα)\s*\{\d+\}/.test(x.q.textWithGaps ?? ''));
+check('no fill-blank whose gaps can swap («{0} και {1}»)', !swappable.length, swappable.map(x => `script[${x.i}]`).join(' '));
+how('Leave one of the two as text and gap the other, or ask it another way.');
+
+// The open questions for the parent are the book's (the writer added one of its own in κεφ. 17)
+// The book's open questions: a sentence ending in «;», and the prompts it asks as statements, marked by its question
+// bullet (W) or opening «Ας συζητήσουμε» (geografia-e-26, istoria-e-14: the fixers found the check refusing them)
+const bookQs = pageText.replace(/\s*\n\s*/g, ' ').split(/(?<=[.;!])\s+/).map(t => t.trim())
+  .filter(t => t.endsWith(';') || /^W\s/.test(t) || /^Ας συζητ/.test(t));
+const stems = t => new Set(words(t).filter(w => w.length >= 4).map(w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').slice(0, 4)));
+const ownTalk = (lesson.talk ?? []).filter(t => { const a = stems(t); return !bookQs.some(b => { const c = stems(b); const n = [...a].filter(x => c.has(x)).length; return n >= Math.min(3, a.size) || n / Math.max(1, a.size) >= 0.6; }); });
+// A book with no open questions on these pages: the writer's own are for the owner to judge (a LOOK)
+check('the questions to talk about are the book\'s', !ownTalk.length, ownTalk.map(t => t.slice(0, 50)).join(' | '), !bookQs.length);
+how('talk holds the book\'s own open questions (in the singular), not new ones.');
+
+// A choice answered by its shape, not by reading: the right one far the longest, or the wrong ones flagged by an
+// absolute word («Μόνο με στρατό») that a child learns is always wrong
+const ABS = /^(?:μόνο|ποτέ|πάντα|καθόλου|κανένας|κανένα|καμία|όλοι|όλα|όλες)(?![\p{L}])/iu;
+const shaped = asksQ.filter(x => x.q.type === 'multiple-choice').filter(x => {
+  const o = x.q.options.map(String), right = o[x.q.correctIndex], wrong = o.filter((_, k) => k !== x.q.correctIndex);
+  return right.length >= 1.5 * Math.max(...wrong.map(w => w.length)) || (wrong.some(w => ABS.test(w)) && !ABS.test(right));
+});
+check('no choice gives its answer away (the right one far the longest, or a wrong one starting «Μόνο», «Ποτέ», «Καθόλου»…)', !shaped.length, shaped.map(x => `script[${x.i}]`).join(' '));
+how('Options of about the same length; a wrong one is a near miss, a thing the chapter says or close to the answer, never marked by «Μόνο», «Ποτέ», «Καθόλου».');
+
 // --- Pending: rules of the skill a machine can decide, written down 2026-11 when the skill became briefs + checks.
 // They fail nothing until the owner promotes them (pending → check).
 
@@ -186,6 +262,8 @@ how('Pick the 1-3 pictures that carry meaning (a map, a diagram, a photo the tex
 const asksAll = lesson.script.map((s, i) => ({ s, i, q: s.question })).filter(x => x.s.do === 'ask');
 const where = x => `script[${x.i}]`;
 const bad = (name, list, fix) => { pending(name, !list.length, list.map(where).join(' ')); how(fix); };
+// The same, enforced: a judge's finding the owner promoted (2026-11-28)
+const must = (name, list, fix) => { check(name, !list.length, list.map(where).join(' ')); how(fix); };
 bad('multiple choice has 3 options', asksAll.filter(x => x.q.type === 'multiple-choice' && x.q.options.length !== 3),
   'Three options, one right; the wrong ones from the same text: each a thing the chapter says or a near miss of the answer, never one nobody would pick.');
 bad('a fill-blank word bank has 1-2 extra words', asksAll.filter(x => x.q.type === 'fill-blank' && ![1, 2].includes(x.q.options.length - x.q.correctAnswers.length)),
@@ -229,6 +307,128 @@ const unsaid2 = own.filter(t => UNSAID2.test(t));
 pending('your own text is written as it is said (Greek word edges: «π.χ.», «κ.ά.»)', !unsaid2.length, unsaid2.map(t => t.slice(0, 50)).join(' | '));
 how('As the check of the same name.');
 
+// --- Pending, 2026-11-28: what two blind judges found in κεφ. 17's lessons istoria-e-17-c/d/e (harden).
+// Words compared by stem: lowercase, accents dropped, the first 5 letters
+const fold = t => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+const stem5 = w => fold(w).slice(0, 5);
+const contentStems = t => new Set(words(t).filter(w => w.length >= 4).map(stem5));
+const readOrder = [...new Set(lesson.script.filter(s => s.do === 'read').map(s => s.piece))].map(id => lesson.pieces.find(p => p.id === id)).filter(Boolean);
+const pieceOrder = [...readOrder, ...lesson.pieces.filter(p => !readOrder.includes(p))];
+
+// A breath alone is no move (source.md): the restlessness the move is for stays, and she sits through the next pieces
+// with it. Found: two judges, istoria-e-17-c (the move after p6, «a move every 2-3 pieces» counted it), 2026-11-28.
+const BREATH = /ανασ|αναπν|εισπν|εκπν/;
+const BODY = /σηκ|τεντ|περπατ|βημα|πηδ|κυκλ|καθισμ|χερ|ποδ|ωμο|ωμων|κουν|σωμα|τρεξ|χορευ|χορεψ|γυρν|γυρισ|σκυψ|αγγιξ|στριψ|λυγισ|κεφαλ|λαιμ|γονατ|παλαμ/;
+const breathOnly = lesson.script.map((s, i) => ({ s, i })).filter(x => x.s.do === 'move' && plays(x.s, 'adhd') && BREATH.test(fold(x.s.text ?? '')) && !BODY.test(fold(x.s.text ?? '')));
+check('[adhd] every move moves the body (a breath alone is none)', !breathOnly.length, breathOnly.map(where).join(' '));
+how('Make it a move of the body she can do by her chair: «σήκω και κάνε 5 κύκλους με τους ώμους», «κάνε 5 καθίσματα». A breath may come with it, never alone.');
+
+// A false true-false with «πάντα», «ποτέ», «μόνο»… is answered by the word, not by the piece: a child learns that
+// absolutes are false. Found: two judges, istoria-e-17-c (p4's, «πάντα»), 2026-11-28. Not «όλοι», «κανένας»: a piece
+// that teaches «not all» (only some volcanoes, only some inhabitants) is rightly asked as «όλοι…;» (the sweep)
+const ABS_TF = /(?<![\p{L}])(?:πάντα|πάντοτε|ποτέ|μόνο|καθόλου)(?![\p{L}])/iu;
+must('a false true-false says no «πάντα», «ποτέ», «μόνο», «καθόλου»', asksAll.filter(x => x.q.type === 'true-false' && x.q.correctValue === false && ABS_TF.test(x.q.question ?? '')),
+  'Make it false by a fact the piece gives (a wrong who, what, where or why), not by an absolute word; or make it a true statement in her own words.');
+
+// A true true-false that is its piece's sentence (or the sentence's «Πιο απλά») almost word for word is answered by
+// recognising it, not by understanding (source.md «Questions»). Found: two judges, istoria-e-17-e (p3, p6), 2026-11-28.
+const STOP = new Set(['αυτο', 'αυτη', 'αυτα', 'αυτω', 'αυτοι', 'αυτου', 'αυτης', 'εναν', 'ενας', 'στην', 'στον', 'στις', 'στους', 'οταν', 'οπως', 'οποι', 'οποιο', 'οποια', 'ηταν', 'ειναι', 'ειχα', 'ειχε', 'εχουν', 'εχει', 'πολυ', 'πολλ', 'πολλο', 'πολλε', 'πολλα', 'μετα', 'πριν', 'τους', 'μονο', 'ακομ', 'ομως', 'γιατι', 'εκει', 'κατα', 'μεσα', 'εξω', 'πανω', 'κατω', 'αλλα', 'αλλοι', 'αλλου', 'αλλες', 'αλλο', 'αλλη', 'καποι', 'μαζι', 'ολους', 'ολοι', 'ολες', 'ολα', 'ολων']);
+const optionStems = t => new Set([...contentStems(t)].filter(w => !STOP.has(w)));
+// Against the sentence alone and against its «Πιο απλά» alone: a statement that takes a clause from each is reworded
+const copied = asksAll.filter(x => x.q.type === 'true-false' && x.q.correctValue === true && x.s.piece).filter(x => {
+  const p = lesson.pieces.find(p => p.id === x.s.piece), a = optionStems(x.q.question ?? '');
+  // Under 3 content words («Η Σαντορίνη έχει ηφαίστειο») is a short fact, not a copied sentence
+  if (!p || a.size < 3) return false;
+  return p.sentences.some((s, k) => [s, p.easy?.[k] ?? ''].some(t => { const b = optionStems(t); return [...a].filter(w => b.has(w)).length / a.size >= 0.8; }));
+});
+must('a true true-false is not its piece\'s sentence word for word', copied,
+  'Say the fact in other words (a cause, a who, a what for), or ask it as another type: copied, it is answered by recognising the sentence.');
+
+// The sections of the book's pages (the coverage check's), each with the trigrams that are its alone: not in another
+// section, nor in the text before the first heading
+const tri = t => { const w = words(t); return new Set(w.slice(2).map((x, i) => `${w[i]} ${w[i + 1]} ${x}`)); };
+const preGrams = (() => { const out = []; for (const line of pageText.split('\n')) { if (HEAD.test(line.trim())) break; out.push(line); } return tri(out.join('\n')); })();
+const secGrams = sections.map(s => tri(s.text));
+const ownGrams = secGrams.map((g, k) => [...g].filter(x => !preGrams.has(x) && secGrams.every((h, j) => j === k || !h.has(x))));
+const ownHits = ownGrams.map(g => g.filter(x => pieceGrams.has(x)).length);
+const isLeftOut = sec => named.some(n => n && norm(sec.head).toLowerCase().includes(n.replace(/^[α-θ][.΄]\s*/, '')));
+
+// A wrong option made of a section she hasn't read yet is one nobody picks: a free answer. Found: two judges,
+// istoria-e-17-e (p4's and p5's choices, from the Arabs' section), 2026-11-28.
+const sectionOf = p => { const g = tri(p.sentences.join(' ')); let best = -1, n = [...g].filter(x => preGrams.has(x)).length;
+  secGrams.forEach((h, k) => { const m = [...g].filter(x => h.has(x)).length; if (m > n) { n = m; best = k; } }); return best; };
+const pieceStems = lesson.pieces.map(p => ({ p, sec: sectionOf(p), stems: optionStems([...p.sentences, ...Object.values(p.easy ?? {}), ...(p.glossary ?? []).flatMap(g => [g.term, g.meaning])].join(' ')) }));
+const ahead = sections.length < 2 ? [] : asksAll.filter(x => x.s.piece && !x.s.review && ['multiple-choice', 'fill-blank'].includes(x.q.type)).filter(x => {
+  const at = pieceOrder.findIndex(p => p.id === x.s.piece), here = pieceStems.find(e => e.p.id === x.s.piece);
+  if (at < 0 || !here) return false;
+  const seen = new Set([...optionStems(x.q.question ?? x.q.prompt ?? ''), ...optionStems(x.q.textWithGaps ?? ''),
+    ...pieceOrder.slice(0, at + 1).flatMap(p => [...pieceStems.find(e => e.p === p).stems])]);
+  const wrong = x.q.type === 'multiple-choice' ? x.q.options.filter((_, k) => k !== x.q.correctIndex) : x.q.options.filter(o => !x.q.correctAnswers.includes(o));
+  // One everyday word met later («ποτάμι», «βάρκες») is a fair near miss; a name or two words of the later part are not
+  return wrong.some(o => {
+    const known = [...optionStems(String(o))].filter(w => pieceStems.some(e => e.stems.has(w)));
+    const names = new Set(String(o).split(/\s+/).slice(1).filter(w => /^\p{Lu}/u.test(w)).flatMap(w => [...optionStems(w)]));
+    return (known.length >= 2 || known.some(w => names.has(w))) && known.every(w => !seen.has(w) && pieceStems.every(e => !e.stems.has(w) || e.sec > here.sec));
+  });
+});
+must('no wrong option made only of a section she hasn\'t read yet', ahead,
+  'Take the wrong option from what she has read: a thing this piece or an earlier one says, or a near miss of the answer.');
+
+// A piece that opens on a verb with no subject («Έκαναν…») was cut from the sentence that says who: it ended the piece
+// before (a sentence that announces, a list split in two). Found: three judges, istoria-e-17-d (p2), 2026-11-28.
+const subjectless = lesson.pieces.slice(1).filter(p => { const w = (p.sentences[0] ?? '').trim().split(/\s+/)[0].replace(/[^\p{L}]/gu, '');
+  return /^\p{Lu}/u.test(w) && w.length >= 4 && /(?:αν|ουν)$/.test(fold(w)) && !['οταν', 'σαν'].includes(fold(w)); });
+check('no piece opens on a verb with no subject (its subject ended the piece before)', !subjectless.length, subjectless.map(p => `${p.id}: ${p.sentences[0].split(/\s+/)[0]}`).join(' | '));
+how('Move the sentence that says who (the one announcing it) to this piece, or keep the list whole in one piece.');
+
+// The coverage check counts a section covered by trigrams it shares with another section («πέρασαν τον Δούναβη» in
+// two): only a section's own trigrams say it has a piece. Found: three judges, istoria-e-17-c (α, no piece, no
+// leftOut; the enforced check passed it), 2026-11-28.
+const unowned = sections.filter((sec, k) => ownHits[k] < 3 && !isLeftOut(sec));
+check('every section has a piece of its own sentences, or is named in leftOut', !unowned.length, unowned.map(x => x.head).join(' | '));
+how('Give the section a piece of its own sentences, or add it to "leftOut" with why: the owner decides.');
+
+// Half a section dropped without a word: she misses a part of the chapter and nobody decided it. Cutting a list of
+// names is allowed, so this is for the owner to look at. Found: three judges, istoria-e-17-d (α's second half), and
+// two, istoria-e-17-c (β's first part), 2026-11-28.
+const half = sections.map((sec, k) => ({ sec, k, f: ownGrams[k].length ? ownHits[k] / ownGrams[k].length : 1 })).filter(x => x.f < 0.5 && !isLeftOut(x.sec) && !unowned.includes(x.sec));
+check('no section mostly left out without a word (under half of its own text in the pieces)', !half.length, half.map(x => `${x.sec.head} ${Math.round(x.f * 100)}%`).join(' | '));
+how('Look at what is out: if it matters (a people, a cause, what happened next), give it a piece; if it is a list of names, fine; else name it in "leftOut" with why.');
+
+// A people or person a section is about is met first where the book introduces them («Οι Άβαροι ήταν λαός…»), not
+// mid-raid: she reads about someone nobody told her of. Found: two judges, istoria-e-17-c (p4's two peoples, p8's
+// Mohammed), 2026-11-28. Names: the capitalised words of the lettered heading, split on «και», matched by an accentless
+// stem of 4-5 letters (the ending dropped: «Άβαροι», «Αβάρων»); the heading line is no sentence.
+const bookTokens = [];
+{ let sid = 0; for (const t of book.split(' ')) { for (const w of t.replace(/[.,;:!?·()"…—–]/g, ' ').split(' ').filter(Boolean)) bookTokens.push({ w, sid }); if (/[.;!?·…]["»)]*$/.test(t)) sid++; } }
+const seqAt = (seq, from = 0) => { for (let i = from; i + seq.length <= bookTokens.length; i++) if (seq.every((w, k) => bookTokens[i + k].w === w)) return i; return -1; };
+const ARTICLES = new Set(['ο', 'η', 'το', 'οι', 'τα', 'τον', 'την', 'του', 'της', 'των', 'τους']);
+const unintroduced = [];
+let headFrom = 0;
+const heads = sections.map(sec => { const hw = words(sec.head); const at = seqAt(hw, headFrom); if (at >= 0) headFrom = at + hw.length; return { sec, at, end: at + hw.length }; });
+heads.forEach(({ sec, at, end }, k) => {
+  if (at < 0) return;
+  const stop = heads.slice(k + 1).find(h => h.at >= 0)?.at ?? bookTokens.length;
+  const names = sec.head.replace(/^[α-θ][.΄]\s*/, '').split(/\s+και\s+/).flatMap(part => part.split(/\s+/).filter(w => /^\p{Lu}/u.test(w) && !ARTICLES.has(w.toLowerCase())).slice(0, 1));
+  for (const name of names) {
+    const st = stem5(name).slice(0, Math.max(4, Math.min(5, fold(name).length - 2)));
+    const has = w => fold(w).startsWith(st);
+    // Where a sentence of the lesson is in the book: by a trigram around the name
+    const placed = s => { const w = words(s), k0 = w.findIndex(has);
+      for (const i of [k0 - 2, k0 - 1, k0, ...w.map((_, i) => i)]) { if (i < 0 || i + 2 >= w.length) continue; const j = seqAt(w.slice(i, i + 3)); if (j >= 0) return j + (k0 - i >= 0 && k0 - i <= 2 ? k0 - i : 0); }
+      return -1; };
+    // The lesson's first sentence naming them from their section on must be the section's introduction of them: a
+    // passing mention in an earlier section («η μετακίνηση των Αβάρων») tells her nothing of who they were
+    const first = pieceOrder.flatMap(p => p.sentences.filter(s => words(s).some(has)).map(s => ({ p, pos: placed(s) }))).find(x => x.pos >= at);
+    if (!first) continue;
+    const intro = bookTokens.slice(end, stop).findIndex(t => has(t.w));
+    if (intro >= 0 && bookTokens[end + intro].sid === bookTokens[first.pos].sid) continue;
+    unintroduced.push(`${first.p.id}: ${name}`);
+  }
+});
+check('a people or person a section is about is introduced before the lesson tells of them', !unintroduced.length, unintroduced.join(' | '));
+how('Take the book\'s sentence that introduces them (who they were, where from) into the piece before the one that tells what they did, or start the piece with it.');
+
 // Where it comes from
 if (expect.book) for (const k of ['from', 'to', 'firstPrinted']) check(`book.${k} = ${expect.book[k]}`, src.book?.[k] === expect.book[k], `${src.book?.[k]}`);
 if (expect.picturesFrom) {
@@ -236,6 +436,17 @@ if (expect.picturesFrom) {
   for (const pg of expect.picturesFrom) check(`a picture from PDF page ${pg}`, pages.includes(pg), pages.join(','));
 }
 
+return results;
+}
+
+// As a script: node check.mjs <work dir> [case.json]
+if (import.meta.url === `file://${path.resolve(process.argv[1] ?? '')}`) {
+const [dir, casePath] = process.argv.slice(2);
+const src = JSON.parse(fs.readFileSync(path.join(dir, 'lesson.src.json'), 'utf8'));
+const lesson = JSON.parse(fs.readFileSync(path.join(dir, 'package', 'lesson.json'), 'utf8'));
+const expect = casePath ? JSON.parse(fs.readFileSync(casePath, 'utf8')) : {};
+const pageText = fs.readdirSync(path.join(dir, 'pages-text')).map(f => fs.readFileSync(path.join(dir, 'pages-text', f), 'utf8')).join('\n');
+const results = runChecks({ dir, src, lesson, pageText, expect });
 for (const r of results) {
   console.log(`${r.ok ? 'PASS' : r.pending ? 'PEND' : r.look ? 'LOOK' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
   if (!r.ok && r.how) console.log(`      → ${r.how}`);
@@ -245,3 +456,5 @@ const failed = enforced.filter(r => !r.ok && !r.look).length;
 console.log(`${enforced.length - failed}/${enforced.length} pass`);
 console.log(`pending (not enforced until the owner promotes them): ${waiting.filter(r => r.ok).length}/${waiting.length} pass`);
 process.exit(failed ? 1 : 0);
+
+}

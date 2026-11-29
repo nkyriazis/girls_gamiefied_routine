@@ -12,7 +12,7 @@ import { spokenLines } from '../../shared/lessons.ts';
 
 const dir = process.argv[2];
 const src = JSON.parse(fs.readFileSync(path.join(dir, 'lesson.src.json'), 'utf8'));
-const { book, pictures = {}, ...lesson } = src;
+const { book, pictures = {}, leftOut, ...lesson } = src; // leftOut: for the checks and the owner, not the Pi
 const fail = msg => { console.error(`lesson.src.json: ${msg}`); process.exit(1); };
 
 if (!book?.pdf || !Number.isInteger(book.from) || !Number.isInteger(book.to) || book.to < book.from || !Number.isInteger(book.firstPrinted))

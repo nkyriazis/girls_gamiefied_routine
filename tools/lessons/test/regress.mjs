@@ -57,19 +57,21 @@ function base() {
     pieces, script, talk: ['Τι θα φύτευες εσύ στον κήπο του σχολείου;'] };
   // What the source has besides the lesson (a case may also put an id, pages or audio here)
   const src = { book: { pdf: 'demo.pdf', from: 1, to: 1, firstPrinted: 1 }, pictures: { kipos: { page: 1, box: [0, 0, 10, 10] } } };
-  return { lesson, src, pages: pieces.flatMap(p => p.sentences).join('\n') };
+  return { lesson, src, pages: [...pieces.flatMap(p => p.sentences), 'Τι θα φυτεύατε εσείς στον κήπο του σχολείου;'].join('\n') };
 }
 
 const step = (L, f) => L.script.find(f);
 const q = (L, type) => step(L, s => s.question?.type === type).question;
 const SPOT = { type: 'spot', question: 'Πάτα πάνω στον κήπο.', image: 'images/kipos.jpg', correct: 0, regions: [{ x: 0, y: 0, w: 40, h: 40 }, { x: 50, y: 50, w: 40, h: 40 }] };
-// name of the mistake → [what breaks the good lesson, the start of the check that must not pass]
+// name of the mistake → [what breaks the good lesson, the start of the check that must not pass («!…»: must pass)]
 const CASES = [
-  ['a ninth piece', ({ lesson: L }) => { for (let i = 6; i <= 9; i++) L.pieces.push({ ...L.pieces[4], id: `p${i}` }); }, '5-8 pieces'],
+  ['two pieces', ({ lesson: L }) => { L.pieces.splice(2); L.script = L.script.filter(s => !s.piece || ['p1', 'p2'].includes(s.piece)); }, 'at least 3 pieces'],
+  ['an eleventh piece', ({ lesson: L }) => { for (let i = 6; i <= 11; i++) L.pieces.push({ ...L.pieces[4], id: `p${i}` }); }, '10 pieces or fewer'],
   ['a piece of one sentence', ({ lesson: L }) => { L.pieces[4].sentences.pop(); }, 'pieces of 2-4 sentences'],
   ['no way to choose', ({ lesson: L }) => { L.script.splice(1, 1); }, '[adhd] intro, choose, book'],
   ['no pages after', ({ lesson: L }) => { L.script.splice(-2, 1); }, '[plain] book (after)'],
-  ['a piece nobody asks about', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.do === 'ask' && s.piece === 'p3')); }, '[adhd] 1-3 questions after every piece'],
+  ['three questions after a piece', ({ lesson: L }) => { const k = L.script.findIndex(s => s.do === 'ask' && s.piece === 'p1'); L.script.splice(k, 0, { ...L.script[k + 1] }); }, '[adhd] 1-2 questions after every piece'],
+  ['a piece nobody asks about', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.do === 'ask' && s.piece === 'p3')); }, '[adhd] 1-2 questions after every piece'],
   ['no explain', ({ lesson: L }) => { L.script = L.script.filter(s => s.do !== 'explain'); }, '[plain] an explain'],
   ['one review question', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.review && !s.star)); }, '[adhd] 2-4 review questions'],
   ['a piece without its star', ({ lesson: L }) => { delete step(L, s => s.piece === 'p3' && s.star).star; }, '[plain] a star on every piece'],
@@ -111,7 +113,38 @@ const CASES = [
   ['an explain with no star', ({ lesson: L }) => { delete step(L, s => s.do === 'explain').star; }, 'a star on every explain'],
   ['a question for the parent in the plural', ({ lesson: L }) => { L.talk = ['Τι θα φυτεύατε εσείς στον κήπο;']; }, 'the questions to talk about are in the singular'],
   // The research rejects every clock: time pressure costs an ADHD reader accuracy and calm
+  // Material quality, 2026-11-28: what two blind judges found in κεφ. 17's lessons
+  ['a section with no piece', ({ T }) => { T('α. Ο κήπος'); T('Το σχολείο μας έχει έναν μικρό κήπο πίσω από την αυλή.'); T('β. Τα πουλιά του κήπου'); T('Στα δέντρα του κήπου φωλιάζουν κοτσύφια και σπουργίτια κάθε άνοιξη.'); }, 'every section of the chapter has a piece'],
+  ['«μη» before μπ', ({ lesson: L }) => { L.pieces[1].glossary[0].meaning = 'λίπασμα, για να μη μπαίνει άλλο'; }, '«μην»/«δεν» before a vowel'],
+  ['a fill-blank whose gaps swap', ({ lesson: L }) => { Object.assign(q(L, 'fill-blank'), { textWithGaps: 'Με νερό και {0} και {1} ο σπόρος βλασταίνει.', options: ['ήλιο', 'νερό', 'χιόνι'], correctAnswers: ['ήλιο', 'νερό'] }); }, 'no fill-blank whose gaps can swap'],
+  ['a question for the parent the book doesn\'t ask', ({ lesson: L }) => { L.talk = ['Γιατί λες να αγαπούν τα παιδιά τα λαχανικά της αυλής;']; }, 'the questions to talk about are the book'],
+  ['the book\'s prompt as a statement refused', ({ lesson: L, T }) => { T('Ας συζητήσουμε γιατί τα λαχανικά του κήπου μεγαλώνουν πιο γρήγορα την άνοιξη.'); L.talk = ['Γιατί λες να μεγαλώνουν τα λαχανικά του κήπου πιο γρήγορα την άνοιξη;']; }, '!the questions to talk about are the book'],
+  ['a wrong option starting «Μόνο»', ({ lesson: L }) => { q(L, 'multiple-choice').options[1] = 'Μόνο δέντρα'; }, 'no choice gives its answer away'],
+  ['the right option far the longest', ({ lesson: L }) => { q(L, 'multiple-choice').options[0] = 'Λαχανικά κάθε φθινόπωρο, όλες οι τάξεις μαζί'; }, 'no choice gives its answer away'],
   ['a move against the clock', ({ lesson: L }) => { step(L, s => s.do === 'move' && !s.warmup).text = 'Τρέξε επί τόπου για ένα λεπτό, όσο πιο γρήγορα μπορείς!'; }, 'nothing said to her sets a clock'],
+  // Two blind judges on κεφ. 17 (istoria-e-17-c/d/e), 2026-11-28: pending until the owner promotes them
+  ['a move that only breathes', ({ lesson: L }) => { step(L, s => s.do === 'move' && !s.warmup).text = 'Πάρε τρεις βαθιές ανάσες.'; }, '[adhd] every move moves the body'],
+  ['a false true-false with «πάντα»', ({ lesson: L }) => { q(L, 'true-false').question = 'Ρίχνουμε πάντα κομπόστ πριν σκαλίσουμε.'; }, 'a false true-false says no «πάντα»'],
+  ['a true true-false copied from its piece', ({ lesson: L }) => { Object.assign(q(L, 'true-false'), { question: 'Πριν φυτέψουμε σκαλίζουμε το χώμα με την τσάπα.', correctValue: true, evidence: [0] }); }, 'a true true-false is not its piece\'s sentence'],
+  // A later section (β) has a piece of its own; p1's wrong option is made of it
+  ['a wrong option from a section not read yet', ({ lesson: L, T }) => {
+    T('α. Ο κήπος'); T('Το σχολείο μας έχει έναν μικρό κήπο πίσω από την αυλή.'); T('β. Οι μέλισσες');
+    L.pieces.push({ id: 'p6', title: 'Οι μέλισσες', key: 0, sentences: [T('Στη γωνία του κήπου έχουμε δύο κυψέλες με μέλισσες.'), T('Οι μέλισσες βγάζουν μέλι από τα λουλούδια της αυλής.')] });
+    q(L, 'multiple-choice').options[1] = 'Κυψέλες με μέλισσες';
+  }, 'no wrong option made only of a section she hasn'],
+  ['a piece that opens with no subject', ({ lesson: L, T }) => { L.pieces[2].sentences[0] = T('Βάζουν κάθε σπόρο σε μια μικρή λακκούβα.'); }, 'no piece opens on a verb with no subject'],
+  // The section's only text in a piece is a sentence it shares with the main text: the old coverage check counts it
+  ['a section covered only by shared words', ({ T }) => { T('α. Οι κότες'); T('Κάθε τάξη ποτίζει τον κήπο μία μέρα την εβδομάδα.'); T('Οι κότες του σχολείου γεννούν αυγά κάθε πρωί.'); }, 'every section has a piece of its own sentences'],
+  ['a section mostly left out', ({ lesson: L, T }) => {
+    T('α. Οι κότες');
+    L.pieces.push({ id: 'p6', title: 'Οι κότες', key: 0, sentences: [T('Οι κότες του σχολείου ζουν σε ένα κοτέτσι δίπλα στον κήπο.'), T('Τους δίνουμε καλαμπόκι και νερό κάθε πρωί.')] });
+    T('Ο κόκορας λαλεί πριν ξημερώσει και ξυπνά όλη τη γειτονιά.'); T('Τα αυγά τα μαζεύουν τα παιδιά της πέμπτης τάξης.');
+    T('Τον χειμώνα το κοτέτσι κλείνει νωρίς για το κρύο.'); T('Μια φορά τον χρόνο έρχεται ο κτηνίατρος να δει τις κότες.');
+  }, 'no section mostly left out without a word'],
+  ['a person met before the book introduces him', ({ lesson: L, T }) => {
+    T('α. Ο Μανώλης'); T('Ο Μανώλης είναι ο κηπουρός του δήμου και ξέρει από δέντρα.');
+    L.pieces.push({ id: 'p6', title: 'Το κλάδεμα', key: 0, sentences: [T('Κάθε Τρίτη ο Μανώλης κλαδεύει τα δέντρα της αυλής.'), T('Τα κλαδιά τα κάνουμε κομπόστ για τον κήπο.')] });
+  }, 'a people or person a section is about is introduced'],
 ];
 
 function run(mutate) {
@@ -137,7 +170,9 @@ if (good.length) { red++; console.log(`RED   the good lesson no longer passes:\n
 else console.log('ok    the good lesson passes every check');
 for (const [name, mutate, must] of CASES) {
   const lines = run(mutate);
-  const caught = lines.some(l => /^(FAIL|LOOK|PEND)  /.test(l) && l.slice(6).startsWith(must));
+  // «!name»: a right thing the check once refused, which it must let through
+  const said = n => lines.some(l => /^(FAIL|LOOK|PEND)  /.test(l) && l.slice(6).startsWith(n));
+  const caught = must.startsWith('!') ? !said(must.slice(1)) : said(must);
   if (!caught) { red++; console.log(`RED   ${name}: «${must}…» did not catch it`); }
   else console.log(`ok    ${name}`);
 }
