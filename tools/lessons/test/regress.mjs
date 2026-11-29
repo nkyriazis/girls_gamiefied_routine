@@ -48,12 +48,12 @@ function base() {
     { do: 'move', icon: '🚶', text: 'Κάνε πέντε βήματα επί τόπου, αργά αργά.', for: 'adhd' },
     { do: 'read', piece: 'p5' },
     ask('p5', { type: 'ordering', prompt: 'Βάλε τα στη σειρά.', items: [{ id: 'a', content: 'Φυτεύουμε' }, { id: 'b', content: 'Ποτίζουμε' }, { id: 'c', content: 'Μαζεύουμε' }], evidence: [0] }, { star: true }),
-    { do: 'ask', review: true, question: { type: 'match-pairs', prompt: 'Ταίριαξε.', pairs: [{ left: 'Φθινόπωρο', right: 'φυτεύουμε' }, { left: 'Άνοιξη', right: 'μαζεύουμε' }, { left: 'Καλοκαίρι', right: 'ο επιστάτης' }] } },
-    ask('p5', mc('Τι κάνουμε τα λαχανικά που δεν τρώμε;', ['Τα χαρίζουμε', 'Τα πουλάμε', 'Τα φυτεύουμε ξανά'], 0, [1]), { review: true, star: true }),
+    { do: 'ask', recall: true, question: { type: 'match-pairs', prompt: 'Ταίριαξε.', pairs: [{ left: 'Φθινόπωρο', right: 'φυτεύουμε' }, { left: 'Άνοιξη', right: 'μαζεύουμε' }, { left: 'Καλοκαίρι', right: 'ο επιστάτης' }] } },
+    ask('p5', mc('Τι κάνουμε τα λαχανικά που δεν τρώμε;', ['Τα χαρίζουμε', 'Τα πουλάμε', 'Τα φυτεύουμε ξανά'], 0, [1]), { recall: true, star: true }),
     { do: 'book', when: 'after' },
     { do: 'end' },
   ];
-  const lesson = { format: 2, id: ID, grade: 5, subject: 'Δοκιμή', icon: '🌱', chapter: '1', title: 'Ο κήπος του σχολείου', source: 'Δικό μας κείμενο, για τους ελέγχους',
+  const lesson = { format: 3, id: ID, grade: 5, subject: 'Δοκιμή', icon: '🌱', chapter: '1', title: 'Ο κήπος του σχολείου', source: 'Δικό μας κείμενο, για τους ελέγχους',
     pieces, script, talk: ['Τι θα φύτευες εσύ στον κήπο του σχολείου;'] };
   // What the source has besides the lesson (a case may also put an id, pages or audio here)
   const src = { book: { pdf: 'demo.pdf', from: 1, to: 1, firstPrinted: 1 }, pictures: { kipos: { page: 1, box: [0, 0, 10, 10] } } };
@@ -73,7 +73,7 @@ const CASES = [
   ['three questions after a piece', ({ lesson: L }) => { const k = L.script.findIndex(s => s.do === 'ask' && s.piece === 'p1'); L.script.splice(k, 0, { ...L.script[k + 1] }); }, '[adhd] 1-2 questions after every piece'],
   ['a piece nobody asks about', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.do === 'ask' && s.piece === 'p3')); }, '[adhd] 1-2 questions after every piece'],
   ['no explain', ({ lesson: L }) => { L.script = L.script.filter(s => s.do !== 'explain'); }, '[plain] an explain'],
-  ['one review question', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.review && !s.star)); }, '[adhd] 2-4 review questions'],
+  ['one recall question', ({ lesson: L }) => { L.script = L.script.filter(s => !(s.recall && !s.star)); }, '[adhd] 2-4 recall questions'],
   ['a piece without its star', ({ lesson: L }) => { delete step(L, s => s.piece === 'p3' && s.star).star; }, '[plain] a star on every piece'],
   ['no warm-up', ({ lesson: L }) => { L.script = L.script.filter(s => !s.warmup); }, '[adhd] a warm-up move'],
   ['one move only', ({ lesson: L }) => { L.script = L.script.filter(s => s.do !== 'move' || s.warmup); }, '[adhd] a move every 2-3 pieces'],

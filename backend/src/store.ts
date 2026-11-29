@@ -224,6 +224,18 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   UPDATE action_logs SET details = replace(details, '"exerciseSessions"', '"groupGames"')
     WHERE type = 'STATE_REPLACED' AND instr(details, '"exerciseSessions"') > 0;
   `,
+  // A lesson's words by the glossary's (#146, GLOSSARY.md: Script step, Path, Replay): a kid's place in a lesson is
+  // where the script step she is at is, `at` (`stop` before; a column rename keeps every row and its rowid). The log
+  // follows: LESSON_REPLAYED for LESSON_RESTARTED, LESSON_WRONG's `at` for `stop`, LESSON_FINISHED's `path` for
+  // `profile`. `round` stays as it was (1 the first time through). lesson_runs is not in the snapshot (#98).
+  `
+  ALTER TABLE lesson_runs RENAME COLUMN stop TO at;
+  UPDATE action_logs SET type = 'LESSON_REPLAYED' WHERE type = 'LESSON_RESTARTED';
+  UPDATE action_logs SET details = replace(details, '"stop":', '"at":')
+    WHERE type = 'LESSON_WRONG' AND instr(details, '"stop":') > 0;
+  UPDATE action_logs SET details = replace(details, '"profile":', '"path":')
+    WHERE type = 'LESSON_FINISHED' AND instr(details, '"profile":') > 0;
+  `,
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -372,7 +384,7 @@ export class Store {
     });
     this.helpSeen = new Table<HelpSeen>(db, 'help_seen', onChange, { id: 'text', seenAt: 'text' });
     this.lessonRuns = new Table<LessonRun>(db, 'lesson_runs', onChange, {
-      id: 'text', userId: 'text', lessonId: 'text', stop: 'int', mistakes: 'json', paid: 'json', choices: 'json',
+      id: 'text', userId: 'text', lessonId: 'text', at: 'int', mistakes: 'json', paid: 'json', choices: 'json',
       startedAt: 'text', updatedAt: 'text', completedAt: 'text', round: 'int'
     });
     this.logs = new Table<ActionLog>(db, 'action_logs', () => {}, {

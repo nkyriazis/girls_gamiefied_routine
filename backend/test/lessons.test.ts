@@ -1,15 +1,16 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import path from 'path';
 import { zipSync } from 'fflate';
 import { DataConfig } from '../../shared/types';
-import { Lesson, LessonRun, LessonStepResult, lessonProblems, lessonSummary } from '../../shared/lessons';
+import { LESSON_FORMAT, Lesson, LessonRun, ScriptStepResult, lessonProblems, lessonSummary } from '../../shared/lessons';
+import { MIGRATED_FORMAT, migrateLesson } from '../../shared/lessonMigrations';
 import { tempDir } from './helpers';
 
-// The lessons library (lessons.ts): a package imports whole or not at all, and a kid's steps follow the script.
-// A wrong try lights the evidence; the second shows the answer and moves on; a starred step pays once, ever;
-// a step that isn't where she is changes nothing. Through server.inject, on this file's own data and library.
+// The lessons library (lessons.ts): a package imports whole or not at all, and a kid plays the script step by step.
+// A wrong try lights the evidence; the second shows the answer and moves on; a starred script step pays once, ever;
+// a script step that isn't where she is changes nothing. Through server.inject, on this file's own data and library.
 const dir = tempDir();
 const cfg: DataConfig = {
   schemaVersion: 3,
@@ -27,11 +28,15 @@ process.env.LESSONS_DIR = path.join(dir, 'lessons');
 const { reloadConfig } = require('../src/config') as typeof import('../src/config');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { server } = require('../src/server') as typeof import('../src/server');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { lessonSummaries, loadLibrary } = require('../src/lessons') as typeof import('../src/lessons');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { store } = require('../src/db') as typeof import('../src/db');
 { const r = reloadConfig(); if (r?.type !== 'updated') throw new Error('test config rejected: ' + JSON.stringify(r).slice(0, 400)); }
 before(() => server.ready());
 
 const lesson: Lesson = {
-  format: 2, id: 'test-e-1', grade: 5, subject: 'Ιστορία', title: 'Δοκιμή', source: 'βιβλίο, σελ. 1',
+  format: 3, id: 'test-e-1', grade: 5, subject: 'Ιστορία', title: 'Δοκιμή', source: 'βιβλίο, σελ. 1',
   pieces: [{ id: 'p1', title: 'Ένα', sentences: ['Πρώτη πρόταση.', 'Δεύτερη πρόταση.'], key: 1 }],
   script: [
     { do: 'intro' },
@@ -51,8 +56,8 @@ async function importZip(files: Record<string, Uint8Array>) {
   return server.inject({ method: 'POST', url: '/api/admin/lessons', payload, headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` } });
 }
 const json = (l: unknown) => new TextEncoder().encode(JSON.stringify(l));
-const step = async (stop: number, answer?: unknown) =>
-  (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/step', payload: answer === undefined ? { userId: 'u1', stop } : { userId: 'u1', stop, answer } })).json() as LessonStepResult;
+const play = async (at: number, answer?: unknown) =>
+  (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: answer === undefined ? { userId: 'u1', at } : { userId: 'u1', at, answer } })).json() as ScriptStepResult;
 const stars = async () => ((await server.inject({ method: 'GET', url: '/api/users' })).json() as { id: string; stars: number }[])[0].stars;
 
 test('the example lesson has no problems; a broken one says what', () => {
@@ -94,37 +99,68 @@ test('a kid plays the script: choice, a wrong try with its evidence, the answer 
   assert.equal(ok.statusCode, 200, ok.body);
   const before = await stars();
 
-  assert.equal((await step(0)).run.stop, 1);
-  assert.equal((await step(5)).run.stop, 1, 'a step that is not hers changes nothing');
-  const chose = await step(1, 'listen');
+  assert.equal((await play(0)).run.at, 1);
+  assert.equal((await play(5)).run.at, 1, 'a script step that is not hers changes nothing');
+  const chose = await play(1, 'listen');
   assert.deepEqual(chose.run.choices, { mode: 'listen' });
-  assert.equal((await step(2)).run.stop, 3);
+  assert.equal((await play(2)).run.at, 3);
 
-  const wrong = await step(3, 0);
+  const wrong = await play(3, 0);
   assert.equal(wrong.correct, false);
   assert.deepEqual(wrong.evidence, { piece: 'p1', sentences: [1] });
-  assert.equal(wrong.run.stop, 3);
-  const again = await step(3, 2);
+  assert.equal(wrong.run.at, 3);
+  const again = await play(3, 2);
   assert.equal(again.shown, 1, 'the second wrong try shows the right answer');
-  assert.equal(again.run.stop, 4, 'and moves on');
+  assert.equal(again.run.at, 4, 'and moves on');
   assert.equal(again.starsAwarded, 1, 'the effort still pays its star');
 
-  const sorted = await step(4, [0, 1]);
+  const sorted = await play(4, [0, 1]);
   assert.equal(sorted.correct, true);
-  assert.equal(sorted.run.stop, 5);
+  assert.equal(sorted.run.at, 5);
   assert.ok(sorted.run.completedAt);
   assert.equal(await stars(), before + 2);
 
-  // Again from the start: the stars stay and nothing pays twice
-  const restarted = (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/restart', payload: { userId: 'u1' } })).json() as LessonRun;
-  assert.equal(restarted.stop, 0);
-  assert.equal(restarted.round, 2);
-  for (const [s, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) await step(s, a);
+  // A replay, from the end: a new time through. Her place is the start again and the lesson isn't finished until
+  // she reaches its end again; the stars stay, and a starred script step never pays twice
+  const replayed = (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/replay', payload: { userId: 'u1' } })).json() as LessonRun;
+  assert.equal(replayed.at, 0);
+  assert.equal(replayed.round, 2);
+  assert.equal(replayed.completedAt, undefined, 'a new time through is not finished');
+  assert.deepEqual(replayed.paid, [3, 4], 'what paid stays paid');
+  let last: ScriptStepResult | undefined;
+  for (const [s, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) {
+    last = await play(s, a);
+    assert.equal(last.starsAwarded, 0, `script step ${s} pays nothing the second time`);
+    if (s < 4) assert.equal(last.run.completedAt, undefined, 'not finished on the way');
+  }
   assert.equal(await stars(), before + 2);
+  assert.ok(last?.run.completedAt, 'finished again at the end');
+  assert.equal(last?.run.round, 2);
+  const finished = store.recentLogs(50).filter(l => l.type === 'LESSON_FINISHED' && (l.details as { lessonId: string }).lessonId === 'test-e-1');
+  assert.deepEqual(finished.map(l => (l.details as { round: number }).round), [2, 1], 'each time through logs its round');
 });
 
-// One package, two paths: the ADHD switch (ConfigUser.adhd) plays the steps masked `for: 'adhd'`, every other kid the
-// `plain` ones; unmasked steps are on both. Her place is always a step on her path, and only it pays.
+test('a replay is only from the end: anywhere else it changes nothing and answers her run', async () => {
+  const replay = async (userId: string) =>
+    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/replay', payload: { userId } })).json() as LessonRun;
+  const replays = () => store.recentLogs(200).filter(l => l.type === 'LESSON_REPLAYED').length;
+  const logged = replays();
+  // Never opened: her run as it would start, nothing written
+  const fresh = await replay('u2');
+  assert.equal(fresh.at, 0);
+  assert.equal(fresh.round, 1);
+  assert.equal(store.lessonRuns.get('u2:test-e-1'), undefined, 'nothing stored');
+  // In the middle: as she is
+  await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: { userId: 'u2', at: 0 } });
+  const middle = store.lessonRuns.get('u2:test-e-1');
+  assert.equal(middle?.at, 1);
+  assert.deepEqual(await replay('u2'), middle, 'her run, unchanged');
+  assert.deepEqual(store.lessonRuns.get('u2:test-e-1'), middle);
+  assert.equal(replays(), logged, 'no LESSON_REPLAYED');
+});
+
+// One lesson, two paths: the ADHD switch (ConfigUser.adhd) plays the script steps masked `for: 'adhd'`, every other
+// kid the `plain` ones; unmasked ones are on both. Her place is always a script step on her path, and only it pays.
 const masked: Lesson = {
   ...lesson, id: 'test-e-2',
   script: [
@@ -148,26 +184,113 @@ test('each kid plays her own path of one package; the checks hold each path whol
   assert.ok(problems.some(p => p.includes('is on every path')));
 
   assert.equal((await importZip({ 'lesson.json': json(masked) })).statusCode, 200);
-  const go = async (userId: string, stop: number, answer?: unknown) =>
-    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-2/step', payload: answer === undefined ? { userId, stop } : { userId, stop, answer } })).json() as LessonStepResult;
+  const go = async (userId: string, at: number, answer?: unknown) =>
+    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-2/script-step', payload: answer === undefined ? { userId, at } : { userId, at, answer } })).json() as ScriptStepResult;
 
   // Plain (u1): no moves; both questions
-  assert.equal((await go('u1', 0)).run.stop, 2, 'the warm-up is passed over');
-  assert.equal((await go('u1', 2)).run.stop, 3);
-  assert.equal((await go('u1', 3, true)).run.stop, 5, 'the break is passed over');
+  assert.equal((await go('u1', 0)).run.at, 2, 'the warm-up is passed over');
+  assert.equal((await go('u1', 2)).run.at, 3);
+  assert.equal((await go('u1', 3, true)).run.at, 5, 'the break is passed over');
   const plainEnd = await go('u1', 5, 1);
-  assert.equal(plainEnd.run.stop, 6);
+  assert.equal(plainEnd.run.at, 6);
   assert.ok(plainEnd.run.completedAt);
   assert.deepEqual(plainEnd.run.paid, [3, 5]);
 
   // ADHD (u2): the moves; the plain-only question is passed over
-  assert.equal((await go('u2', 0)).run.stop, 1);
-  assert.equal((await go('u2', 1)).run.stop, 2);
-  assert.equal((await go('u2', 2)).run.stop, 3);
-  assert.equal((await go('u2', 3, true)).run.stop, 4);
+  assert.equal((await go('u2', 0)).run.at, 1);
+  assert.equal((await go('u2', 1)).run.at, 2);
+  assert.equal((await go('u2', 2)).run.at, 3);
+  assert.equal((await go('u2', 3, true)).run.at, 4);
   const adhdEnd = await go('u2', 4);
-  assert.equal(adhdEnd.run.stop, 6, 'the plain-only question is passed over');
+  assert.equal(adhdEnd.run.at, 6, 'the plain-only question is passed over');
   assert.ok(adhdEnd.run.completedAt);
   assert.deepEqual(adhdEnd.run.paid, [3]);
-  assert.equal((await go('u2', 5, 1)).starsAwarded, 0, 'a step off her path pays nothing');
+  assert.equal((await go('u2', 5, 1)).starsAwarded, 0, 'a script step off her path pays nothing');
+});
+
+// #146 (lessons): a script step is played at /script-step with `at`, a replay is /replay; the old routes answer
+// Fastify's 404 and change nothing (a kiosk on an older bundle can't move her place until it reloads).
+const OLD_LESSON_ROUTES = [
+  ['/api/lessons/test-e-1/step', { userId: 'u1', stop: 0 }],
+  ['/api/lessons/test-e-1/restart', { userId: 'u1' }],
+] as const;
+test('the old lesson routes are gone, and a body naming the place `stop` is refused', async () => {
+  const where = async () => (await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: { userId: 'u1', at: 9999 } })).json() as ScriptStepResult;
+  const before = await where();
+  for (const [url, payload] of OLD_LESSON_ROUTES) {
+    const res = await server.inject({ method: 'POST', url, payload });
+    assert.equal(res.statusCode, 404, url);
+    assert.match(res.json().message, /not found/, `${url}: no such route, not a missing lesson`);
+  }
+  assert.deepEqual((await where()).run, before.run, 'her place is as it was');
+  const old = await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: { userId: 'u1', stop: 0 } });
+  assert.equal(old.statusCode, 400);
+  assert.equal(old.json().error, "body must have required property 'at'");
+});
+
+// #146 (lessons): format 3 calls the questions across pieces at a lesson's end its recall section, `recall` on an ask
+// where format 2 said `review`. A lesson made before comes in taken forward: a package on import, and a folder already
+// in the library when it loads, which is written forward once with the old lesson.json kept beside it.
+const FORMAT_2_KEY = 'review';
+const FORMAT_2 = {
+  ...lesson, format: 2, id: 'test-e-3',
+  script: [...lesson.script.slice(0, -1), { do: 'ask', question: { type: 'true-false', question: 'Θυμάσαι;', correctValue: true }, review: true, star: true }, { do: 'end' }],
+};
+const logsOf = (type: string) => store.recentLogs(200).filter(l => l.type === type);
+
+test('a lesson is taken forward one format at a time to LESSON_FORMAT; anything else is left for the schema', () => {
+  assert.equal(MIGRATED_FORMAT, LESSON_FORMAT, 'the last migration ends at LESSON_FORMAT');
+  const old = structuredClone(FORMAT_2);
+  const { lesson: now, from } = migrateLesson(old);
+  assert.equal(from, 2);
+  assert.deepEqual(old, FORMAT_2, 'what it was given is not changed');
+  assert.equal((now as Lesson).format, 3);
+  const last = (l: { script: unknown[] }) => l.script[l.script.length - 2];
+  assert.deepEqual(last(now as Lesson), { do: 'ask', question: (last(FORMAT_2) as { question: unknown }).question, recall: true, star: true });
+  assert.deepEqual(lessonProblems(now as Lesson), []);
+  for (const as of [lesson, { ...lesson, format: 9 }, null, 'x']) assert.deepEqual(migrateLesson(as), { lesson: as }, JSON.stringify(as).slice(0, 30));
+});
+
+test('a format-2 package imports, written as format 3', async () => {
+  const res = await importZip({ 'lesson.json': json(FORMAT_2) });
+  assert.equal(res.statusCode, 200, res.body);
+  const served = (await server.inject({ method: 'GET', url: '/api/lessons/test-e-3' })).json() as Lesson;
+  assert.equal(served.format, 3);
+  assert.equal(served.script.filter(s => s.do === 'ask' && s.recall).length, 1);
+  assert.ok(served.script.every(s => !(FORMAT_2_KEY in s)), 'no ask says it the old way');
+  const disk = JSON.parse(readFileSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json'), 'utf-8'));
+  assert.deepEqual(disk, served, 'the folder holds format 3');
+  assert.equal(existsSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json.pre-v3')), false, 'an import keeps nothing old');
+  const logged = logsOf('LESSON_IMPORTED').find(l => (l.details as { id: string }).id === 'test-e-3');
+  assert.equal((logged?.details as { from?: number }).from, 2, 'LESSON_IMPORTED says it came in format 2');
+});
+
+test('a format-2 folder in the library is written forward once, the old lesson.json kept beside it, and plays', async () => {
+  const folder = path.join(dir, 'lessons', 'test-e-4');
+  mkdirSync(folder, { recursive: true });
+  const text = JSON.stringify({ ...FORMAT_2, id: 'test-e-4' }, null, 2);
+  writeFileSync(path.join(folder, 'lesson.json'), text);
+  const imported = statSync(path.join(folder, 'lesson.json')).mtime.toISOString();
+  const migrated = () => logsOf('LESSON_MIGRATED').filter(l => (l.details as { id: string }).id === 'test-e-4');
+  loadLibrary();
+  assert.deepEqual(migrated().map(l => l.details), [{ id: 'test-e-4', from: 2, to: 3, kept: 'lesson.json.pre-v3' }]);
+  assert.equal(readFileSync(path.join(folder, 'lesson.json.pre-v3'), 'utf-8'), text, 'the old text, byte for byte');
+  const disk = JSON.parse(readFileSync(path.join(folder, 'lesson.json'), 'utf-8')) as Lesson;
+  assert.equal(disk.format, 3);
+  const recallScriptStep = disk.script[disk.script.length - 2];
+  assert.equal(recallScriptStep.do === 'ask' && recallScriptStep.recall, true);
+  assert.equal(lessonSummaries().find(l => l.id === 'test-e-4')?.importedAt, imported, 'its import time stays');
+  assert.equal(statSync(path.join(folder, 'lesson.json')).mtime.toISOString(), imported, 'and so does the file\'s');
+  // Loaded again (a restart, another import): read as it is, nothing written or logged again
+  loadLibrary();
+  loadLibrary();
+  assert.equal(migrated().length, 1, 'LESSON_MIGRATED once');
+  assert.equal(readFileSync(path.join(folder, 'lesson.json.pre-v3'), 'utf-8'), text);
+  // It plays, to its recall question
+  const go = async (at: number, answer?: unknown) =>
+    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-4/script-step', payload: answer === undefined ? { userId: 'u1', at } : { userId: 'u1', at, answer } })).json() as ScriptStepResult;
+  for (const [at, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) await go(at, a);
+  const recalled = await go(5, true);
+  assert.equal(recalled.correct, true);
+  assert.equal(recalled.run.at, 6);
 });

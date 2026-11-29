@@ -3,8 +3,8 @@
 #
 #   ./restore-backup.sh /mnt/usb/routine-backups/2026-10-05_031700
 #
-# It takes deploy-rpi.sh's backups/<stamp>/ too (made with the backend stopped, no uploads/: the
-# live uploads/ stay). data.json and exercises.json are git-ignored, so git never sees a restore.
+# It takes deploy-rpi.sh's backups/<stamp>/ too (made with the backend stopped, with lessons/ and no
+# uploads/: the live uploads/ stay). data.json and exercises.json are git-ignored, so git never sees a restore.
 #
 # 1. verifies the backup against its SHA256SUMS (stops on any mismatch, before touching anything)
 # 2. stops the backend

@@ -5,13 +5,26 @@
 //   or "box": [[x, y, w, h], [x, y, w, h]…]: pictures the book shows apart, cut each and set side by side in that
 //   order (the sun and the iceberg a caption calls «αριστερή» and «δεξιά»)
 // A piece or a `spot` question names a picture as images/<name>.jpg. `pages` (the book steps) is written from `book`.
+// A source written in an older lesson format is written forward first (shared/lessonMigrations.ts), so every tool
+// after this one (pack, the checks, show, the video) reads today's format.
 // Run by build.sh:  node tools/lessons/compile.mjs <work dir>   writes <work dir>/package/lesson.json and prints the jobs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spokenLines } from '../../shared/lessons.ts';
+import { migrateLesson } from '../../shared/lessonMigrations.ts';
 
 const dir = process.argv[2];
-const src = JSON.parse(fs.readFileSync(path.join(dir, 'lesson.src.json'), 'utf8'));
+const srcFile = path.join(dir, 'lesson.src.json');
+let src = JSON.parse(fs.readFileSync(srcFile, 'utf8'));
+{
+  const { book: b, pictures: p, leftOut: l, ...rest } = src;
+  const { lesson: forward, from } = migrateLesson(rest);
+  if (from !== undefined) {
+    src = { ...src, ...forward };
+    fs.writeFileSync(srcFile, JSON.stringify(src, null, 2) + '\n');
+    console.error(`lesson.src.json: written forward from format ${from} to ${forward.format}`);
+  }
+}
 const { book, pictures = {}, leftOut, ...lesson } = src; // leftOut: for the checks and the owner, not the Pi
 const fail = msg => { console.error(`lesson.src.json: ${msg}`); process.exit(1); };
 

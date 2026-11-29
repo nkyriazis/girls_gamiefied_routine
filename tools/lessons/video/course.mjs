@@ -11,8 +11,8 @@ const WRONGABLE = ['multiple-choice', 'true-false', 'find-sentence', 'spot'];
 // What the kid does, the same every time for the same lesson: a wrong try on every third question she can get wrong,
 // both tries used up on one multiple choice in the middle (the answer shown), the first hard word in every other piece,
 // «Πιο απλά» in the others, and in read mode 🔊 on a line of the 2nd and 5th piece.
-export function plan(lesson, mode, profile) {
-  const steps = lesson.script.map((s, i) => ({ s, i })).filter(({ s }) => !s.for || s.for === profile);
+export function plan(lesson, mode, lessonPath) {
+  const steps = lesson.script.map((s, i) => ({ s, i })).filter(({ s }) => !s.for || s.for === lessonPath);
   const asks = steps.filter(({ s }) => s.do === 'ask' && WRONGABLE.includes(s.question.type)).map(({ i }) => i);
   const mistakes = {};
   asks.forEach((i, k) => { if (k % 3 === 1) mistakes[i] = 1; });
@@ -23,7 +23,7 @@ export function plan(lesson, mode, profile) {
   const words = reads.filter(({ s }, k) => k % 2 === 0 && piece(s).glossary?.length).map(({ i }) => i);
   const simpler = reads.filter(({ s }, k) => k % 2 === 1 && Object.keys(piece(s).easy ?? {}).length).map(({ i }) => i);
   const ear = mode === 'read' ? [reads[1], reads[4]].filter(Boolean).map(r => r.i) : [];
-  return { mode, profile, mistakes, words, simpler, ear };
+  return { mode, lessonPath, mistakes, words, simpler, ear };
 }
 
 export async function course(id, mode) {
@@ -41,13 +41,13 @@ export async function course(id, mode) {
   if (!kid) throw new Error(`no kid of grade ${lesson.grade} in the dev data`);
   await api('POST', '/help/reset', { userId: kid.id });
   // Her path through the package, as her switch says (Παιδιά → Μαθήματα)
-  const profile = kid.adhd ? 'adhd' : 'plain';
-  const options = plan(lesson, mode, profile);
+  const lessonPath = kid.adhd ? 'adhd' : 'plain';
+  const options = plan(lesson, mode, lessonPath);
   console.log('plan', JSON.stringify(options));
 
   await open('/');
   const player = lessonPlayer(ctx, pkg, options);
-  await caption(`${lesson.subject} ${GRADE[lesson.grade]}: «${lesson.title}». ${mode === 'read' ? 'Το παιδί διαβάζει μόνο του' : 'Η κουκουβάγια διαβάζει'}${profile === 'adhd' ? ', με βοήθεια για ΔΕΠΥ' : ''}. ✏️ → 📖 Μαθήματα`);
+  await caption(`${lesson.subject} ${GRADE[lesson.grade]}: «${lesson.title}». ${mode === 'read' ? 'Το παιδί διαβάζει μόνο του' : 'Η κουκουβάγια διαβάζει'}${lessonPath === 'adhd' ? ', με βοήθεια για ΔΕΠΥ' : ''}. ✏️ → 📖 Μαθήματα`);
   await pause(3000);
   await player.touch(page.locator('.daily-exercises-fab'), { after: 1500 });
   const card = page.locator(`[data-lesson="${id}"]`).first();

@@ -1,9 +1,11 @@
 # Lessons: long-text chapters as packages
 
 A lesson is a chapter of a reading subject (Ιστορία, Γεωγραφία, ΚΠΑ…) cut into short pieces of the book's own
-sentences, with its pictures, its hard words and the owl reading it aloud, and a **script**: the steps the kid goes
-through, each a block of the player's library (read, ask, sort, tap on a picture, move, explain…). The format and
-its checks are `shared/lessons.ts`; the shape is `backend/lesson.schema.json`. Why the blocks are what they are:
+sentences, with its pictures, its hard words and the owl reading it aloud, and a **script**: the script steps the
+kid goes through, each a block of the player's library (read, ask, sort, tap on a picture, move, explain…), the
+last asks the recall section («Θυμάσαι;», `recall: true`). The words are GLOSSARY.md's (Lessons). The format (3) and
+its checks are `shared/lessons.ts`; the shape is `backend/lesson.schema.json`; an older format is taken forward by
+`shared/lessonMigrations.ts` (format 2 said `review` for `recall`). Why the blocks are what they are:
 `docs/research/adhd-long-text-study.md`.
 
 How one is made: `make.sh` runs it in one headless session driven by the stage harness (`tools/harness`), whose
@@ -38,7 +40,8 @@ other piece, «Πιο απλά» in the others. It plays the path of the dev kid
 The source is the lesson as the Pi reads it plus where its pictures come from in the book (`book`: the PDF and the
 chapter's pages; `pictures`: a page and a box each, or a list of boxes for pictures the book shows apart, which the
 build sets side by side in that order). `build.sh` does the rest, stopping at the first problem:
-`compile.mjs` writes `package/lesson.json` (with `pages`) and the list of what to cut, the edu-materials image cuts
+`compile.mjs` writes `package/lesson.json` (with `pages`) and the list of what to cut (a source in an older format
+is written forward first, so every later tool reads format 3; the work folders made before keep building), the edu-materials image cuts
 the pictures and the pages, `pack.sh` checks, `voice.sh` records what is new, `pack.sh` zips.
 
 Then a parent imports the zip: /parent → Ρυθμίσεις → Μαθήματα → «Εισαγωγή». It goes into `lessons/<id>/` on the data

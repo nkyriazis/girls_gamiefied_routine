@@ -28,7 +28,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 12 | restlessness → a warm-up and a move every 2–3 pieces (adhd path) | check E «a warm-up move…», «a move every 2-3 pieces» |
 | 13 | needs a reward often → a star a piece | check E «a star on every piece», P «a star on every explain» |
 | 14 | answers on impulse → think first (adhd path) | check E «think-first on about one question in three»; «the easy ones»: brief source, critique |
-| 15 | forgets fast → review questions, explaining | check E «2-4 review questions», «an explain» |
+| 15 | forgets fast → recall questions («Θυμάσαι;»), explaining | check E «2-4 recall questions», «an explain» |
 | 16 | frustration → no clock, lives, penalties; the answer shown after 2 wrong | the player (`SHOW_ANSWER_AFTER`); the never list (17) |
 | 17 | **Never**: timer, countdown, lives, a wait after a wrong answer, combos, a long block of text | brief source «Never»; brief critique; check P «nothing said to her sets a clock or a race»; the format has no block for any of them (pack) |
 
@@ -94,8 +94,8 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 63 | What the book shows is learning too: questions on pictures, maps, timelines, tables | brief source «Pictures» |
 | 64 | Keep it on the chapter's subject; name what to look at; `picture` on the step; no evidence | brief source «Pictures»; brief critique; check P «a question on a picture has no evidence and says what to look at» |
 | 65 | Numbers may be digits in what the owl says | brief source «Questions»; script (the voice check reads both the same) |
-| 66 | Evidence on every question but find-sentence, spot, review ordering/matching; every question names its piece | check P «a question on a piece's text names its evidence», «every question names its piece…» (a review `sort` across pieces is let off like ordering and matching, as fysika-e-40-41 and istoria-e-16 have it: the owner's to confirm); pack (evidence is a sentence of its piece) |
-| 67 | `star: true` on the last step of each piece, each explain, the last review | check E, P (13, 15) |
+| 66 | Evidence on every question but find-sentence, spot, recall ordering/matching; every question names its piece | check P «a question on a piece's text names its evidence», «every question names its piece…» (a recall `sort` across pieces is let off like ordering and matching, as fysika-e-40-41 and istoria-e-16 have it: the owner's to confirm); pack (evidence is a sentence of its piece) |
+| 67 | `star: true` on the last step of each piece, each explain, the last recall question | check E, P (13, 15) |
 | 68 | Ask about what the text says, causes, order, people, places; no trivia; one number at most | check E «at most one question about a number»; brief source; brief critique |
 | 69 | A good shape; vary the types; sort or spot where the chapter compares or shows | check E «at least 5 kinds of question» and the shape checks; brief source |
 
@@ -104,7 +104,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | # | Item | Home |
 |---|---|---|
 | 70 | One package, two paths; `for`, `think`; the pieces the same | brief source «Two paths»; shared/lessons.ts |
-| 71 | Each path a whole lesson (every piece read and asked, review, explain, a star a piece) | pack (`lessonProblems`, per path); check E (every shape check runs per path) |
+| 71 | Each path a whole lesson (every piece read and asked, recall, explain, a star a piece) | pack (`lessonProblems`, per path); check E (every shape check runs per path) |
 | 72 | Most of a lesson is unmasked | brief source |
 | 73 | adhd only: moves and think | check E «[plain] no movement breaks», «[plain] no think-first»; brief source |
 | 74 | plain only, when it helps: one bigger question | brief source |

@@ -6,7 +6,7 @@ import { SUBJECTS } from '@shared/curriculum';
 import { BOOK_FIELD, DIFFICULTY, FORGIVENESS, GRADES, gradeLabel, kidIsValid, newKid, placeOptions, READING, tidyUser, todayIn, withGrade } from './model';
 import { ColorField, IconField, SelectField, TextField } from './fields';
 
-// How her long-text lessons play: the same package, its ADHD path or its plain one (shared/lessons.ts LessonProfile)
+// How her long-text lessons play: a lesson's ADHD path or its plain one (shared/lessons.ts LessonPath)
 const LESSON_WAYS = [{ value: '', label: 'Κανονικά' }, { value: 'adhd', label: 'Με βοήθεια για ΔΕΠΥ' }];
 
 function KidForm({ value, onChange }: FormProps<ConfigUser>) {
@@ -44,8 +44,8 @@ function KidForm({ value, onChange }: FormProps<ConfigUser>) {
                     <SelectField label="Μαθήματα" value={value.adhd ? 'adhd' : ''} options={LESSON_WAYS}
                         onChange={w => onChange({ ...value, adhd: w === 'adhd' || undefined })} />
                     <p className="p-hint">{value.adhd
-                        ? 'Το μάθημα παίζει με διαλείμματα για κίνηση και με «σκέψου πρώτα» πριν από τις απαντήσεις, όπου το έχει ορίσει το πακέτο.'
-                        : 'Το μάθημα παίζει χωρίς τα βήματα που είναι μόνο για ΔΕΠΥ (διαλείμματα για κίνηση, «σκέψου πρώτα»).'}</p>
+                        ? 'Το μάθημα παίζει με διαλείμματα για κίνηση και με «σκέψου πρώτα» πριν από τις απαντήσεις, όπου το έχει ορίσει το μάθημα.'
+                        : 'Το μάθημα παίζει χωρίς όσα είναι μόνο για ΔΕΠΥ (διαλείμματα για κίνηση, «σκέψου πρώτα»).'}</p>
                 </>
             )}
         </>

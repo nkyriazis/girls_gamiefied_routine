@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error: a plain .mjs script, without types
-import { codeTexts, cssNames, formsIn, parseGlossary, stem, stemIn, words } from '../scripts/glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, stem, stemIn, nameSays, words } from '../scripts/glossary.mjs';
 
 // check-glossary (#146) reads GLOSSARY.md and cuts the code into words: what it reads, and how.
 
@@ -155,4 +155,24 @@ test('the group game\'s terms (#146 slice 4): bare session in every name, «μά
   assert.deepEqual(formsIn('Μαθηματικά', 'μάθημα', notMaths), []);
   // The category's own word, every form of it
   assert.deepEqual(stemIn('Κατηγορίες · της κατηγορίας · Διαλέξτε κατηγορία', 'κατηγορ'), ['κατηγοριες', 'κατηγοριας', 'κατηγορια']);
+});
+
+test('the lessons\' terms (#146 slice 5): step only right after script, a use found as written, the owned «επαναληψ»', () => {
+  const terms = parseGlossary(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  assert.deepEqual(terms.get('Script step').avoid, [{ word: 'step (bare)', greek: false, checkable: false }]);
+  assert.deepEqual(terms.get('Recall section').avoid.map((a: { word: string }) => a.word), ['Επανάληψη', 'review']);
+  // A Greek item that is checked by its rule's `uses`, as written: the icon, or «Ξανά» alone
+  assert.deepEqual(terms.get('Replay').avoid, [{ word: '🔁 Ξανά', greek: true, checkable: true }]);
+  assert.deepEqual(terms.get('Piece').avoid, [{ word: 'chunk', greek: false, checkable: true }]);
+  // A name says step only as script step: the block is a ScriptStep, its place `at`
+  const step = { word: 'step', after: 'script' };
+  for (const ok of ['ScriptStep', 'playScriptStep', 'scriptSteps', 'ScriptStepResult', 'scriptStepBody', 'at', 'nextAt']) assert.equal(nameSays(step, ok), false, ok);
+  for (const bad of ['step', 'LessonStep', 'stepIndex', 'steps', 'recallStep', 'nextStep', 'lesson-step']) assert.equal(nameSays(step, bad), true, bad);
+  // Without `after`, a listed name may still say the word (Deed's `chore`), any other may not
+  assert.equal(nameSays({ word: 'chore', names: ['chore'] }, 'chore'), false);
+  assert.equal(nameSays({ word: 'chore', names: ['chore'] }, 'choreId'), true);
+  assert.equal(nameSays({ word: 'chunk' }, 'chunkSize'), true);
+  // Revision item owns every form of «επανάληψη»; «Επαναληπτικό μάθημα» (a language book's lesson) is not one
+  assert.deepEqual(stemIn('Επανάληψη, οι επαναλήψεις', 'επαναληψ'), ['επαναληψη', 'επαναληψεις']);
+  assert.deepEqual(stemIn('Επαναληπτικό μάθημα', 'επαναληψ'), []);
 });
