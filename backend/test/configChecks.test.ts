@@ -148,6 +148,31 @@ test('a chore whose every kid is missing can be done by nobody, and says so', ()
   assert.match(w.message, /κανένα παιδί/);
 });
 
+// #146: the parents' page lists an achievement as «Επιτυχία», so a warning about one never calls it «δουλειά»
+// (GLOSSARY.md: a chore is a job around the house). The nouns are shared/choreKinds.ts's.
+test('a warning names a chores[] item by its kind: an achievement is «η επιτυχία», never «η δουλειά»', () => {
+  const achievement = (change: (c: NonNullable<DataConfig['chores']>[number]) => void) => (d: DataConfig) => {
+    d.chores![0].kind = 'achievement';
+    change(d.chores![0]);
+  };
+  const one = (change: (d: DataConfig) => void) => configProblems(edit(change)).map(w => w.message);
+  for (const message of [
+    ...one(achievement(c => { c.eligibleUsers = ['u1', 'u3']; })),
+    ...one(achievement(c => { c.eligibleUsers = ['u3']; })),
+    ...one(achievement(c => { c.title = ' '; })),
+    ...one(achievement(c => { c.availabilityCron = '0 25 * * *'; })),
+  ]) {
+    assert.match(message, /^Η επιτυχία «/, message);
+    assert.doesNotMatch(message, /δουλει/, message);
+  }
+  assert.match(one(d => { d.chores![0].eligibleUsers = ['u1', 'u3']; })[0], /^Η δουλειά «Πιάτα» είναι και για το παιδί «u3»/);
+  // Two of a kind, or one of each
+  const twice = (kind: 'chore' | 'achievement') => one(d => { d.chores!.push({ ...d.chores![0], title: 'Άλλη', kind }); })[0];
+  assert.match(twice('chore'), /^Δύο δουλειές έχουν το id «dishes»/);
+  assert.match(one(d => { d.chores![0].kind = 'achievement'; d.chores!.push({ ...d.chores![0], title: 'Άλλη' }); })[0], /^Δύο επιτυχίες έχουν/);
+  assert.match(twice('achievement'), /^Μια δουλειά και μια επιτυχία έχουν το id «dishes»/);
+});
+
 test('a flow cycle names its path and says only that the action closing it starts nothing', () => {
   const [self] = configProblems(edit(d => { d.flows.push(flowOf('loop', ['loop'])); }));
   assert.match(self.message, /«loop», βήμα 1, ξεκινά τον εαυτό της \(loop → loop\)/);

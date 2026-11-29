@@ -1,5 +1,6 @@
 import { CronExpressionParser } from 'cron-parser';
 import type { CronWarning, DataConfig } from '../../shared/types';
+import { choreNamed } from '../../shared/choreKinds';
 
 // One reading of cron for the whole backend: schedules (routines, flows, alarms) and chores both match
 // with cronMatchesAt, in settings.timezone. This is the only file that parses a cron to decide when
@@ -49,7 +50,7 @@ export function unreadableCrons(data: DataConfig): CronWarning[] {
     ...(data.schedules ?? []).map((s, i) => ({ path: `/schedules/${i}/cron`, kind: 'schedule' as const, id: s.id, cron: s.cron,
       what: `Το πρόγραμμα «${s.id}» δεν θα ξεκινά` })),
     ...(data.chores ?? []).map((c, i) => ({ path: `/chores/${i}/availabilityCron`, kind: 'chore' as const, id: c.id, cron: c.availabilityCron,
-      what: `Η δουλειά «${c.title}» δεν θα εμφανίζεται` })),
+      what: `${choreNamed(c)} δεν θα εμφανίζεται` })),
   ];
   return crons.flatMap(({ what, ...c }) => {
     const error = cronError(c.cron);

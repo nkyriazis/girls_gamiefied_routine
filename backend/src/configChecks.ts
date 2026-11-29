@@ -1,6 +1,7 @@
-import type { CheckWarning, ConfigList, ConfigWarning, CronWarning, DataConfig, FlowAction, FlowStep } from '../../shared/types';
+import type { CheckWarning, Chore, ConfigList, ConfigWarning, CronWarning, DataConfig, FlowAction, FlowStep } from '../../shared/types';
 import { THEME_COLOR_TOKENS } from '../../shared/themeColours';
 import { hasCurriculum, isPosition, SUBJECTS } from '../../shared/curriculum';
+import { capital, choreNamed, KIND_NOUNS, kindOf } from '../../shared/choreKinds';
 import { unreadableCrons } from './cron';
 
 // What data.json can have that data.schema.json can't see: the rules of data.json's ConfigFile (config.ts).
@@ -39,8 +40,9 @@ export function configProblems(data: DataConfig): ConfigWarning[] {
     ...unreadableCrons(data), ...colours(data)];
 }
 
-// How a list's item is named in a message: its noun (with its article) and the plural for the list
-const NOUN: Record<ConfigList, [string, string]> = {
+// How a list's item is named in a message: its noun (with its article) and the plural for the list. A chores[]
+// item is named by its kind instead (shared/choreKinds.ts): an achievement is no «δουλειά».
+const NOUN: Record<Exclude<ConfigList, 'chores'>, [string, string]> = {
   users: ['το παιδί', 'παιδιά'],
   tasks: ['η εργασία', 'εργασίες'],
   routines: ['η ρουτίνα', 'ρουτίνες'],
@@ -49,11 +51,14 @@ const NOUN: Record<ConfigList, [string, string]> = {
   flows: ['η ροή', 'ροές'],
   schedules: ['το πρόγραμμα', 'προγράμματα'],
   rewards: ['το δώρο', 'δώρα'],
-  chores: ['η δουλειά', 'δουλειές'],
 };
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type Item = { id: string; name?: string; title?: string };
+type Item = { id: string; name?: string; title?: string; kind?: Chore['kind'] };
+const nounOf = (list: ConfigList, item: Item): [string, string] => {
+  if (list !== 'chores') return NOUN[list];
+  const { the, many } = KIND_NOUNS[kindOf(item)];
+  return [the, many];
+};
 const lists = (d: DataConfig): [ConfigList, Item[]][] => [
   ['users', d.users], ['tasks', d.tasks], ['routines', d.routines], ['routineTasks', d.routineTasks],
   ['routineAssignments', d.routineAssignments], ['flows', d.flows], ['schedules', d.schedules],
@@ -73,11 +78,14 @@ function duplicateIds(d: DataConfig): CheckWarning[] {
     items.forEach((item, i) => {
       const before = first.get(item.id);
       if (!before) return void first.set(item.id, item);
-      const [, plural] = NOUN[list];
+      // Two of a kind, or one of each: «Μια δουλειά και μια επιτυχία»
+      const two = list === 'chores' && kindOf(before) !== kindOf(item)
+        ? `Μια ${KIND_NOUNS[kindOf(before)].one} και μια ${KIND_NOUNS[kindOf(item)].one}`
+        : `Δύο ${nounOf(list, item)[1]}`;
       const why = list === 'users'
         ? 'μοιράζονται αστέρια, ιστορικό και ρουτίνες'
         : `ό,τι ψάχνει ένα από αυτά με το id βρίσκει μόνο το πρώτο, ${label(before)}`;
-      found.push(problem('duplicate-id', list, i, item.id, 'id', item.id, `Δύο ${plural} έχουν το id «${item.id}» (${label(before)}, ${label(item)}): ${why}.`));
+      found.push(problem('duplicate-id', list, i, item.id, 'id', item.id, `${two} έχουν το id «${item.id}» (${label(before)}, ${label(item)}): ${why}.`));
     });
   }
   const assignments = new Set(d.routineAssignments.map(a => a.id));
@@ -145,8 +153,8 @@ function missingLinks(d: DataConfig): CheckWarning[] {
     eligible.forEach((u, k) => {
       if (users.has(u)) return;
       missing('chores', i, c.id, 'eligibleUsers', u, nobody
-        ? `Η δουλειά «${c.title}» είναι μόνο για ${eligible.length === 1 ? 'το παιδί' : 'τα παιδιά'} ${eligible.map(x => `«${x}»`).join(', ')}, που δεν ${eligible.length === 1 ? 'υπάρχει' : 'υπάρχουν'}: δεν μπορεί να την κάνει κανένα παιδί.`
-        : `Η δουλειά «${c.title}» είναι και για το παιδί «${u}», που δεν υπάρχει (τα άλλα παιδιά της την κάνουν κανονικά).`, `/${k}`);
+        ? `${choreNamed(c)} είναι μόνο για ${eligible.length === 1 ? 'το παιδί' : 'τα παιδιά'} ${eligible.map(x => `«${x}»`).join(', ')}, που δεν ${eligible.length === 1 ? 'υπάρχει' : 'υπάρχουν'}: κανένα παιδί δεν μπορεί να πάρει τα αστέρια της.`
+        : `${choreNamed(c)} είναι και για το παιδί «${u}», που δεν υπάρχει (τα άλλα παιδιά της την έχουν κανονικά).`, `/${k}`);
     });
   });
   // The same chore's every kid missing: one problem per kid would say «nobody» twice; keep the first
@@ -271,7 +279,7 @@ function blanks(d: DataConfig): CheckWarning[] {
     items.forEach((item, i) => {
       const value = (item as Record<string, unknown>)[field];
       if (typeof value !== 'string' || value.trim() !== '') return;
-      const [noun] = NOUN[list];
+      const [noun] = nounOf(list, item);
       found.push(problem('blank', list, i, item.id, field, value,
         `${capital(noun)} «${item.id}» δεν έχει ${list === 'users' ? 'όνομα: στην οθόνη των παιδιών φαίνεται χωρίς όνομα' : 'τίτλο: φαίνεται χωρίς τίτλο'}.`));
     });
