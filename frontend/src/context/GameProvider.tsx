@@ -14,6 +14,7 @@ const RECONNECT_DELAY_MS = 3000;
 const STALE_MS = 25000;
 
 const EMPTY_STATE: AppState = {
+    build: 'dev',
     config: {
         users: [], tasks: [], routines: [], routineTasks: [], routineAssignments: [],
         flows: [], schedules: [], rewards: [], chores: [], settings: { timezone: 'Europe/Athens' }

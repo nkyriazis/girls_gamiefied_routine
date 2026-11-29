@@ -558,6 +558,11 @@ export interface CheckWarning {
 export type ConfigList = 'users' | 'tasks' | 'routines' | 'routineTasks' | 'routineAssignments' | 'flows' | 'schedules' | 'rewards' | 'chores';
 
 export interface AppState {
+  // The build the server runs (#147): the commit the release was built from (the images' BUILD_ID), 'dev' when
+  // not built by the release workflow. A page renders only a STATE from its own build (index.html's
+  // <meta name="build">); from another it keeps its last screen and reloads once nginx serves that build
+  // (frontend/src/context/build.ts). 'dev' never reloads.
+  build: string;
   config: DataConfig; // the live data.json
   // The versions of the live data.json (the one in `config`, read with it) and exercises.json: a short hash
   // of each file's text. A screen that saves a config file sends the version it edited (?version=), and the
