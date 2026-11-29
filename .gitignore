@@ -32,3 +32,9 @@ __pycache__/
 
 # Lesson packages being prepared (the book's text and pictures: never in the public repo)
 tools/lessons/work/
+
+# Stage-harness scratch runs (tools/harness)
+tools/harness/runs/
+
+# The Playwright MCP's console logs
+.playwright-mcp/

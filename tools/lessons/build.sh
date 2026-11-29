@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a lesson package from its source, in one go: tools/lessons/work/<id>/lesson.src.json → tools/lessons/work/<id>.zip.
 # Cuts the pictures and the book's pages from the PDF, writes package/lesson.json, checks it as the Pi will, records
-# the owl's voice for every new or changed line (GPU; --no-voice skips it) and zips. Stops at the first problem.
+# the owl's voice for every new or changed line (GPU; --no-voice skips it), refuses words the owner hasn't heard, and zips
+# (--no-voice: no zip). Every passing build also writes lesson.md and draws the spot regions. Stops at the first problem.
 #   tools/lessons/build.sh istoria-e-14 [--no-voice]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -36,15 +37,25 @@ docker run --rm -u "$(id -u):$(id -g)" -e XDG_CACHE_HOME=/tmp -v "$PWD":/w -w /w
 done
 
 echo "== 3/4 check: as the Pi will, then what the skill asks (a LOOK is for you to judge; a FAIL stops the build)"
-tools/lessons/pack.sh "$dir/package" "$dir.zip" >/dev/null
-tools/lessons/test/test.sh "$id" | grep -vE '^PASS' || true
-tools/lessons/test/test.sh "$id" >/dev/null || { echo "Fix the FAILs in $dir/lesson.src.json and build again" >&2; exit 1; }
+tools/lessons/pack.sh "$dir/package" "$dir/.check.zip" >/dev/null && rm -f "$dir/.check.zip"  # the zip comes last, once the gate passes
+# The checks once (they were run twice: once to print, once for the exit code)
+if checked=$(tools/lessons/test/test.sh "$id"); then ok=1; else ok=0; fi
+echo "$checked" | grep -vE '^PASS' || true
+[ $ok = 1 ] || { echo "Fix the FAILs in $dir/lesson.src.json and build again" >&2; exit 1; }
+# What the readers read, current after every build: the lesson as text, the spot regions drawn
+tools/lessons/show.sh "$id" >/dev/null
+tools/lessons/regions.sh "$id" >/dev/null 2>&1
 
 if [ $voice = 1 ]; then
   echo "== 4/4 the owl's voice"
   tools/lessons/voice.sh "$dir/package"
+  # The preview, for the video on the dev stack only (video.sh): made whatever the gate says, never imported to the Pi
+  tools/lessons/pack.sh "$dir/package" "$dir.preview.zip" >/dev/null
+  # Every word the owl says was heard by the owner, once (tools/lessons/speech/README.md)
+  node tools/lessons/speech/gate.mjs "$dir" || exit 1
+  tools/lessons/pack.sh "$dir/package" "$dir.zip"
 else
-  echo "== 4/4 the owl's voice: skipped (--no-voice); lines not yet recorded play silent"
+  # No zip: the one the owner imports comes only from a build that recorded the voice and passed the gate
+  echo "== 4/4 the owl's voice: skipped (--no-voice); no zip made"
 fi
-tools/lessons/pack.sh "$dir/package" "$dir.zip"
 echo "Look at each picture once (the box is yours to check): $dir/package/images/"
