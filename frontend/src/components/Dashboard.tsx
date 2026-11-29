@@ -226,8 +226,9 @@ export const Dashboard: React.FC = () => {
   return (
     <HelpScreen tour={tour}>
     <div className="dashboard">
-      {hasInteracted === false && (
-        <div className="interaction-overlay" {...sound('open')} onClick={() => setHasInteracted(true)}>
+      {/* While the browser is asked (null) the overlay is there but unseen, so a tap can't reach the screen under it */}
+      {hasInteracted !== true && (
+        <div className={`interaction-overlay${hasInteracted === null ? ' asking' : ''}`} {...sound('open')} onClick={() => setHasInteracted(true)}>
           <div className="start-btn">Πάτα για να ξεκινήσουμε!</div>
         </div>
       )}
@@ -596,6 +597,11 @@ export const Dashboard: React.FC = () => {
           justify-content: center;
           backdrop-filter: blur(5px);
           cursor: pointer;
+        }
+
+        .interaction-overlay.asking {
+          opacity: 0;
+          backdrop-filter: none;
         }
 
         /* Whole and centred on any screen: a phone (390 px) as well as the kiosk */
