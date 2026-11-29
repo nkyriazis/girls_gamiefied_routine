@@ -190,7 +190,7 @@ const Shell: React.FC<{
   </HelpScreen>
 );
 
-/** One dot per piece (in the order the script reads them) and ★ for the review: done, now, to come */
+/** One dot per piece (in the order the script reads them) and ★ for the recall section, «Θυμάσαι;»: done, now, to come */
 const Progress: React.FC<{ lesson: Lesson; at: number; path: LessonPath }> = ({ lesson, at, path }) => {
   const reads = lesson.script.flatMap((s, i) => (s.do === 'read' && plays(s, path) ? [i] : []));
   const firstRecall = lesson.script.findIndex(s => s.do === 'ask' && s.recall && plays(s, path));
@@ -203,7 +203,7 @@ const Progress: React.FC<{ lesson: Lesson; at: number; path: LessonPath }> = ({ 
         const now = at >= r && !done;
         return <span key={r} className={`lp-dot ${done ? 'done' : ''} ${now ? 'now' : ''}`}>{done ? '✓' : k + 1}</span>;
       })}
-      {firstRecall >= 0 && <span className={`lp-dot review ${at >= firstRecall && at < endAt ? 'now' : ''} ${at >= endAt ? 'done' : ''}`}>★</span>}
+      {firstRecall >= 0 && <span className={`lp-dot recall ${at >= firstRecall && at < endAt ? 'now' : ''} ${at >= endAt ? 'done' : ''}`}>★</span>}
     </div>
   );
 };
@@ -489,7 +489,7 @@ const Ask: React.FC<{
       )}
       <div className="lp-side">
         <div className="lp-ask" {...help('lesson.ask')}>
-          {scriptStep.recall && <div className="lp-review-pill">Επανάληψη</div>}
+          {scriptStep.recall && <div className="lp-recall-pill">Θυμάσαι;</div>}
           <div className="lp-question">{voice.has(text) && <button type="button" className="lp-ear" aria-label="Άκου" {...sound('none')} onClick={() => voice.say([text])}>🔊</button>}{text}</div>
           {!thought ? (
             <div className="lp-think" {...help('lesson.think')}>
@@ -591,15 +591,17 @@ const Explain: React.FC<{ lesson: Lesson; scriptStep: Extract<ScriptStep, { do: 
   );
 };
 
+/** The end: what she went through (the recall section's name only when the lesson has one), her stars, and a
+ *  replay («Από την αρχή»: no 🔁, the retry's icon) */
 const End: React.FC<{ lesson: Lesson; path: LessonPath; run: LessonRun | undefined; busy: boolean; onAgain: () => void; onClose: () => void }> = ({ lesson, path, run, busy, onAgain, onClose }) => (
   <div className="lp-card lp-end">
     <div className="lp-big-icon">🎉</div>
     <h2>Τέλος μαθήματος!</h2>
-    <p className="lp-move">{lesson.title}: όλα τα κομμάτια και η επανάληψη.</p>
+    <p className="lp-move">{lesson.title}: όλα τα κομμάτια{lesson.script.some(s => s.do === 'ask' && s.recall && plays(s, path)) ? ' και το «Θυμάσαι;»' : ''}.</p>
     <p className="lp-stars">⭐ {run?.paid.length ?? 0} από {lessonStars(lesson, path)}</p>
     {(run?.round ?? 1) > 1 && <p className="lp-note">Τα αστέρια τα κέρδισες την πρώτη φορά. Τώρα το μάθημα μένει ακόμα καλύτερα!</p>}
     <div className="lp-end-buttons">
-      <button type="button" className="lp-again" {...help('lesson.again')} {...sound('open')} disabled={busy} onClick={onAgain}>🔁 Ξανά από την αρχή</button>
+      <button type="button" className="lp-again" {...help('lesson.again')} {...sound('open')} disabled={busy} onClick={onAgain}>Από την αρχή</button>
       <button type="button" className="lp-next" {...sound('close')} onClick={onClose}>Κλείσιμο</button>
     </div>
   </div>
@@ -621,7 +623,7 @@ const STYLES = `
     background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); transition: all 0.3s; }
   .lp-dot.done { background: rgba(6,214,160,0.25); border-color: #06d6a0; color: #06d6a0; }
   .lp-dot.now { background: rgba(255,214,10,0.25); border-color: #ffd60a; color: white; transform: scale(1.15); box-shadow: 0 0 14px rgba(255,214,10,0.45); }
-  .lp-dot.review { margin-left: 0.5rem; }
+  .lp-dot.recall { margin-left: 0.5rem; }
   .lp-body { position: relative; flex: 1; min-height: 0; display: flex; padding: 1rem 1.5rem 1.25rem; }
   .lp-stage { flex: 1; min-height: 0; display: flex; width: 100%; max-width: 1200px; margin: 0 auto; }
   .lp-card { margin: auto; text-align: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
@@ -711,7 +713,7 @@ const STYLES = `
   .lp-verdict.right { background: rgba(46,213,115,0.25); border: 2px solid #2ed573; color: #b8ffd4; font-size: 1.4rem; }
   .lp-verdict.shown { background: rgba(60,70,160,0.75); border: 2px solid rgba(160,170,255,0.7); }
   .lp-shown { color: gold; white-space: pre-line; font-size: 1.25rem; }
-  .lp-review-pill { padding: 0.15rem 0.8rem; border-radius: 999px; font-size: 0.9rem; font-weight: 600; color: #d9c2ff;
+  .lp-recall-pill { padding: 0.15rem 0.8rem; border-radius: 999px; font-size: 0.9rem; font-weight: 600; color: #d9c2ff;
     background: rgba(155,93,229,0.22); border: 1px solid rgba(155,93,229,0.5); }
   .lp-sort { width: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
   .lp-sort-head { display: flex; justify-content: space-between; font-weight: bold; color: #ffd60a; padding: 0 0.25rem; }

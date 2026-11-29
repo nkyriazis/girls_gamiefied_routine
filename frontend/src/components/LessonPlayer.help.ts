@@ -1,7 +1,9 @@
 import type { Tour } from '../help/tour';
 
 // The owl in a lesson (LessonPlayer.tsx): what the block on screen asks of her. One tour per kind of block, so the
-// owl offers each the first time it comes; the frame (dots, ✕) in an intro, once.
+// owl offers each the first time it comes; the frame (dots, ✕) in an intro, once. A tour whose bubbles changed gets
+// a new edition in its id, so the owl offers it again (#146: the recall section «Θυμάσαι;», the replay «Από την
+// αρχή», the ✕'s «Κλείσιμο»).
 export type LessonHelpKind = 'intro' | 'choose' | 'book' | 'move' | 'read' | 'question' | 'picture' | 'think' | 'find' | 'sort' | 'spot' | 'explain' | 'end';
 export const LESSON_HELP_KINDS: LessonHelpKind[] = ['intro', 'choose', 'book', 'move', 'read', 'question', 'picture', 'think', 'find', 'sort', 'spot', 'explain', 'end'];
 
@@ -31,20 +33,24 @@ const STEPS: Record<LessonHelpKind, Tour['steps']> = {
   sort: [{ el: 'lesson.sort', title: 'Βάλε στη θέση τους', text: 'Για κάθε κάρτα, πάτα το βελάκι προς το κουτί που ταιριάζει. Μετά πάτα Έλεγχος.', side: 'left' }],
   spot: [{ el: 'lesson.spot', title: 'Βρες στην εικόνα', text: 'Κοίτα την εικόνα και πάτα το σωστό σημείο.', side: 'left' }],
   explain: [{ el: 'lesson.explain', title: 'Εξήγησέ το', text: 'Πες το σε κάποιον με δικά σου λόγια. Όταν το εξηγείς, το θυμάσαι καλύτερα!', side: 'left' }],
-  end: [{ el: 'lesson.again', title: 'Ξανά', text: 'Θες να το ξαναπαίξεις; Τα αστέρια τα κέρδισες ήδη, αλλά το μάθημα μένει καλύτερα.', side: 'top' }],
+  end: [{ el: 'lesson.again', title: 'Από την αρχή', text: 'Θες να το ξαναπαίξεις; Τα αστέρια τα κέρδισες ήδη, αλλά το μάθημα μένει καλύτερα.', side: 'top' }],
 };
 
+/** Each kind's edition, when its bubbles have changed since it was first played */
+const EDITION: Partial<Record<LessonHelpKind, number>> = { end: 2 };
+
 export const lessonTour = (userId: string, kind: LessonHelpKind): Tour => ({
-  id: `lesson-${kind}`,
+  id: `lesson-${kind}${EDITION[kind] ? `-${EDITION[kind]}` : ''}`,
   user: userId,
   steps: STEPS[kind],
   intro: {
-    id: 'lesson-frame',
+    id: 'lesson-frame-2',
     steps: [
-      { el: 'lesson.progress', title: 'Τα κομμάτια', text: 'Κάθε κύκλος είναι ένα κομμάτι. Το αστεράκι στο τέλος είναι η επανάληψη.', side: 'bottom' },
+      { el: 'lesson.progress', title: 'Τα κομμάτια', text: 'Κάθε κύκλος είναι ένα κομμάτι. Ο τελευταίος είναι το «Θυμάσαι;»: ερωτήσεις από όλα τα κομμάτια.', side: 'bottom',
+        say: 'Τα κομμάτια. Κάθε κύκλος είναι ένα κομμάτι. Ο τελευταίος είναι το Θυμάσαι: ερωτήσεις από όλα τα κομμάτια.' },
     ],
     after: [
-      { el: 'lesson.exit', title: 'Έξοδος', text: 'Θες να σταματήσεις; Πάτα εδώ. Το μάθημα σε περιμένει εκεί που έμεινες.', side: 'bottom' },
+      { el: 'lesson.exit', title: 'Κλείσιμο', text: 'Θες να σταματήσεις; Πάτα εδώ. Το μάθημα σε περιμένει εκεί που έμεινες.', side: 'bottom' },
     ],
   },
 });
