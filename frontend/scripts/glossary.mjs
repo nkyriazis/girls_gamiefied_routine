@@ -7,8 +7,10 @@ export const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLower
 
 /**
  * Every term of the glossary by its dev name: its entry's text, and its _Avoid_ list, each item as
- * { word, greek, checkable }. A Greek item is written in «»; an item with a note in parentheses («step
- * (bare)», «forgiveness (in talk)») is about a use, not a word, so it can't be checked by word.
+ * { word, greek, checkable }. A Greek item is written in «», and a note after it in parentheses says why
+ * («δουλειά» (that is a chore)): the word is checked. An English item is a word or a phrase («routine
+ * assignment», found word by word); one with a note in parentheses («step (bare)», «forgiveness (in talk)»)
+ * is about a use, not a word, so it can't be checked by word.
  */
 export function parseGlossary(md) {
   const terms = new Map();
@@ -24,10 +26,10 @@ export function parseGlossary(md) {
       for (const raw of list[1].split(/,\s*/)) {
         const item = raw.trim().replace(/\.$/, '');
         if (!item) continue;
-        const greek = item.match(/^«([^»]+)»$/);
+        const greek = item.match(/^«([^»]+)»(?:\s*\([^)]*\))?$/);
         avoid.push(greek
           ? { word: greek[1], greek: true, checkable: true }
-          : { word: item, greek: false, checkable: /^[A-Za-z]+$/.test(item) });
+          : { word: item, greek: false, checkable: /^[A-Za-z]+(?: [A-Za-z]+)*$/.test(item) });
       }
     }
     terms.set(name.trim(), { name: name.trim(), text: text.replace(/\s+/g, ' ').trim(), avoid });

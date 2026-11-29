@@ -107,3 +107,30 @@ const OLD = { kind: 'bonus' };
   // A part the scope names and the file doesn't hold is told
   assert.deepEqual(found.sort(), ['KIND_WORDS', 'home.achievements']);
 });
+
+test('the routines\' terms (#146 slice 3): an English phrase across a name, a Greek word with its note, the owned stems', () => {
+  const terms = parseGlossary(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  // An English phrase is one checkable item, found word by word in a row across camelCase and snake_case
+  assert.deepEqual(terms.get("Kid's routine").avoid, [
+    { word: 'routine assignment', greek: false, checkable: true }, { word: 'ανάθεση', greek: true, checkable: true },
+  ]);
+  assert.deepEqual(formsIn('routineAssignments', 'routine assignment'), ['routine assignments']);
+  assert.deepEqual(formsIn('routine_assignment_id', 'routine assignment'), ['routine assignment']);
+  assert.deepEqual(formsIn('RoutineAssignment', 'routine assignment'), ['routine assignment']);
+  assert.deepEqual(formsIn('ExerciseAssignment', 'routine assignment'), [], 'the exercises\' own assignment is not it');
+  assert.deepEqual(formsIn('Οι αναθέσεις ρουτινών', 'ανάθεση'), ['αναθεσεις']);
+  assert.deepEqual(formsIn('executionId', 'execution'), ['execution']);
+  assert.deepEqual(formsIn('/api/executions/x', 'execution'), ['executions']);
+  // A Greek _Avoid_ word with a note after it is the word: the note says why
+  assert.deepEqual(terms.get('Task').avoid, [{ word: 'δουλειά', greek: true, checkable: true }]);
+  assert.deepEqual(terms.get('Alarm').avoid, [{ word: 'Ειδοποίηση', greek: true, checkable: true }]);
+  assert.deepEqual(terms.get('Close (a routine)').avoid, [{ word: 'Τέλος', greek: true, checkable: true }]);
+  assert.deepEqual(formsIn('Η απλή ειδοποίηση', 'Ειδοποίηση'), ['ειδοποιηση']);
+  assert.deepEqual(formsIn('Τέλος', 'Τέλος'), ['τελος']);
+  assert.deepEqual(formsIn('Μόλις την τελειώσεις', 'Τέλος'), [], 'finishing a task is not the close\'s word');
+  // The owned stems: every form of the alarm's and the chore's word, nothing else
+  assert.deepEqual(stemIn('Ξυπνητήρι · του ξυπνητηριού · ξυπνητήρια', 'ξυπνητηρ'), ['ξυπνητηρι', 'ξυπνητηριου', 'ξυπνητηρια']);
+  assert.deepEqual(stemIn('Ξύπνα! Ξυπνήσαμε!', 'ξυπνητηρ'), [], 'waking up is not the alarm');
+  assert.deepEqual(stemIn('Δουλειά · δουλειές · Δουλειάς', 'δουλει'), ['δουλεια', 'δουλειες', 'δουλειας']);
+  assert.deepEqual(stemIn('Δουλεύει κανονικά', 'δουλει'), [], 'it works is not a chore');
+});

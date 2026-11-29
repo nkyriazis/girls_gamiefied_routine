@@ -11,8 +11,8 @@ import { tempDir, uuid } from './helpers';
 // A state.json from an older deployment: no exerciseSessions/exerciseAssignments, and in the names it had before
 // #146: its deeds named as chores (`choreInstances`, `choreId`), its purchases `spendings`, its gifts `starTransfers`,
 // its routine runs `routineExecutions` and the tasks done in them `taskExecutions` (with `executionId`).
-type OldTask = Omit<RoutineRunTask, 'runId'> & { executionId: string };
-const legacyState: Pick<StateSnapshot, 'userStars'> & { routineExecutions: RoutineRun[]; taskExecutions: OldTask[] }
+const legacyState: Pick<StateSnapshot, 'userStars'>
+  & { routineExecutions: RoutineRun[]; taskExecutions: (Omit<RoutineRunTask, 'runId'> & { executionId: string })[] }
   & { choreInstances: unknown[]; spendings: Purchase[]; starTransfers: Gift[] } = {
   userStars: { electra: 40, iphigenia: 25 },
   routineExecutions: [{ id: uuid(1), userId: 'electra', routineId: 'r', startedAt: 's', totalStars: 30 }],

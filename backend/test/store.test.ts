@@ -281,7 +281,7 @@ test('a database from before the store slice moves its purchases and gifts row b
 // (the snapshot reads by rowid, #98), the kid's routine kept for the one on screen; its place in
 // routine_run_places; the tasks done in routine_run_tasks with runId; and the log names the run `runId`.
 const OLD_RUNS = {
-  executions: [
+  runs: [
     // finished; left with ✕ (no completedAt); on screen, her second task (inserted against their ids' order)
     { id: uuid(32), userId: 'u1', routineId: 'r-morning', startedAt: '2026-11-01T06:00:00.000Z', totalStars: 30, completedAt: '2026-11-01T06:20:00.000Z' },
     { id: uuid(31), userId: 'u2', routineId: 'r-evening', startedAt: '2026-11-01T18:00:00.000Z', totalStars: 5, completedAt: null },
@@ -307,7 +307,7 @@ const OLD_RUNS = {
   /** Write them into a database taken back before the routines slice; the executions' ids and rowids, in rowid order. */
   write(raw: DatabaseSync) {
     const run = raw.prepare('INSERT INTO routine_executions (id, userId, routineId, startedAt, totalStars, completedAt) VALUES (?, ?, ?, ?, ?, ?)');
-    for (const r of OLD_RUNS.executions) run.run(...Object.values(r));
+    for (const r of OLD_RUNS.runs) run.run(...Object.values(r));
     const screen = raw.prepare('INSERT INTO routine_runs (id, userId, routineId, taskIndex, taskStartedAt, finishedAt, flowRunId) VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (const r of OLD_RUNS.onScreen) screen.run(...Object.values(r));
     const task = raw.prepare('INSERT INTO task_executions (id, executionId, taskId, duration, isOnTime, completedAt) VALUES (?, ?, ?, ?, ?, ?)');
@@ -316,6 +316,8 @@ const OLD_RUNS = {
     for (const l of OLD_RUNS.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
     return raw.prepare('SELECT id, rowid FROM routine_executions ORDER BY rowid').all();
   },
+  // The old tables, gone after the migration
+  tables: ['routine_executions', 'task_executions'],
 };
 
 test('a database from before the routines slice moves each run to one row of routine_runs, its place and tasks and log following', () => {
@@ -329,7 +331,7 @@ test('a database from before the routines slice moves each run to one row of rou
   raw.close();
 
   const reopened = new Store(file);
-  const [finished, left, onScreen] = OLD_RUNS.executions;
+  const [finished, left, onScreen] = OLD_RUNS.runs;
   const noNulls = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null));
   assert.deepEqual(reopened.routineRuns.all().map(r => ({ ...r })), [
     noNulls(finished), noNulls(left), { ...noNulls(onScreen), kidRoutineId: 'u1-assign-morning' },
@@ -340,12 +342,12 @@ test('a database from before the routines slice moves each run to one row of rou
     { id: uuid(35), runId: uuid(32), taskId: 't-brush', duration: 100, isOnTime: true, completedAt: '2026-11-01T06:02:00.000Z' },
     { id: uuid(34), runId: uuid(33), taskId: 't-brush', duration: 300, isOnTime: false, completedAt: '2026-11-02T06:05:00.000Z' },
   ]);
-  assert.deepEqual(reopened.snapshot().routineRuns.map(r => r.id), OLD_RUNS.executions.map(r => r.id));
+  assert.deepEqual(reopened.snapshot().routineRuns.map(r => r.id), OLD_RUNS.runs.map(r => r.id));
   const [r1, r2, r3, r4, r5] = OLD_RUNS.logs;
   assert.deepEqual(reopened.recentLogs(10).reverse(), [
     { ...r1, details: { runId: uuid(32), taskId: 't-brush', starsAwarded: 10, userId: 'u1', duration: 100, isOnTime: true } },
     { ...r2, details: { kidRoutineId: 'u1-assign-morning', userId: 'u1', flowRunId: uuid(40), reason: 'done-today', runId: uuid(32) } },
-    r3, r4, // not about an execution: as they were
+    r3, r4, // not about a run's id: as they were
     { ...r5, details: { id: 'u1-assign-morning', userId: 'u1', routineId: 'r-morning', source: 'schedule:s1', runId: uuid(33) } },
   ]);
   // One routine on screen per kid, as routine_runs.userId was UNIQUE before
@@ -356,9 +358,9 @@ test('a database from before the routines slice moves each run to one row of rou
   assert.equal(reopened.routineRunPlaces.count(), 2);
   reopened.close();
   const after = new DatabaseSync(file);
-  assert.deepEqual(after.prepare(`SELECT id, rowid FROM routine_runs WHERE id IN (?, ?, ?) ORDER BY rowid`).all(...OLD_RUNS.executions.map(r => r.id)),
+  assert.deepEqual(after.prepare(`SELECT id, rowid FROM routine_runs WHERE id IN (?, ?, ?) ORDER BY rowid`).all(...OLD_RUNS.runs.map(r => r.id)),
     rowids, 'each run keeps its rowid');
-  assert.equal((after.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('routine_executions', 'task_executions')").get() as { n: number }).n, 0, 'the old tables are gone');
+  assert.equal((after.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN (?, ?)').get(...OLD_RUNS.tables) as { n: number }).n, 0, 'the old tables are gone');
   after.close();
 });
 
@@ -455,6 +457,22 @@ test('help tours played are remembered once, and survive a state replace', () =>
   assert.equal(store.forgetHelp(), 2);
 });
 
+/** A flow on screen before the kids' routines slice: at its alarm, its routine action and step in v2's shape; and
+ * log entries that name a kid's routine the old way. */
+const OLD_FLOW_RUN = {
+  alarm: { type: 'alarm', props: { title: 'Ώρα για ξύπνημα!', icon: '⏰' } },
+  write(raw: DatabaseSync) {
+    const steps = [OLD_FLOW_RUN.alarm, { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'flow', flowId: 'later' }] },
+      { type: 'routine', routineId: 'a2' }];
+    raw.prepare('INSERT INTO flow_runs (id, flowId, steps, stepIndex, parentRunId, startedAt, stepStartedAt) VALUES (?, ?, ?, 0, NULL, ?, ?)')
+      .run(uuid(50), 'morning', JSON.stringify(steps), new Date().toISOString(), new Date().toISOString());
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    log.run('k1', '2026-11-01T06:00:00.000Z', 'FLOW_ROUTINE_SKIPPED', JSON.stringify({ assignmentId: 'a1', userId: 'u1', flowRunId: uuid(50), reason: 'done-today', runId: uuid(51) }));
+    log.run('k2', '2026-11-01T07:00:00.000Z', 'CONFIG_SAVED', JSON.stringify({ file: 'data.json', source: 'form', route: '/api/admin/data', changed: ['routines', 'routineAssignments'] }));
+    log.run('k3', '2026-11-01T08:00:00.000Z', 'X', JSON.stringify({ assignmentId: 'an exercise\'s' }));
+  },
+};
+
 // #146 (kids' routines): data.json v3 names a kid's routine `kidRoutineId` in a flow (configMigrations.ts). A flow
 // on screen holds a copy of its steps from when it started, so one waiting at its alarm through the deploy holds
 // the old shape after it. MIGRATIONS[14] renames them the same way, so dismissing that alarm starts her routine;
@@ -467,15 +485,9 @@ test('a flow on screen from before the kids\' routines slice, at its alarm: its 
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   raw.exec(`PRAGMA user_version = ${version - 1}`);
-  const alarm = { type: 'alarm', props: { title: 'Ώρα για ξύπνημα!', icon: '⏰' } };
-  const steps = [alarm, { type: 'parallel', actions: [{ type: 'routine', userId: 'u1', routineId: 'a1' }, { type: 'flow', flowId: 'later' }] }, { type: 'routine', routineId: 'a2' }];
-  raw.prepare('INSERT INTO flow_runs (id, flowId, steps, stepIndex, parentRunId, startedAt, stepStartedAt) VALUES (?, ?, ?, 0, NULL, ?, ?)')
-    .run(uuid(50), 'morning', JSON.stringify(steps), new Date().toISOString(), new Date().toISOString());
-  const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
-  log.run('k1', '2026-11-01T06:00:00.000Z', 'FLOW_ROUTINE_SKIPPED', JSON.stringify({ assignmentId: 'a1', userId: 'u1', flowRunId: uuid(50), reason: 'done-today', runId: uuid(51) }));
-  log.run('k2', '2026-11-01T07:00:00.000Z', 'CONFIG_SAVED', JSON.stringify({ file: 'data.json', source: 'form', route: '/api/admin/data', changed: ['routines', 'routineAssignments'] }));
-  log.run('k3', '2026-11-01T08:00:00.000Z', 'X', JSON.stringify({ assignmentId: 'an exercise\'s' }));
+  OLD_FLOW_RUN.write(raw);
   raw.close();
+  const { alarm } = OLD_FLOW_RUN;
 
   // The server starts on it: the database migrates, data.json (v3) names the same ids
   const icon = { type: 'emoji', value: 'x' };

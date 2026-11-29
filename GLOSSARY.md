@@ -35,7 +35,7 @@ confirms what happens off-screen (a deed: a chore, an achievement) and approves 
 **Routine**: an ordered list of tasks a kid does at a set time, taking the screen while it runs. UI: «ρουτίνα».
 
 **Kid's routine**: a routine given to one kid; what a schedule or a flow starts. UI (parents): «Παιδιά που την
-έχουν». _Avoid_: routine assignment.
+έχουν». _Avoid_: routine assignment, «ανάθεση».
 
 **Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after.
 _Avoid_: execution.

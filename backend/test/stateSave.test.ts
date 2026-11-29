@@ -238,18 +238,22 @@ test('a snapshot in the store\'s old names, from before #146 or from slice 1 alo
   assert.equal((await save('/api/admin/validate-state', { ...beforeStore({ ...today }), gifts: [] })).body.valid, false);
 });
 
-// #146 slice 3: a snapshot saved before the routines' rename names a routine run an execution
-// (`routineExecutions`) and a task done in it a task execution (`taskExecutions`, each with its `executionId`).
-// It saves in today's names, `routineRuns` and `routineRunTasks` with `runId`, every field as it was.
-test('a snapshot with routine executions and task executions saves as routine runs and their tasks', async () => {
+// #146 slice 3: a snapshot saved before the routines' rename names a routine run and the tasks done in it by
+// their old names (beforeRoutines). It saves in today's names, `routineRuns` and `routineRunTasks` with `runId`,
+// every field as it was.
+/** A snapshot in the routines' names before #146's slice 3: `routineExecutions`, `taskExecutions` with `executionId`. */
+function beforeRoutines(state: StateSnapshot): Record<string, unknown> {
+  const { routineRuns, routineRunTasks, ...rest } = state;
+  return { ...rest, routineExecutions: routineRuns, taskExecutions: routineRunTasks.map(({ runId, ...t }) => ({ ...t, executionId: runId })) };
+}
+
+test('a snapshot in the routines\' old names saves as routine runs and their tasks', async () => {
   scene();
   const now = (await open()).state;
   const run = { ...RUN, completedAt: '2026-10-01T10:05:00.000Z', totalStars: 15 };
   const { kidRoutineId: _, ...oldRun } = run; // a snapshot from before has no kid's routine on a run
   const task = { id: uuid(10), runId: uuid(9), taskId: 't1', duration: 30, isOnTime: true, completedAt: '2026-10-01T10:00:30.000Z' };
-  const { runId, ...taskRest } = task;
-  const { routineRuns: _r, routineRunTasks: _t, ...rest } = now;
-  const old = { ...rest, routineExecutions: [oldRun], taskExecutions: [{ ...taskRest, executionId: runId }] };
+  const old = beforeRoutines({ ...now, routineRuns: [oldRun], routineRunTasks: [task] });
   assert.deepEqual(await save('/api/admin/validate-state', old), { status: 200, body: { valid: true } });
   store.replaceState(EMPTY);
   assert.equal((await save('/api/admin/state', old)).status, 200);

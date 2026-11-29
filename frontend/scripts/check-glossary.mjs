@@ -106,6 +106,71 @@ const ENFORCED = [
     ],
     owns: [],
   },
+  // Routines and alarms (#146 slice 3). Routine run (execution) and Kid's routine (routine assignment, a phrase
+  // found word by word: routineAssignments, routine_assignment) are checked in all the code, as every term's
+  // English words are. What no check can see: a bare `assignment` meaning a kid's routine (the exercises' own
+  // ExerciseAssignment says it rightly), which the review reads for.
+  { term: 'Routine run', scope: [], owns: [] },
+  {
+    term: "Kid's routine",
+    // «ανάθεση»: the parents' warnings (configChecks.ts, every message names a list by NOUN) and the forms that
+    // edit a routine's kids, schedules and «Ξεκίνα τώρα»
+    scope: [
+      'backend/src/configChecks.ts', 'frontend/src/components/parent/settings/RoutinesEditor.tsx',
+      'frontend/src/components/parent/settings/routines.ts', 'frontend/src/components/parent/settings/SchedulesEditor.tsx',
+      'frontend/src/components/parent/settings/StartNow.tsx', 'frontend/src/components/parent/settings/model.ts',
+    ],
+    owns: [],
+  },
+  {
+    term: 'Task',
+    // «δουλειά» is the chore's (Chore owns it, below): never a routine's task. Where a task is named: the
+    // routine card and the routine tour's steps, the parents' routine and task forms, the warnings' noun for one
+    scope: [
+      'frontend/src/components/InlineRoutinePlayer.tsx',
+      { file: 'frontend/src/components/Dashboard.help.ts', parts: ['routine.timeline', 'routine.task', 'routine.done', 'routine.exit'] },
+      'frontend/src/components/parent/settings/RoutinesEditor.tsx', 'frontend/src/components/parent/settings/TasksEditor.tsx',
+      'frontend/src/components/parent/settings/routines.ts', { file: 'backend/src/configChecks.ts', parts: ['NOUN'] },
+    ],
+    owns: [],
+  },
+  {
+    term: 'Chore',
+    // «δουλειά» lives only where a chore is: the kinds' words, the deeds drawer and its owl, the 🧹 button and
+    // its home tour step, the parents' deed card and deeds list, a deed's missing kids (model.ts by its kind),
+    // and Προχωρημένα's state message, which names what changes the state
+    scope: [
+      'shared/deedKinds.ts', 'frontend/src/components/deedKinds.ts', 'frontend/src/components/deedKinds.test.ts',
+      'frontend/src/components/DeedsDrawer.tsx', 'frontend/src/components/DeedsDrawer.help.ts',
+      { file: 'frontend/src/components/Dashboard.tsx', parts: ['home.chores'] },
+      { file: 'frontend/src/components/Dashboard.help.ts', parts: ['home.chores'] },
+      { file: 'frontend/src/components/parent/today/InboxCard.tsx', parts: ['DeedCard'] },
+      'frontend/src/components/parent/settings/DeedsEditor.tsx', 'frontend/src/components/parent/settings/model.test.ts',
+      { file: 'frontend/src/components/parent/advanced/AdvancedView.tsx', parts: ['STALE_STATE'] },
+    ],
+    owns: [{ word: 'δουλειά', stem: 'δουλει' }],
+  },
+  {
+    term: 'Close (a routine)',
+    // «Τέλος» for closing a routine: the routine card, the kids' lane a parent's close leaves (the home screen
+    // has no other «Τέλος»), Σήμερα's button, and the warning about a cycle after a routine. The group game's
+    // «Τέλος» (ExerciseGame) and a lesson's «Τέλος μαθήματος!» are other screens.
+    scope: [
+      'frontend/src/components/InlineRoutinePlayer.tsx', 'frontend/src/components/Dashboard.tsx',
+      'frontend/src/components/parent/today/KidCard.tsx', { file: 'backend/src/configChecks.ts', parts: ['flowCycles'] },
+    ],
+    owns: [],
+  },
+  {
+    term: 'Alarm',
+    // «Ειδοποίηση» where an alarm is: its card, the owl's alarm step, the warning about an «alarm» id, and the
+    // uploads' hint for its sound. It owns «ξυπνητήρι», so the word means only the alarm.
+    scope: [
+      'frontend/src/components/GlobalAlarm.tsx', { file: 'frontend/src/components/Dashboard.help.ts', parts: ['alarm.dismiss'] },
+      { file: 'backend/src/configChecks.ts', parts: ['reservedIds'] }, 'frontend/src/components/parent/advanced/UploadsPanel.tsx',
+    ],
+    owns: [{ word: 'ξυπνητήρι', stem: 'ξυπνητηρ' }],
+  },
   {
     term: 'Daily set',
     // Where her exercises are listed: her own screen's ✏️ column and the exercises drawer, with their owl
@@ -130,10 +195,10 @@ const EXEMPT = [
 // A declaration (a variable or a function) that holds the old names on purpose: a migration, or a test's old data
 const EXEMPT_NODES = {
   'backend/src/store.ts': ['MIGRATIONS'],
-  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE'],
+  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE', 'beforeRuns', 'OLD_RUNS', 'OLD_FLOW_RUN'],
   'backend/test/migrate.test.ts': ['legacyState', 'legacyRecords', 'logLines'],
-  'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore'],
-  'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES'],
+  'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore', 'beforeRoutines'],
+  'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES', 'OLD_RUN_ROUTES'],
 };
 // Where the kids' and parents' strings are written: the frontend's, and the server's that the parents' page shows
 const STRINGS = ['frontend/src', 'shared', 'backend/src'];
