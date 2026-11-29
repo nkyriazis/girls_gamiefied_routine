@@ -12,7 +12,8 @@ import type {
   Exercise, FillBlankExercise, MatchPairsExercise, MultipleChoiceExercise, OrderingExercise, SchoolGrade, TrueFalseExercise
 } from './types';
 
-export const LESSON_FORMAT = 2;
+/** lesson.json's format. An older one is taken forward by shared/lessonMigrations.ts where a lesson comes in. */
+export const LESSON_FORMAT = 3;
 
 // --- Content ---
 
@@ -78,8 +79,9 @@ type ScriptBlock =
   /** Read a piece (heard, in listen mode), with its key sentence marked */
   | { do: 'read'; piece: string; star?: boolean }
   /** A question, with the piece beside it; `think`: she answers in her head first, then the options appear (true:
-   *  on both paths, or only on that one) */
-  | { do: 'ask'; piece?: string; question: LessonQuestion; think?: boolean | LessonPath; review?: boolean; star?: boolean;
+   *  on both paths, or only on that one); `recall`: one of the recall section's, the questions across pieces at the
+   *  lesson's end («Θυμάσαι;») */
+  | { do: 'ask'; piece?: string; question: LessonQuestion; think?: boolean | LessonPath; recall?: boolean; star?: boolean;
       /** A picture of the package (images/…) shown in place of the piece's text: the question is about what it shows */
       picture?: string }
   /** The book's own pages: a look before (what the chapter is), or after (find in it what she learned) */

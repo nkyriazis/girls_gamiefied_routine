@@ -6,7 +6,7 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const out = [];
 const say = (s = '') => out.push(s);
 const piece = id => L.pieces.find(p => p.id === id);
-const mask = s => (s.for ? ` [μόνο ${s.for}]` : '') + (s.think ? ` [σκέψου πρώτα: ${s.think === true ? 'όλοι' : s.think}]` : '') + (s.review ? ' [επανάληψη]' : '') + (s.star ? ' ⭐' : '');
+const mask = s => (s.for ? ` [μόνο ${s.for}]` : '') + (s.think ? ` [σκέψου πρώτα: ${s.think === true ? 'όλοι' : s.think}]` : '') + (s.recall ? ' [Θυμάσαι;]' : '') + (s.star ? ' ⭐' : '');
 
 say(`# ${L.title}`);
 say(`${L.subject}, τάξη ${L.grade}, ${L.source} · ${L.id}`);

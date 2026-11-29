@@ -69,17 +69,17 @@ for (const lessonPath of ['adhd', 'plain']) {
   how('The script opens intro → choose → book (when: before): choosing lowers refusal, the pages tie the lesson to her book.');
   check(on + 'book (after) right before end', S.at(-1)?.do === 'end' && S.at(-2)?.do === 'book' && S.at(-2)?.when === 'after');
   how('The script closes book (when: after) → end.');
-  const between = reads.map((r, k) => S.slice(r + 1, reads[k + 1] ?? S.length).filter(s => s.do === 'ask' && !s.review).length);
+  const between = reads.map((r, k) => S.slice(r + 1, reads[k + 1] ?? S.length).filter(s => s.do === 'ask' && !s.recall).length);
   // 1-2, not 1-3 (the owner, 2026-11-28): 27 questions for two pages was too much for her, and every step of making
   // a lesson grows with the count
   check(on + '1-2 questions after every piece', between.every(n => n >= 1 && n <= 2), between.map((n, k) => [S[reads[k]].piece, n]).filter(([, n]) => n < 1 || n > 2).map(([p, n]) => `${p}: ${n}`).join(', '));
-  how('Each read is followed by 1-2 ask steps on that piece (not review) before the next read, on this path: the answer comes at once, while the piece is fresh.');
+  how('Each read is followed by 1-2 ask steps on that piece (not recall) before the next read, on this path: the answer comes at once, while the piece is fresh.');
   check(on + 'an explain', at('explain').length >= 1 && at('explain').length <= 2, `${at('explain').length}`);
   how('One or two explain steps a lesson, after a piece with a cause or a why (saying it to someone is what makes it stay).');
-  const review = asks.filter(i => S[i].review);
-  check(on + '2-4 review questions, the last starred', review.length >= 2 && review.length <= 4 && S[review.at(-1)]?.star, `${review.length}`);
-  how('End with 2-4 ask steps with review: true (across the chapter: she forgets fast), star: true on the last.');
-  const unstarred = reads.filter((r, k) => !S.slice(r + 1, reads[k + 1] ?? review[0] ?? S.length).some(s => s.star));
+  const recall = asks.filter(i => S[i].recall);
+  check(on + '2-4 recall questions, the last starred', recall.length >= 2 && recall.length <= 4 && S[recall.at(-1)]?.star, `${recall.length}`);
+  how('End with the recall section, «Θυμάσαι;»: 2-4 ask steps with recall: true (across the chapter: she forgets fast), star: true on the last.');
+  const unstarred = reads.filter((r, k) => !S.slice(r + 1, reads[k + 1] ?? recall[0] ?? S.length).some(s => s.star));
   check(on + 'a star on every piece', !unstarred.length, unstarred.map(i => S[i].piece).join(' '));
   how('star: true on the last step of each piece (its last ask, or its explain) on this path: effort is rewarded often, not only at the end.');
   const think = asks.filter(i => thinks(S[i], lessonPath)).length;
@@ -277,10 +277,10 @@ bad('a spot\'s regions are inside the picture and don\'t overlap', asksAll.filte
   || x.q.regions.some((a, i) => x.q.regions.some((b, j) => i < j && overlap(a, b))))),
   'Regions are in % of the picture. Draw them (tools/lessons/regions.sh <id>), look, and move the boxes.');
 // Working memory: a wrong try lights the sentences that hold the answer, so a question on a piece's text names them.
-// None where no sentence holds it: a find-sentence, a spot, a question on a picture, a review across pieces.
+// None where no sentence holds it: a find-sentence, a spot, a question on a picture, a recall question across pieces.
 bad('a question on a piece\'s text names its evidence', asksAll.filter(x => x.s.piece && !x.s.picture && !['find-sentence', 'spot'].includes(x.q.type) && !x.q.evidence?.length),
   'evidence: the indexes of the piece\'s sentence(s) that hold the answer.');
-bad('every question names its piece (a review across pieces may not)', asksAll.filter(x => !x.s.piece && !x.s.review), 'piece: the id of the piece it asks about.');
+bad('every question names its piece (a recall question across pieces may not)', asksAll.filter(x => !x.s.piece && !x.s.recall), 'piece: the id of the piece it asks about.');
 // What the book shows besides its text is learning too, but she must see it while answering and know where to look
 const SHOWS = /φωτογραφί|εικόν|χάρτ|πίνακ|σκίτσ|ψηφιδωτ|διάγραμμ|σχεδιάγραμμ|γραμμή του χρόνου|χρονογραμμ|κοίτα|δες /i;
 bad('a question on a picture has no evidence and says what to look at', asksAll.filter(x => x.s.picture && (x.q.evidence?.length || !SHOWS.test(x.q.question ?? x.q.prompt ?? ''))),
@@ -358,7 +358,7 @@ const isLeftOut = sec => named.some(n => n && norm(sec.head).toLowerCase().inclu
 const sectionOf = p => { const g = tri(p.sentences.join(' ')); let best = -1, n = [...g].filter(x => preGrams.has(x)).length;
   secGrams.forEach((h, k) => { const m = [...g].filter(x => h.has(x)).length; if (m > n) { n = m; best = k; } }); return best; };
 const pieceStems = lesson.pieces.map(p => ({ p, sec: sectionOf(p), stems: optionStems([...p.sentences, ...Object.values(p.easy ?? {}), ...(p.glossary ?? []).flatMap(g => [g.term, g.meaning])].join(' ')) }));
-const ahead = sections.length < 2 ? [] : asksAll.filter(x => x.s.piece && !x.s.review && ['multiple-choice', 'fill-blank'].includes(x.q.type)).filter(x => {
+const ahead = sections.length < 2 ? [] : asksAll.filter(x => x.s.piece && !x.s.recall && ['multiple-choice', 'fill-blank'].includes(x.q.type)).filter(x => {
   const at = pieceOrder.findIndex(p => p.id === x.s.piece), here = pieceStems.find(e => e.p.id === x.s.piece);
   if (at < 0 || !here) return false;
   const seen = new Set([...optionStems(x.q.question ?? x.q.prompt ?? ''), ...optionStems(x.q.textWithGaps ?? ''),

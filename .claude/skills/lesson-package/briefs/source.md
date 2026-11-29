@@ -17,7 +17,7 @@ for the shape, not the choices: `tools/lessons/work/istoria-e-14/lesson.src.json
 
 ## The file
 
-The lesson as `shared/lessons.ts` has it (`format: 2`), plus `book` and `pictures`. No `pages`, no `audio`.
+The lesson as `shared/lessons.ts` has it (`format: 3`), plus `book` and `pictures`. No `pages`, no `audio`.
 
 - `id`: the folder's name. `grade` (Ε΄ = 5), `subject` as the book says, `icon` one emoji, `chapter`, `title` the
   chapter's own, shortened, `source`: book code, chapter, pages.
@@ -88,10 +88,10 @@ shows it in place of the text. No `evidence` there.
 | `ask` + `think:"adhd"` | one question in three, the easy ones | recall first, against answering on impulse |
 | `move` `for:"adhd"` | every 2–3 pieces, the body moving (a breath alone is no move) | restlessness |
 | `explain` (with `stems`) | once or twice, after a piece with a cause or a why | saying it makes it stay |
-| `ask` + `review:true` | 2–4 before the end | she forgets fast |
+| `ask` + `recall:true` | 2–4 before the end: the recall section, «Θυμάσαι;» | she forgets fast |
 | `book` `when:"after"`, then `end` | last | |
 
-`star: true` on the last step of each piece, on each `explain`, on the last review step: a reward a piece. The
+`star: true` on the last step of each piece, on each `explain`, on the last recall question: a reward a piece. The
 first question is an easy one.
 
 ## Questions
@@ -109,7 +109,7 @@ About what the text says, causes, order, people, places. No trivia; at most one 
   (regions in % of the picture, each on its place, none overlapping) where it shows. A picture question asks what
   the picture shows about the chapter, never what its caption names.
 - Each names its `piece` and the `evidence` sentences that hold the answer. None on a `find-sentence`, a `spot`,
-  a picture question, or a review across pieces.
+  a picture question, or a recall question across pieces.
 - Digits are fine in what the owl says («Κάνε 5 καθίσματα»).
 
 ## Two paths, one file

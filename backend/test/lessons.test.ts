@@ -1,10 +1,11 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import path from 'path';
 import { zipSync } from 'fflate';
 import { DataConfig } from '../../shared/types';
-import { Lesson, LessonRun, ScriptStepResult, lessonProblems, lessonSummary } from '../../shared/lessons';
+import { LESSON_FORMAT, Lesson, LessonRun, ScriptStepResult, lessonProblems, lessonSummary } from '../../shared/lessons';
+import { MIGRATED_FORMAT, migrateLesson } from '../../shared/lessonMigrations';
 import { tempDir } from './helpers';
 
 // The lessons library (lessons.ts): a package imports whole or not at all, and a kid plays the script step by step.
@@ -27,11 +28,15 @@ process.env.LESSONS_DIR = path.join(dir, 'lessons');
 const { reloadConfig } = require('../src/config') as typeof import('../src/config');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { server } = require('../src/server') as typeof import('../src/server');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { lessonSummaries, loadLibrary } = require('../src/lessons') as typeof import('../src/lessons');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { store } = require('../src/db') as typeof import('../src/db');
 { const r = reloadConfig(); if (r?.type !== 'updated') throw new Error('test config rejected: ' + JSON.stringify(r).slice(0, 400)); }
 before(() => server.ready());
 
 const lesson: Lesson = {
-  format: 2, id: 'test-e-1', grade: 5, subject: 'Ιστορία', title: 'Δοκιμή', source: 'βιβλίο, σελ. 1',
+  format: 3, id: 'test-e-1', grade: 5, subject: 'Ιστορία', title: 'Δοκιμή', source: 'βιβλίο, σελ. 1',
   pieces: [{ id: 'p1', title: 'Ένα', sentences: ['Πρώτη πρόταση.', 'Δεύτερη πρόταση.'], key: 1 }],
   script: [
     { do: 'intro' },
@@ -190,4 +195,70 @@ test('the old lesson routes are gone, and a body naming the place `stop` is refu
   const old = await server.inject({ method: 'POST', url: '/api/lessons/test-e-1/script-step', payload: { userId: 'u1', stop: 0 } });
   assert.equal(old.statusCode, 400);
   assert.equal(old.json().error, "body must have required property 'at'");
+});
+
+// #146 (lessons): format 3 calls the questions across pieces at a lesson's end its recall section, `recall` on an ask
+// where format 2 said `review`. A lesson made before comes in taken forward: a package on import, and a folder already
+// in the library when it loads, which is written forward once with the old lesson.json kept beside it.
+const FORMAT_2 = {
+  ...lesson, format: 2, id: 'test-e-3',
+  script: [...lesson.script.slice(0, -1), { do: 'ask', question: { type: 'true-false', question: 'Θυμάσαι;', correctValue: true }, review: true, star: true }, { do: 'end' }],
+};
+const logsOf = (type: string) => store.recentLogs(200).filter(l => l.type === type);
+
+test('a lesson is taken forward one format at a time to LESSON_FORMAT; anything else is left for the schema', () => {
+  assert.equal(MIGRATED_FORMAT, LESSON_FORMAT, 'the last migration ends at LESSON_FORMAT');
+  const old = structuredClone(FORMAT_2);
+  const { lesson: now, from } = migrateLesson(old);
+  assert.equal(from, 2);
+  assert.deepEqual(old, FORMAT_2, 'what it was given is not changed');
+  assert.equal((now as Lesson).format, 3);
+  const last = (l: { script: unknown[] }) => l.script[l.script.length - 2];
+  assert.deepEqual(last(now as Lesson), { do: 'ask', question: (last(FORMAT_2) as { question: unknown }).question, recall: true, star: true });
+  assert.deepEqual(lessonProblems(now as Lesson), []);
+  for (const as of [lesson, { ...lesson, format: 9 }, null, 'x']) assert.deepEqual(migrateLesson(as), { lesson: as }, JSON.stringify(as).slice(0, 30));
+});
+
+test('a format-2 package imports, written as format 3', async () => {
+  const res = await importZip({ 'lesson.json': json(FORMAT_2) });
+  assert.equal(res.statusCode, 200, res.body);
+  const served = (await server.inject({ method: 'GET', url: '/api/lessons/test-e-3' })).json() as Lesson;
+  assert.equal(served.format, 3);
+  assert.equal(served.script.filter(s => s.do === 'ask' && s.recall).length, 1);
+  assert.ok(!JSON.stringify(served).includes('"review"'));
+  const disk = JSON.parse(readFileSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json'), 'utf-8'));
+  assert.deepEqual(disk, served, 'the folder holds format 3');
+  assert.equal(existsSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json.pre-v3')), false, 'an import keeps nothing old');
+  const logged = logsOf('LESSON_IMPORTED').find(l => (l.details as { id: string }).id === 'test-e-3');
+  assert.equal((logged?.details as { from?: number }).from, 2, 'LESSON_IMPORTED says it came in format 2');
+});
+
+test('a format-2 folder in the library is written forward once, the old lesson.json kept beside it, and plays', async () => {
+  const folder = path.join(dir, 'lessons', 'test-e-4');
+  mkdirSync(folder, { recursive: true });
+  const text = JSON.stringify({ ...FORMAT_2, id: 'test-e-4' }, null, 2);
+  writeFileSync(path.join(folder, 'lesson.json'), text);
+  const imported = statSync(path.join(folder, 'lesson.json')).mtime.toISOString();
+  const migrated = () => logsOf('LESSON_MIGRATED').filter(l => (l.details as { id: string }).id === 'test-e-4');
+  loadLibrary();
+  assert.deepEqual(migrated().map(l => l.details), [{ id: 'test-e-4', from: 2, to: 3, kept: 'lesson.json.pre-v3' }]);
+  assert.equal(readFileSync(path.join(folder, 'lesson.json.pre-v3'), 'utf-8'), text, 'the old text, byte for byte');
+  const disk = JSON.parse(readFileSync(path.join(folder, 'lesson.json'), 'utf-8')) as Lesson;
+  assert.equal(disk.format, 3);
+  const recallStep = disk.script[disk.script.length - 2];
+  assert.equal(recallStep.do === 'ask' && recallStep.recall, true);
+  assert.equal(lessonSummaries().find(l => l.id === 'test-e-4')?.importedAt, imported, 'its import time stays');
+  assert.equal(statSync(path.join(folder, 'lesson.json')).mtime.toISOString(), imported, 'and so does the file\'s');
+  // Loaded again (a restart, another import): read as it is, nothing written or logged again
+  loadLibrary();
+  loadLibrary();
+  assert.equal(migrated().length, 1, 'LESSON_MIGRATED once');
+  assert.equal(readFileSync(path.join(folder, 'lesson.json.pre-v3'), 'utf-8'), text);
+  // It plays, to its recall question
+  const go = async (at: number, answer?: unknown) =>
+    (await server.inject({ method: 'POST', url: '/api/lessons/test-e-4/script-step', payload: answer === undefined ? { userId: 'u1', at } : { userId: 'u1', at, answer } })).json() as ScriptStepResult;
+  for (const [at, a] of [[0], [1, 'read'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) await go(at, a);
+  const recalled = await go(5, true);
+  assert.equal(recalled.correct, true);
+  assert.equal(recalled.run.at, 6);
 });

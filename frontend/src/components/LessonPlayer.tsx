@@ -193,9 +193,9 @@ const Shell: React.FC<{
 /** One dot per piece (in the order the script reads them) and ★ for the review: done, now, to come */
 const Progress: React.FC<{ lesson: Lesson; at: number; path: LessonPath }> = ({ lesson, at, path }) => {
   const reads = lesson.script.flatMap((s, i) => (s.do === 'read' && plays(s, path) ? [i] : []));
-  const firstReview = lesson.script.findIndex(s => s.do === 'ask' && s.review && plays(s, path));
+  const firstRecall = lesson.script.findIndex(s => s.do === 'ask' && s.recall && plays(s, path));
   const endAt = lesson.script.length - 1;
-  const spanEnd = (k: number) => (k + 1 < reads.length ? reads[k + 1] : firstReview >= 0 ? firstReview : endAt) - 1;
+  const spanEnd = (k: number) => (k + 1 < reads.length ? reads[k + 1] : firstRecall >= 0 ? firstRecall : endAt) - 1;
   return (
     <div className="lp-progress" {...help('lesson.progress')}>
       {reads.map((r, k) => {
@@ -203,7 +203,7 @@ const Progress: React.FC<{ lesson: Lesson; at: number; path: LessonPath }> = ({ 
         const now = at >= r && !done;
         return <span key={r} className={`lp-dot ${done ? 'done' : ''} ${now ? 'now' : ''}`}>{done ? '✓' : k + 1}</span>;
       })}
-      {firstReview >= 0 && <span className={`lp-dot review ${at >= firstReview && at < endAt ? 'now' : ''} ${at >= endAt ? 'done' : ''}`}>★</span>}
+      {firstRecall >= 0 && <span className={`lp-dot review ${at >= firstRecall && at < endAt ? 'now' : ''} ${at >= endAt ? 'done' : ''}`}>★</span>}
     </div>
   );
 };
@@ -489,7 +489,7 @@ const Ask: React.FC<{
       )}
       <div className="lp-side">
         <div className="lp-ask" {...help('lesson.ask')}>
-          {scriptStep.review && <div className="lp-review-pill">Επανάληψη</div>}
+          {scriptStep.recall && <div className="lp-review-pill">Επανάληψη</div>}
           <div className="lp-question">{voice.has(text) && <button type="button" className="lp-ear" aria-label="Άκου" {...sound('none')} onClick={() => voice.say([text])}>🔊</button>}{text}</div>
           {!thought ? (
             <div className="lp-think" {...help('lesson.think')}>

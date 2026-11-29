@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'fs';
+import { Stats, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import path from 'path';
 import { unzipSync } from 'fflate';
 import type { ConfigUser } from '../../shared/types';
 import {
-  Lesson, LessonRun, ScriptStepResult, LessonSummary, SHOW_ANSWER_AFTER, asExercise, checkOwn, lessonProblems, lessonSummary, nextAt, pathOf, rightAnswer
+  LESSON_FORMAT, Lesson, LessonRun, ScriptStepResult, LessonSummary, SHOW_ANSWER_AFTER, asExercise, checkOwn, lessonProblems, lessonSummary, nextAt, pathOf, rightAnswer
 } from '../../shared/lessons';
+import { migrateLesson } from '../../shared/lessonMigrations';
 import { LESSONS_DIR } from './paths';
 import { check, lessonSchema, summarize } from './schemas';
 import { awardStars, checkExerciseAnswer, logAction, store, sync } from './db';
@@ -13,7 +14,9 @@ import { config } from './config';
 // ============================================================================
 // The lessons library (shared/lessons.ts). A lesson is a folder under LESSONS_DIR (on the data volume,
 // in the daily backup): lesson.json and its images. The parents' page imports a package (a zip from
-// tools/lessons); the kids open a lesson from their exercises. A kid's place in it is a row of
+// tools/lessons); the kids open a lesson from their exercises. A lesson in an older format is taken
+// forward (shared/lessonMigrations.ts) as it comes in: on import, and when a folder loads, which writes
+// the folder forward once (the old lesson.json kept beside it). A kid's place in it is a row of
 // lesson_runs, moved only here: each call names the script step it acts on (`at`, its index in the
 // script), so a repeat from a second screen or a double tap is a no-op. A starred script step pays one star,
 // the first time only.
@@ -26,43 +29,78 @@ export class LessonError extends Error {
 const FILE_NAME = /^((images|pages)\/[A-Za-z0-9._-]+\.(png|jpe?g|webp)|audio\/[a-f0-9]{8,40}\.mp3)$/;
 
 interface Entry { lesson: Lesson; summary: LessonSummary }
-let library = new Map<string, Entry>();
+// Read when it is first needed (the first STATE, or a lesson's route), not when this module loads: db.ts
+// imports it before its store exists, and a folder written forward is logged.
+let library: Map<string, Entry> | null = null;
+const entries = () => library ?? loadLibrary();
 
 /** Read every lesson folder. A folder that doesn't read is left out, and said so in the log. */
-export function loadLibrary(): void {
+export function loadLibrary(): Map<string, Entry> {
   const next = new Map<string, Entry>();
   if (existsSync(LESSONS_DIR)) {
     for (const name of readdirSync(LESSONS_DIR)) {
       const file = path.join(LESSONS_DIR, name, 'lesson.json');
       if (!existsSync(file)) continue;
       try {
-        const lesson = JSON.parse(readFileSync(file, 'utf-8')) as Lesson;
+        const text = readFileSync(file, 'utf-8');
+        const { lesson, from } = migrateLesson(JSON.parse(text));
         const invalid = check(lessonSchema, lesson, 'invalid lesson');
         if (invalid) throw new Error(summarize(invalid.errors));
-        next.set(lesson.id, { lesson, summary: lessonSummary(lesson, statSync(file).mtime.toISOString()) });
+        const read = lesson as Lesson;
+        const stat = statSync(file);
+        if (from !== undefined) writeForward(file, text, read, from, stat);
+        next.set(read.id, { lesson: read, summary: lessonSummary(read, stat.mtime.toISOString()) });
       } catch (err) {
         console.error(`Lesson ${name} is left out of the library: ${(err as Error).message}`);
       }
     }
   }
   library = next;
+  return next;
 }
-loadLibrary();
+
+/**
+ * A folder whose lesson.json is in an older format, taken forward: lesson.json is written in LESSON_FORMAT and the
+ * old text is kept beside it as lesson.json.pre-v<LESSON_FORMAT> (never overwritten), both with the old file's owner
+ * and times (its time is when it was imported), so the next load reads it as it is and an older image can be given
+ * the old text back. Logged once, as LESSON_MIGRATED. A folder that can't be written still plays, taken forward in
+ * memory on every load.
+ */
+function writeForward(file: string, text: string, lesson: Lesson, from: number, stat: Stats): void {
+  const kept = `${file}.pre-v${LESSON_FORMAT}`;
+  const own = (f: string) => {
+    try { chownSync(f, stat.uid, stat.gid); } catch { /* not ours to give: it stays the writer's */ }
+    utimesSync(f, stat.atime, stat.mtime);
+  };
+  try {
+    if (!existsSync(kept)) {
+      writeFileSync(kept, text);
+      own(kept);
+    }
+    const partial = `${file}.partial`;
+    writeFileSync(partial, JSON.stringify(lesson, null, 2));
+    own(partial);
+    renameSync(partial, file);
+    logAction('LESSON_MIGRATED', { id: lesson.id, from, to: LESSON_FORMAT, kept: path.basename(kept) });
+  } catch (err) {
+    console.error(`Lesson ${lesson.id} is format ${from}, read as ${LESSON_FORMAT} but not written forward: ${(err as Error).message}`);
+  }
+}
 
 export function lessonSummaries(): LessonSummary[] {
-  return [...library.values()].map(e => e.summary)
+  return [...entries().values()].map(e => e.summary)
     .sort((a, b) => a.subject.localeCompare(b.subject, 'el') || (Number(a.chapter) || 0) - (Number(b.chapter) || 0) || a.title.localeCompare(b.title, 'el'));
 }
 
 export function getLesson(id: string): Lesson {
-  const entry = library.get(id);
+  const entry = entries().get(id);
   if (!entry) throw new LessonError('Δεν υπάρχει αυτό το μάθημα.', 404);
   return entry.lesson;
 }
 
 /** An image of a lesson, as a path on disk (only the names the package may hold). */
 export function lessonFile(id: string, file: string): string | null {
-  if (!library.has(id) || !FILE_NAME.test(file)) return null;
+  if (!entries().has(id) || !FILE_NAME.test(file)) return null;
   const full = path.join(LESSONS_DIR, id, file);
   return existsSync(full) ? full : null;
 }
@@ -77,14 +115,17 @@ export function importLesson(zip: Uint8Array): { lesson: LessonSummary; replaced
   }
   const raw = files['lesson.json'];
   if (!raw) throw new LessonError('Το πακέτο δεν έχει lesson.json.');
-  let lesson: Lesson;
+  let parsed: unknown;
   try {
-    lesson = JSON.parse(new TextDecoder().decode(raw));
+    parsed = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     throw new LessonError('Το lesson.json του πακέτου δεν διαβάζεται.');
   }
-  const invalid = check(lessonSchema, lesson, 'invalid lesson');
+  // A package made before a format change imports too, taken forward (and written in today's format)
+  const { lesson: migrated, from } = migrateLesson(parsed);
+  const invalid = check(lessonSchema, migrated, 'invalid lesson');
   if (invalid) throw new LessonError(`Το μάθημα δεν είναι σωστό: ${summarize(invalid.errors)}`);
+  const lesson = migrated as Lesson;
   const images = Object.keys(files).filter(f => FILE_NAME.test(f));
   const problems = lessonProblems(lesson, new Set(images));
   if (problems.length) throw new LessonError(`Το μάθημα δεν παίζεται: ${problems.slice(0, 3).join('; ')}`);
@@ -107,9 +148,9 @@ export function importLesson(zip: Uint8Array): { lesson: LessonSummary; replaced
   for (const run of store.lessonRuns.all('lessonId = ?', lesson.id)) {
     if (run.at >= lesson.script.length) store.lessonRuns.put({ ...run, at: 0, mistakes: {}, updatedAt: new Date().toISOString() });
   }
-  logAction('LESSON_IMPORTED', { id: lesson.id, title: lesson.title, pieces: lesson.pieces.length, images: images.length, replaced });
+  logAction('LESSON_IMPORTED', { id: lesson.id, title: lesson.title, pieces: lesson.pieces.length, images: images.length, replaced, ...(from === undefined ? {} : { from }) });
   sync.changed();
-  return { lesson: library.get(lesson.id)!.summary, replaced };
+  return { lesson: entries().get(lesson.id)!.summary, replaced };
 }
 
 /** Take a lesson out of the library. The kids' places in it go too; the stars they earned stay. */
@@ -123,7 +164,8 @@ export function deleteLesson(id: string): void {
 }
 
 export function lessonRuns(): LessonRun[] {
-  return store.lessonRuns.all().filter(r => library.has(r.lessonId));
+  const lessons = entries();
+  return store.lessonRuns.all().filter(r => lessons.has(r.lessonId));
 }
 
 function kid(userId: string): ConfigUser {

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "A long-text lesson (shared/lessons.ts, format 2): lesson.json in a package the lesson-package skill makes and the parents' page imports",
+  "title": "A long-text lesson (shared/lessons.ts, format 3; format 2 is taken forward by shared/lessonMigrations.ts): lesson.json in a package the lesson-package skill makes and the parents' page imports",
   "type": "object",
   "required": [
     "format",
@@ -15,7 +15,7 @@
   "additionalProperties": false,
   "properties": {
     "format": {
-      "const": 2
+      "const": 3
     },
     "id": {
       "type": "string",
@@ -150,7 +150,7 @@
       "minItems": 3,
       "maxItems": 80,
       "items": {
-        "$ref": "#/definitions/step"
+        "$ref": "#/definitions/scriptStep"
       }
     },
     "pages": {
@@ -539,8 +539,9 @@
         }
       ]
     },
-    "step": {
+    "scriptStep": {
       "type": "object",
+      "description": "A script step: one block placed in the lesson's script",
       "required": [
         "do"
       ],
@@ -559,7 +560,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -612,7 +613,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -644,7 +645,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -671,7 +672,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -705,8 +706,9 @@
                 }
               ]
             },
-            "review": {
-              "type": "boolean"
+            "recall": {
+              "type": "boolean",
+              "description": "One of the recall section's questions: across pieces, at the lesson's end («Θυμάσαι;»)"
             },
             "star": {
               "type": "boolean"
@@ -721,7 +723,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -759,7 +761,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -785,7 +787,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
@@ -805,7 +807,7 @@
                 "adhd",
                 "plain"
               ],
-              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both"
+              "description": "Only on this path (a kid with the ADHD switch on plays adhd, every other kid plain); none: on both paths"
             }
           },
           "required": [
