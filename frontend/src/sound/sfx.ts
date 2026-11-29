@@ -26,6 +26,21 @@ function context() {
   return ctx;
 }
 
+/**
+ * Whether this page may make sound before anyone touches it (#147): the screens' AudioContext starts
+ * 'running' when the browser allows autoplay (a kiosk started with --autoplay-policy=no-user-gesture-required,
+ * or a site it trusts); otherwise it stays 'suspended' until a touch. Waits a moment for the start.
+ */
+export function soundAllowed(waitMs = 500): Promise<boolean> {
+  const c = context();
+  if (c.state === 'running') return Promise.resolve(true);
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); c.removeEventListener('statechange', done); resolve(c.state === 'running'); };
+    const timer = setTimeout(done, waitMs);
+    c.addEventListener('statechange', done);
+  });
+}
+
 /** Fetch and decode every sound (once, on her first touch: a page can't make sound before) */
 export function loadSounds() {
   loading ??= Promise.all((Object.keys(sounds) as SoundName[]).map(async name => {
