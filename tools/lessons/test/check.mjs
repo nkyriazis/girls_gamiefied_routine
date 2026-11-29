@@ -53,13 +53,13 @@ const long = lesson.pieces.filter(p => wc(p) > 75 || p.sentences.length > 4 || p
 check('pieces of 2-4 sentences, at most ~70 words', !long.length, long.map(p => `${p.id}: ${p.sentences.length} sentences, ${wc(p)} words`).join('; '));
 how("Split the piece at a change of idea, or cut a clause that only lists names nobody is asked about. Never rewrite the book's sentence to shorten it.");
 
-// Each path is a lesson of its own (shared/lessons.ts LessonProfile): the steps without `for`, and those for it.
+// Each path is a lesson of its own (shared/lessons.ts LessonPath): the steps without `for`, and those for it.
 // What differs: the ADHD path moves and thinks first; the plain one has neither.
-const plays = (s, profile) => !s.for || s.for === profile;
-const thinks = (s, profile) => s.think === true || s.think === profile;
-for (const profile of ['adhd', 'plain']) {
-  const S = lesson.script.filter(s => plays(s, profile));
-  const on = `[${profile}] `;
+const plays = (s, lessonPath) => !s.for || s.for === lessonPath;
+const thinks = (s, lessonPath) => s.think === true || s.think === lessonPath;
+for (const lessonPath of ['adhd', 'plain']) {
+  const S = lesson.script.filter(s => plays(s, lessonPath));
+  const on = `[${lessonPath}] `;
   const at = kind => S.map((s, i) => s.do === kind ? i : -1).filter(i => i >= 0);
   const reads = at('read');
   const asks = at('ask');
@@ -82,8 +82,8 @@ for (const profile of ['adhd', 'plain']) {
   const unstarred = reads.filter((r, k) => !S.slice(r + 1, reads[k + 1] ?? review[0] ?? S.length).some(s => s.star));
   check(on + 'a star on every piece', !unstarred.length, unstarred.map(i => S[i].piece).join(' '));
   how('star: true on the last step of each piece (its last ask, or its explain) on this path: effort is rewarded often, not only at the end.');
-  const think = asks.filter(i => thinks(S[i], profile)).length;
-  if (profile === 'adhd') {
+  const think = asks.filter(i => thinks(S[i], lessonPath)).length;
+  if (lessonPath === 'adhd') {
     check(on + 'a warm-up move before the first piece', S.slice(0, reads[0]).some(s => s.do === 'move' && s.warmup));
     how('A move with warmup: true and for: "adhd" before the first read (exercise first helps self-control).');
     const gaps = [];

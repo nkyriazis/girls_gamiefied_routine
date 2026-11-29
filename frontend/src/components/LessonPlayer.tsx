@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Exercise, User } from '@shared/types';
 import {
-  type Lesson, type LessonPiece, type LessonQuestion, type LessonRun, type LessonStep, BOOK_SAYS, asExercise, lessonStars, nextStop, pieceOf, profileOf, thinks, plays, type LessonProfile
+  type Lesson, type LessonPiece, type LessonQuestion, type LessonRun, type ScriptStep, BOOK_SAYS, asExercise, lessonStars, nextAt, pieceOf, pathOf, thinks, plays, type LessonPath
 } from '@shared/lessons';
 import { api } from '../api';
 import { SmartIcon } from './SmartIcon';
@@ -16,11 +16,12 @@ import { HelpButton, HelpScreen } from '../help/HelpProvider';
 import { lessonTour, type LessonHelpKind } from './LessonPlayer.help';
 import { sfx, sound } from '../sound/sfx';
 
-// A long-text lesson (shared/lessons.ts): the player runs the lesson's script, one step at a time, each step a block
-// of this library. Reading: one short piece, its key sentence marked, the owl reading it line by line when she chose
+// A long-text lesson (shared/lessons.ts): the player runs the lesson's script, one script step at a time, each a
+// block of this library. Reading: one short piece, its key sentence marked, the owl reading it line by line when she chose
 // to listen (🔊 says any line again). Questions: the piece stays beside them; a wrong try lights the sentence that
 // holds the answer and says so under the question; after the second the answer is shown and she goes on. No clock,
-// no lives. The server keeps her place (each step names its index), so ✕ and a reload come back where she was.
+// no lives. The server keeps her place (each script step is sent by its index, `at`), so ✕ and a reload come back
+// where she was.
 
 interface Props {
   lessonId: string;
@@ -72,11 +73,11 @@ export const LessonPlayer: React.FC<Props> = ({ lessonId, user, run, onClose }) 
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [failed, setFailed] = useState(false);
   // Her place: where the server put her with this screen's last answer (the place she had when it opened, before
-  // any). STATE moves ahead of a step's feedback (✔, the answer shown), so this screen follows its own answers.
+  // any). STATE moves ahead of a script step's feedback (✔, the answer shown), so this screen follows its own answers.
   const [local, setLocal] = useState<LessonRun | undefined>(run);
   const current = local ?? run;
-  // Her path through the package: the ADHD one (breaks, think first…) when her switch is on, else the plain one
-  const profile = profileOf(user);
+  // Her path through the lesson: the ADHD one (breaks, think first…) when her switch is on, else the plain one
+  const path = pathOf(user);
   const [busy, setBusy] = useState(false);
   const [starFlash, setStarFlash] = useState(false);
   const timers = useRef<number[]>([]);
@@ -94,17 +95,17 @@ export const LessonPlayer: React.FC<Props> = ({ lessonId, user, run, onClose }) 
   if (!lesson) return <Shell user={user} title="Μάθημα" onClose={onClose} tour={null}><p className="lp-note">Φόρτωση…</p></Shell>;
 
   const script = lesson.script;
-  // Her place, on her path (the server's is too; this passes over steps masked for the other path at once)
-  const stopIndex = nextStop(lesson, current?.stop ?? 0, profile);
-  const step: LessonStep = script[Math.min(stopIndex, script.length - 1)];
+  // Her place, on her path (the server's is too; this passes over script steps masked for the other path at once)
+  const at = nextAt(lesson, current?.at ?? 0, path);
+  const scriptStep: ScriptStep = script[Math.min(at, script.length - 1)];
   const listen = current?.choices?.mode === 'listen';
 
-  /** Send this step's answer (or nothing: read, moved, explained); the result goes back to the block that asked. */
+  /** Send this script step's answer (or nothing: read, moved, explained); the result goes back to the block that asked. */
   const send = async (answer?: unknown) => {
     if (busy) return null;
     setBusy(true);
     try {
-      const result = await api.lessonStep(lesson.id, user.id, stopIndex, answer);
+      const result = await api.playScriptStep(lesson.id, user.id, at, answer);
       setBusy(false);
       return result;
     } catch {
@@ -113,7 +114,7 @@ export const LessonPlayer: React.FC<Props> = ({ lessonId, user, run, onClose }) 
       return null;
     }
   };
-  /** Go on to where the server put her, with a star first when the step paid one */
+  /** Go on to where the server put her, with a star first when the script step paid one */
   const advance = (next: LessonRun, stars: number) => {
     voice.stop();
     const go = () => { setStarFlash(false); setLocal(next); };
@@ -122,35 +123,35 @@ export const LessonPlayer: React.FC<Props> = ({ lessonId, user, run, onClose }) 
       setStarFlash(true);
       later(go, 1700);
     } else go();
-    if (script[next.stop]?.do === 'end') sfx('done', { delay: stars > 0 ? 1700 : 0 });
+    if (script[next.at]?.do === 'end') sfx('done', { delay: stars > 0 ? 1700 : 0 });
   };
   const pass = async (answer?: unknown) => {
     const result = await send(answer);
     if (result) advance(result.run, result.starsAwarded);
   };
-  const restart = async () => {
+  const replay = async () => {
     if (busy) return;
     setBusy(true);
-    try { setLocal(await api.restartLesson(lesson.id, user.id)); } finally { setBusy(false); }
+    try { setLocal(await api.replayLesson(lesson.id, user.id)); } finally { setBusy(false); }
   };
 
-  const kind: LessonHelpKind = step.do === 'ask'
-    ? (step.question.type === 'find-sentence' ? 'find' : step.question.type === 'sort' ? 'sort' : step.question.type === 'spot' ? 'spot' : step.picture ? 'picture' : thinks(step, profile) ? 'think' : 'question')
-    : step.do;
+  const kind: LessonHelpKind = scriptStep.do === 'ask'
+    ? (scriptStep.question.type === 'find-sentence' ? 'find' : scriptStep.question.type === 'sort' ? 'sort' : scriptStep.question.type === 'spot' ? 'spot' : scriptStep.picture ? 'picture' : thinks(scriptStep, path) ? 'think' : 'question')
+    : scriptStep.do;
 
   return (
     <Shell user={user} title={lesson.title} onClose={() => { voice.stop(); onClose(); }} tour={lessonTour(user.id, kind)}
-      progress={<Progress lesson={lesson} stop={stopIndex} profile={profile} />} stars={current?.paid.length ?? 0}>
+      progress={<Progress lesson={lesson} at={at} path={path} />} stars={current?.paid.length ?? 0}>
       <AnimatePresence mode="wait">
-        <motion.div key={`${stopIndex}-${current?.round ?? 1}`} className="lp-stage" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.3 }}>
-          {step.do === 'intro' && <Intro lesson={lesson} profile={profile} busy={busy} onGo={() => pass()} />}
-          {step.do === 'choose' && <Choose step={step} busy={busy} onPick={v => pass(v)} />}
-          {step.do === 'move' && <Move step={step} busy={busy} lesson={lesson} stop={stopIndex} onDone={() => pass()} voice={voice} listen={listen} />}
-          {step.do === 'read' && <Read lesson={lesson} piece={pieceOf(lesson, step.piece)!} voice={voice} listen={listen} busy={busy} onDone={() => pass()} />}
-          {step.do === 'ask' && <Ask key={stopIndex} lesson={lesson} step={step} stopIndex={stopIndex} think={thinks(step, profile)} voice={voice} listen={listen} send={send} advance={advance} />}
-          {step.do === 'book' && <Book lesson={lesson} when={step.when} busy={busy} voice={voice} listen={listen} onDone={() => pass()} />}
-          {step.do === 'explain' && <Explain lesson={lesson} step={step} busy={busy} voice={voice} listen={listen} onDone={() => pass()} />}
-          {step.do === 'end' && <End lesson={lesson} profile={profile} run={current} busy={busy} onAgain={restart} onClose={onClose} />}
+        <motion.div key={`${at}-${current?.round ?? 1}`} className="lp-stage" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.3 }}>
+          {scriptStep.do === 'intro' && <Intro lesson={lesson} path={path} busy={busy} onGo={() => pass()} />}
+          {scriptStep.do === 'choose' && <Choose scriptStep={scriptStep} busy={busy} onPick={v => pass(v)} />}
+          {scriptStep.do === 'move' && <Move scriptStep={scriptStep} busy={busy} lesson={lesson} at={at} onDone={() => pass()} voice={voice} listen={listen} />}
+          {scriptStep.do === 'read' && <Read lesson={lesson} piece={pieceOf(lesson, scriptStep.piece)!} voice={voice} listen={listen} busy={busy} onDone={() => pass()} />}
+          {scriptStep.do === 'ask' && <Ask key={at} lesson={lesson} scriptStep={scriptStep} at={at} think={thinks(scriptStep, path)} voice={voice} listen={listen} send={send} advance={advance} />}
+          {scriptStep.do === 'book' && <Book lesson={lesson} when={scriptStep.when} busy={busy} voice={voice} listen={listen} onDone={() => pass()} />}
+          {scriptStep.do === 'explain' && <Explain lesson={lesson} scriptStep={scriptStep} busy={busy} voice={voice} listen={listen} onDone={() => pass()} />}
+          {scriptStep.do === 'end' && <End lesson={lesson} path={path} run={current} busy={busy} onAgain={replay} onClose={onClose} />}
         </motion.div>
       </AnimatePresence>
       <AnimatePresence>
@@ -190,27 +191,27 @@ const Shell: React.FC<{
 );
 
 /** One dot per piece (in the order the script reads them) and ★ for the review: done, now, to come */
-const Progress: React.FC<{ lesson: Lesson; stop: number; profile: LessonProfile }> = ({ lesson, stop, profile }) => {
-  const reads = lesson.script.flatMap((s, i) => (s.do === 'read' && plays(s, profile) ? [i] : []));
-  const firstReview = lesson.script.findIndex(s => s.do === 'ask' && s.review && plays(s, profile));
+const Progress: React.FC<{ lesson: Lesson; at: number; path: LessonPath }> = ({ lesson, at, path }) => {
+  const reads = lesson.script.flatMap((s, i) => (s.do === 'read' && plays(s, path) ? [i] : []));
+  const firstReview = lesson.script.findIndex(s => s.do === 'ask' && s.review && plays(s, path));
   const endAt = lesson.script.length - 1;
   const spanEnd = (k: number) => (k + 1 < reads.length ? reads[k + 1] : firstReview >= 0 ? firstReview : endAt) - 1;
   return (
     <div className="lp-progress" {...help('lesson.progress')}>
       {reads.map((r, k) => {
-        const done = stop > spanEnd(k);
-        const now = stop >= r && !done;
+        const done = at > spanEnd(k);
+        const now = at >= r && !done;
         return <span key={r} className={`lp-dot ${done ? 'done' : ''} ${now ? 'now' : ''}`}>{done ? '✓' : k + 1}</span>;
       })}
-      {firstReview >= 0 && <span className={`lp-dot review ${stop >= firstReview && stop < endAt ? 'now' : ''} ${stop >= endAt ? 'done' : ''}`}>★</span>}
+      {firstReview >= 0 && <span className={`lp-dot review ${at >= firstReview && at < endAt ? 'now' : ''} ${at >= endAt ? 'done' : ''}`}>★</span>}
     </div>
   );
 };
 
 // --- The blocks ---
 
-const Intro: React.FC<{ lesson: Lesson; profile: LessonProfile; busy: boolean; onGo: () => void }> = ({ lesson, profile, busy, onGo }) => {
-  const moves = lesson.script.filter(s => s.do === 'move' && plays(s, profile)).length;
+const Intro: React.FC<{ lesson: Lesson; path: LessonPath; busy: boolean; onGo: () => void }> = ({ lesson, path, busy, onGo }) => {
+  const moves = lesson.script.filter(s => s.do === 'move' && plays(s, path)).length;
   return (
     <div className="lp-card lp-start">
       <div className="lp-big-icon">{lesson.icon ?? '📖'}</div>
@@ -219,7 +220,7 @@ const Intro: React.FC<{ lesson: Lesson; profile: LessonProfile; busy: boolean; o
       <ul className="lp-plan">
         <li>📖 {lesson.pieces.length} μικρά κομμάτια</li>
         <li>❓ Μετά από κάθε κομμάτι, λίγες ερωτήσεις</li>
-        <li>⭐ {lessonStars(lesson, profile)} αστέρια να κερδίσεις</li>
+        <li>⭐ {lessonStars(lesson, path)} αστέρια να κερδίσεις</li>
         {moves > 0 && <li>🤸 Διαλείμματα για κίνηση</li>}
       </ul>
       <button type="button" className="lp-next" {...help('lesson.next')} {...sound('open')} disabled={busy} onClick={onGo}>Ξεκίνα →</button>
@@ -227,11 +228,11 @@ const Intro: React.FC<{ lesson: Lesson; profile: LessonProfile; busy: boolean; o
   );
 };
 
-const Choose: React.FC<{ step: Extract<LessonStep, { do: 'choose' }>; busy: boolean; onPick: (v: string) => void }> = ({ step, busy, onPick }) => (
+const Choose: React.FC<{ scriptStep: Extract<ScriptStep, { do: 'choose' }>; busy: boolean; onPick: (v: string) => void }> = ({ scriptStep, busy, onPick }) => (
   <div className="lp-card lp-choose" {...help('lesson.choose')}>
-    <h2>{step.question}</h2>
+    <h2>{scriptStep.question}</h2>
     <div className="lp-choices">
-      {step.options.map(o => (
+      {scriptStep.options.map(o => (
         <button key={o.value} type="button" className="lp-choice" {...sound('select')} disabled={busy} onClick={() => onPick(o.value)}>
           <span className="lp-choice-icon">{o.icon}</span>{o.label}
         </button>
@@ -241,16 +242,16 @@ const Choose: React.FC<{ step: Extract<LessonStep, { do: 'choose' }>; busy: bool
   </div>
 );
 
-const Move: React.FC<{ step: Extract<LessonStep, { do: 'move' }>; lesson: Lesson; stop: number; busy: boolean; voice: Narration; listen: boolean; onDone: () => void }> = ({ step, lesson, stop, busy, voice, listen, onDone }) => {
+const Move: React.FC<{ scriptStep: Extract<ScriptStep, { do: 'move' }>; lesson: Lesson; at: number; busy: boolean; voice: Narration; listen: boolean; onDone: () => void }> = ({ scriptStep, lesson, at, busy, voice, listen, onDone }) => {
   const { say } = voice;
-  useEffect(() => { if (listen) say([step.text]); }, [listen, step.text, say]);
-  const piecesRead = lesson.script.slice(0, stop).filter(s => s.do === 'read').length;
+  useEffect(() => { if (listen) say([scriptStep.text]); }, [listen, scriptStep.text, say]);
+  const piecesRead = lesson.script.slice(0, at).filter(s => s.do === 'read').length;
   return (
     <div className="lp-card lp-break" {...help('lesson.break')}>
-      <div className="lp-big-icon lp-bounce">{step.icon}</div>
-      <h2>{step.warmup ? 'Πριν ξεκινήσουμε…' : 'Ώρα για κίνηση!'}</h2>
-      <p className="lp-move">{step.text}</p>
-      {!step.warmup && <p className="lp-note">Τελείωσες {piecesRead} από {lesson.pieces.length} κομμάτια. Μπράβο!</p>}
+      <div className="lp-big-icon lp-bounce">{scriptStep.icon}</div>
+      <h2>{scriptStep.warmup ? 'Πριν ξεκινήσουμε…' : 'Ώρα για κίνηση!'}</h2>
+      <p className="lp-move">{scriptStep.text}</p>
+      {!scriptStep.warmup && <p className="lp-note">Τελείωσες {piecesRead} από {lesson.pieces.length} κομμάτια. Μπράβο!</p>}
       <button type="button" className="lp-next" {...help('lesson.next')} {...sound('open')} disabled={busy} onClick={onDone}>Το έκανα! →</button>
     </div>
   );
@@ -264,15 +265,15 @@ const Words: React.FC<{ text: string; glossary: LessonPiece['glossary']; open: s
   let rest = text;
   let first = anchor;
   while (rest) {
-    const hits = terms.map(t => ({ t, at: rest.indexOf(t) })).filter(h => h.at >= 0).sort((a, b) => a.at - b.at || b.t.length - a.t.length);
+    const hits = terms.map(t => ({ t, pos: rest.indexOf(t) })).filter(h => h.pos >= 0).sort((a, b) => a.pos - b.pos || b.t.length - a.t.length);
     if (!hits.length) { parts.push(rest); break; }
-    const { t, at } = hits[0];
-    if (at > 0) parts.push(rest.slice(0, at));
+    const { t, pos } = hits[0];
+    if (pos > 0) parts.push(rest.slice(0, pos));
     parts.push(
       <button key={parts.length} type="button" className={`lp-hard ${open === t ? 'open' : ''}`} {...(first ? help('lesson.word') : {})} {...sound('select')} onClick={() => onWord(t)}>{t}</button>
     );
     first = false;
-    rest = rest.slice(at + t.length);
+    rest = rest.slice(pos + t.length);
   }
   return <>{parts}</>;
 };
@@ -338,12 +339,12 @@ const PieceText: React.FC<{
 /** The book's own pages: one at a time, ◀ ▶ between them, a tap zooms in where she taps */
 const Book: React.FC<{ lesson: Lesson; when: 'before' | 'after'; busy: boolean; voice: Narration; listen: boolean; onDone: () => void }> = ({ lesson, when, busy, voice, listen, onDone }) => {
   const pages = lesson.pages ?? [];
-  const [at, setAt] = useState(0);
+  const [shown, setShown] = useState(0);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const { say } = voice;
   useEffect(() => { if (listen) say([BOOK_SAYS[when]]); }, [listen, when, say]);
-  const go = (d: number) => { setZoom(null); setAt(a => Math.max(0, Math.min(pages.length - 1, a + d))); };
-  const page = pages[at];
+  const go = (d: number) => { setZoom(null); setShown(a => Math.max(0, Math.min(pages.length - 1, a + d))); };
+  const page = pages[shown];
   return (
     <div className="lp-book" {...help('lesson.book')}>
       <div className="lp-book-head">
@@ -351,7 +352,7 @@ const Book: React.FC<{ lesson: Lesson; when: 'before' | 'after'; busy: boolean; 
         <p className="lp-note">{when === 'before' ? 'Ρίξε μια ματιά στις σελίδες: τον τίτλο, τις εικόνες.' : 'Κοίτα ξανά τις σελίδες. Τι αναγνωρίζεις από όσα έμαθες;'} Πάτα πάνω στη σελίδα για να μεγαλώσει.</p>
       </div>
       <div className="lp-book-view">
-        <button type="button" className="lp-book-nav" {...sound('page')} disabled={at === 0} onClick={() => go(-1)} aria-label="Προηγούμενη">◀</button>
+        <button type="button" className="lp-book-nav" {...sound('page')} disabled={shown === 0} onClick={() => go(-1)} aria-label="Προηγούμενη">◀</button>
         {page && (
           <button type="button" className={`lp-book-page ${zoom ? 'zoomed' : ''}`} {...sound('select')}
             onClick={e => {
@@ -362,10 +363,10 @@ const Book: React.FC<{ lesson: Lesson; when: 'before' | 'after'; busy: boolean; 
             <img src={fileUrl(lesson.id, page.file)} alt={`σελίδα ${page.page}`} style={zoom ? { transform: 'scale(2.2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined} />
           </button>
         )}
-        <button type="button" className="lp-book-nav" {...sound('page')} disabled={at >= pages.length - 1} onClick={() => go(1)} aria-label="Επόμενη">▶</button>
+        <button type="button" className="lp-book-nav" {...sound('page')} disabled={shown >= pages.length - 1} onClick={() => go(1)} aria-label="Επόμενη">▶</button>
       </div>
       <div className="lp-book-foot">
-        <span className="lp-note">Σελίδα {page?.page} · {at + 1} από {pages.length}</span>
+        <span className="lp-note">Σελίδα {page?.page} · {shown + 1} από {pages.length}</span>
         <button type="button" className="lp-next" {...sound('open')} disabled={busy} onClick={onDone}>Συνέχεια →</button>
       </div>
     </div>
@@ -424,12 +425,12 @@ function answerWords(q: LessonQuestion, piece: LessonPiece | undefined): string 
 }
 
 const Ask: React.FC<{
-  lesson: Lesson; step: Extract<LessonStep, { do: 'ask' }>; stopIndex: number; think: boolean; voice: Narration; listen: boolean;
-  send: (a: unknown) => Promise<import('@shared/lessons').LessonStepResult | null>;
+  lesson: Lesson; scriptStep: Extract<ScriptStep, { do: 'ask' }>; at: number; think: boolean; voice: Narration; listen: boolean;
+  send: (a: unknown) => Promise<import('@shared/lessons').ScriptStepResult | null>;
   advance: (run: LessonRun, stars: number) => void;
-}> = ({ lesson, step, stopIndex, think, voice, listen, send, advance }) => {
-  const q = step.question;
-  const piece = pieceOf(lesson, step.piece);
+}> = ({ lesson, scriptStep, at, think, voice, listen, send, advance }) => {
+  const q = scriptStep.question;
+  const piece = pieceOf(lesson, scriptStep.piece);
   const text = 'question' in q ? q.question : q.prompt ?? '';
   const [thought, setThought] = useState(!think);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -467,20 +468,20 @@ const Ask: React.FC<{
         const ev = r.evidence?.sentences ?? [];
         setLit(ev);
         setVerdict({ kind: 'wrong', text: ev.length ? 'Όχι ακόμα. Δες την πρόταση που φωτίστηκε αριστερά και δοκίμασε ξανά.'
-          : step.picture ? 'Όχι ακόμα. Κοίτα ξανά την εικόνα και δοκίμασε ξανά.' : 'Όχι ακόμα. Δοκίμασε ξανά.' });
+          : scriptStep.picture ? 'Όχι ακόμα. Κοίτα ξανά την εικόνα και δοκίμασε ξανά.' : 'Όχι ακόμα. Δοκίμασε ξανά.' });
       }
       setAttempt(n => n + 1);
     }
   };
 
-  const exercise = asExercise(lesson, q, String(stopIndex));
+  const exercise = asExercise(lesson, q, String(at));
   const done = verdict?.kind === 'right' || verdict?.kind === 'shown';
   return (
-    <div className={`lp-split asking ${piece || step.picture ? '' : 'alone'}`}>
-      {step.picture ? (
+    <div className={`lp-split asking ${piece || scriptStep.picture ? '' : 'alone'}`}>
+      {scriptStep.picture ? (
         // The question is about what the picture shows: it takes the text's place
         <figure className="lp-figure lp-ask-picture" {...help('lesson.picture')}>
-          <img src={fileUrl(lesson.id, step.picture)} alt="" />
+          <img src={fileUrl(lesson.id, scriptStep.picture)} alt="" />
         </figure>
       ) : piece && (
         <PieceText lesson={lesson} piece={piece} voice={voice} lit={lit} greyed={greyed} compact showKey={q.type !== 'find-sentence'}
@@ -488,7 +489,7 @@ const Ask: React.FC<{
       )}
       <div className="lp-side">
         <div className="lp-ask" {...help('lesson.ask')}>
-          {step.review && <div className="lp-review-pill">Επανάληψη</div>}
+          {scriptStep.review && <div className="lp-review-pill">Επανάληψη</div>}
           <div className="lp-question">{voice.has(text) && <button type="button" className="lp-ear" aria-label="Άκου" {...sound('none')} onClick={() => voice.say([text])}>🔊</button>}{text}</div>
           {!thought ? (
             <div className="lp-think" {...help('lesson.think')}>
@@ -502,7 +503,7 @@ const Ask: React.FC<{
           ) : q.type === 'spot' ? (
             <Spot lesson={lesson} q={q} disabled={done} wrong={wrongSpot} shown={verdict?.kind === 'shown'} onAnswer={answer} />
           ) : (
-            <div className="lp-answer" {...help('lesson.answer')}>{exercise && render(exercise, answer, done, `${lesson.id}:${stopIndex}`, attempt)}</div>
+            <div className="lp-answer" {...help('lesson.answer')}>{exercise && render(exercise, answer, done, `${lesson.id}:${at}`, attempt)}</div>
           )}
           <AnimatePresence>
             {verdict && (
@@ -568,20 +569,20 @@ const Spot: React.FC<{ lesson: Lesson; q: Extract<LessonQuestion, { type: 'spot'
   </div>
 );
 
-const Explain: React.FC<{ lesson: Lesson; step: Extract<LessonStep, { do: 'explain' }>; busy: boolean; voice: Narration; listen: boolean; onDone: () => void }> = ({ lesson, step, busy, voice, listen, onDone }) => {
-  const piece = pieceOf(lesson, step.piece);
+const Explain: React.FC<{ lesson: Lesson; scriptStep: Extract<ScriptStep, { do: 'explain' }>; busy: boolean; voice: Narration; listen: boolean; onDone: () => void }> = ({ lesson, scriptStep, busy, voice, listen, onDone }) => {
+  const piece = pieceOf(lesson, scriptStep.piece);
   const { say } = voice;
-  useEffect(() => { if (listen) say([step.prompt]); }, [listen, step.prompt, say]);
+  useEffect(() => { if (listen) say([scriptStep.prompt]); }, [listen, scriptStep.prompt, say]);
   return (
     <div className={`lp-split asking ${piece ? '' : 'alone'}`}>
       {piece && <PieceText lesson={lesson} piece={piece} voice={voice} compact />}
       <div className="lp-side">
         <div className="lp-card lp-explain" {...help('lesson.explain')}>
           <div className="lp-big-icon">🗣️</div>
-          <h2>{step.prompt}</h2>
+          <h2>{scriptStep.prompt}</h2>
           <p className="lp-note">Βρες κάποιον από την οικογένεια και πες το δυνατά, με δικά σου λόγια.</p>
-          {step.stems && step.stems.length > 0 && (
-            <div className="lp-stems">{step.stems.map(s => <span key={s} className="lp-stem">{s}</span>)}</div>
+          {scriptStep.stems && scriptStep.stems.length > 0 && (
+            <div className="lp-stems">{scriptStep.stems.map(s => <span key={s} className="lp-stem">{s}</span>)}</div>
           )}
           <button type="button" className="lp-next" {...sound('open')} disabled={busy} onClick={onDone}>Το εξήγησα ✓</button>
         </div>
@@ -590,12 +591,12 @@ const Explain: React.FC<{ lesson: Lesson; step: Extract<LessonStep, { do: 'expla
   );
 };
 
-const End: React.FC<{ lesson: Lesson; profile: LessonProfile; run: LessonRun | undefined; busy: boolean; onAgain: () => void; onClose: () => void }> = ({ lesson, profile, run, busy, onAgain, onClose }) => (
+const End: React.FC<{ lesson: Lesson; path: LessonPath; run: LessonRun | undefined; busy: boolean; onAgain: () => void; onClose: () => void }> = ({ lesson, path, run, busy, onAgain, onClose }) => (
   <div className="lp-card lp-end">
     <div className="lp-big-icon">🎉</div>
     <h2>Τέλος μαθήματος!</h2>
     <p className="lp-move">{lesson.title}: όλα τα κομμάτια και η επανάληψη.</p>
-    <p className="lp-stars">⭐ {run?.paid.length ?? 0} από {lessonStars(lesson, profile)}</p>
+    <p className="lp-stars">⭐ {run?.paid.length ?? 0} από {lessonStars(lesson, path)}</p>
     {(run?.round ?? 1) > 1 && <p className="lp-note">Τα αστέρια τα κέρδισες την πρώτη φορά. Τώρα το μάθημα μένει ακόμα καλύτερα!</p>}
     <div className="lp-end-buttons">
       <button type="button" className="lp-again" {...help('lesson.again')} {...sound('open')} disabled={busy} onClick={onAgain}>🔁 Ξανά από την αρχή</button>

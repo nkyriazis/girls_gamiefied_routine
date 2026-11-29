@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { pause } from '../../evidence/kit.mjs';
 
-export function lessonPlayer(ctx, packageDir, { mode = 'listen', profile = 'plain', mistakes = {}, captions = {}, ear = [], words = [], simpler = [] } = {}) {
+export function lessonPlayer(ctx, packageDir, { mode = 'listen', lessonPath = 'plain', mistakes = {}, captions = {}, ear = [], words = [], simpler = [] } = {}) {
   const { page, caption } = ctx;
   page.on('crash', () => console.log('PAGE CRASHED'));
   page.on('console', m => { if (m.type() === 'error') console.log('console error:', m.text()); });
@@ -112,7 +112,7 @@ export function lessonPlayer(ctx, packageDir, { mode = 'listen', profile = 'plai
   async function play() {
     for (let i = 0; i < lesson.script.length; i++) {
       const s = lesson.script[i];
-      if (s.for && s.for !== profile) continue;   // not on her path: the player passes it over
+      if (s.for && s.for !== lessonPath) continue;   // not on her path: the player passes it over
       console.log(`[step ${i}] ${s.do}${s.piece ? ' ' + s.piece : ''}`);
       if (captions[i]) await caption(captions[i]);
       await page.locator('.lp-stage').first().waitFor();
@@ -143,7 +143,7 @@ export function lessonPlayer(ctx, packageDir, { mode = 'listen', profile = 'plai
         case 'ask': {
           const q = s.question;
           if (mode === 'listen') await owlDone(); else await pause(1500 + wordCount('question' in q ? q.question : q.prompt ?? '') * 150);
-          if (s.think === true || s.think === profile) { await pause(3000); await touch(next('Το σκέφτηκα')); await pause(800); }
+          if (s.think === true || s.think === lessonPath) { await pause(3000); await touch(next('Το σκέφτηκα')); await pause(800); }
           const tries = mistakes[i] ?? 0;
           for (let k = 0; k < tries; k++) { await pause(900); await wrongFor(q, k); await pause(2600); }
           if (tries >= 2) { await pause(1500); await touch(page.locator('.lp-verdict .lp-next')); }

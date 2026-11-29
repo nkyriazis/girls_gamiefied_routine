@@ -33,9 +33,9 @@ import {
   answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
   helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
-  userBody, UserBody, validateCronBody, ValidateCronBody, lessonStepBody, LessonStepBody
+  userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody
 } from './bodies';
-import { LessonError, deleteLesson, getLesson, importLesson, lessonFile, lessonStep, restartLesson } from './lessons';
+import { LessonError, deleteLesson, getLesson, importLesson, lessonFile, playScriptStep, replayLesson } from './lessons';
 
 const pump = util.promisify(pipeline);
 
@@ -391,12 +391,13 @@ server.get<{ Params: { id: string; '*': string } }>('/api/lessons/:id/files/*', 
   return reply.sendFile(path.basename(file), path.dirname(file));
 });
 
-// A kid's step in a lesson: the stop she acts on (a repeat is a no-op), with her answer when it asks one
-server.post<{ Params: Id; Body: LessonStepBody }>('/api/lessons/:id/step', { schema: { body: lessonStepBody } }, async (request, reply) =>
-  lessonRoute(reply, () => lessonStep(request.params.id, request.body.userId, request.body.stop, request.body.answer)));
+// A kid plays a script step of a lesson: where it is (a repeat is a no-op), with her answer when it asks one
+server.post<{ Params: Id; Body: ScriptStepBody }>('/api/lessons/:id/script-step', { schema: { body: scriptStepBody } }, async (request, reply) =>
+  lessonRoute(reply, () => playScriptStep(request.params.id, request.body.userId, request.body.at, request.body.answer)));
 
-server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/restart', { schema: { body: userBody } }, async (request, reply) =>
-  lessonRoute(reply, () => restartLesson(request.params.id, request.body.userId)));
+// A replay («Από την αρχή»)
+server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/replay', { schema: { body: userBody } }, async (request, reply) =>
+  lessonRoute(reply, () => replayLesson(request.params.id, request.body.userId)));
 
 // Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this kid's routine, flow or 'alarm', now.
 // It answers triggerAction's result ({ skipped, runningId } when the kid is already in a routine).

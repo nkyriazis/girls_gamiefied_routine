@@ -6,7 +6,7 @@ import { SUBJECTS } from '@shared/curriculum';
 import { BOOK_FIELD, DIFFICULTY, FORGIVENESS, GRADES, gradeLabel, kidIsValid, newKid, placeOptions, READING, tidyUser, todayIn, withGrade } from './model';
 import { ColorField, IconField, SelectField, TextField } from './fields';
 
-// How her long-text lessons play: the same package, its ADHD path or its plain one (shared/lessons.ts LessonProfile)
+// How her long-text lessons play: a lesson's ADHD path or its plain one (shared/lessons.ts LessonPath)
 const LESSON_WAYS = [{ value: '', label: 'Κανονικά' }, { value: 'adhd', label: 'Με βοήθεια για ΔΕΠΥ' }];
 
 function KidForm({ value, onChange }: FormProps<ConfigUser>) {

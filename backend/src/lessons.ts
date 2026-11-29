@@ -3,7 +3,7 @@ import path from 'path';
 import { unzipSync } from 'fflate';
 import type { ConfigUser } from '../../shared/types';
 import {
-  Lesson, LessonRun, LessonStepResult, LessonSummary, SHOW_ANSWER_AFTER, asExercise, checkOwn, lessonProblems, lessonSummary, nextStop, profileOf, rightAnswer
+  Lesson, LessonRun, ScriptStepResult, LessonSummary, SHOW_ANSWER_AFTER, asExercise, checkOwn, lessonProblems, lessonSummary, nextAt, pathOf, rightAnswer
 } from '../../shared/lessons';
 import { LESSONS_DIR } from './paths';
 import { check, lessonSchema, summarize } from './schemas';
@@ -14,8 +14,9 @@ import { config } from './config';
 // The lessons library (shared/lessons.ts). A lesson is a folder under LESSONS_DIR (on the data volume,
 // in the daily backup): lesson.json and its images. The parents' page imports a package (a zip from
 // tools/lessons); the kids open a lesson from their exercises. A kid's place in it is a row of
-// lesson_runs, moved only here: each call names the stop it acts on, so a repeat from a second screen
-// or a double tap is a no-op. A piece pays one star the first time its questions are done.
+// lesson_runs, moved only here: each call names the script step it acts on (`at`, its index in the
+// script), so a repeat from a second screen or a double tap is a no-op. A starred script step pays one star,
+// the first time only.
 // ============================================================================
 
 export class LessonError extends Error {
@@ -103,9 +104,8 @@ export function importLesson(zip: Uint8Array): { lesson: LessonSummary; replaced
   loadLibrary();
 
   // A kid's place that no longer fits the new version starts over (her stars stay)
-  const steps = lesson.script.length;
   for (const run of store.lessonRuns.all('lessonId = ?', lesson.id)) {
-    if (run.stop >= steps) store.lessonRuns.put({ ...run, stop: 0, mistakes: {}, updatedAt: new Date().toISOString() });
+    if (run.at >= lesson.script.length) store.lessonRuns.put({ ...run, at: 0, mistakes: {}, updatedAt: new Date().toISOString() });
   }
   logAction('LESSON_IMPORTED', { id: lesson.id, title: lesson.title, pieces: lesson.pieces.length, images: images.length, replaced });
   sync.changed();
@@ -137,74 +137,74 @@ function runOf(userId: string, lessonId: string): LessonRun {
   const run = store.lessonRuns.get(id);
   if (run) return run;
   const now = new Date().toISOString();
-  return { id, userId, lessonId, stop: 0, mistakes: {}, paid: [], startedAt: now, updatedAt: now, round: 1 };
+  return { id, userId, lessonId, at: 0, mistakes: {}, paid: [], startedAt: now, updatedAt: now, round: 1 };
 }
 
 
 /**
- * Act on step `stop` of her run: a step with nothing to answer moves on; a choice records what she picked; a question
- * moves on when right, and a wrong try is counted, with the sentences to light, until SHOW_ANSWER_AFTER: then the
- * right answer comes back and the step moves on anyway (feedback, not a wall; its star is still paid, for the effort).
- * A step that isn't where she is changes nothing and says where she is. She goes along her own path (`profileOf`: the
- * steps masked for the other kind of child are passed over, never paid), so her place is always a step on it, even
- * when a parent flipped her switch mid-lesson.
+ * Play the script step `at` of her run: one with nothing to answer moves on; a choice records what she picked; a
+ * question moves on when right, and a wrong try is counted, with the sentences to light, until SHOW_ANSWER_AFTER:
+ * then the right answer comes back and she moves on anyway (feedback, not a wall; its star is still paid, for the
+ * effort). A script step that isn't where she is changes nothing and says where she is. She goes along her own path
+ * (`pathOf`: the script steps masked for the other path are passed over, never paid), so her place is always a
+ * script step on it, even when a parent flipped her switch mid-lesson.
  */
-export function lessonStep(lessonId: string, userId: string, stop: number, answer?: unknown): LessonStepResult {
-  const profile = profileOf(kid(userId));
+export function playScriptStep(lessonId: string, userId: string, at: number, answer?: unknown): ScriptStepResult {
+  const path = pathOf(kid(userId));
   const lesson = getLesson(lessonId);
   const script = lesson.script;
   return store.transaction(() => {
     const stored = runOf(userId, lessonId);
-    const run = { ...stored, stop: nextStop(lesson, stored.stop, profile) };
-    if (stop !== run.stop || stop >= script.length - 1) return { run, starsAwarded: 0 };
+    const run = { ...stored, at: nextAt(lesson, stored.at, path) };
+    if (at !== run.at || at >= script.length - 1) return { run, starsAwarded: 0 };
     const now = new Date().toISOString();
-    const step = script[stop];
+    const scriptStep = script[at];
     let choices = run.choices;
     let shown: unknown;
     let correct: boolean | undefined;
-    if (step.do === 'choose') {
-      const value = step.options.find(o => o.value === answer)?.value;
+    if (scriptStep.do === 'choose') {
+      const value = scriptStep.options.find(o => o.value === answer)?.value;
       if (!value) throw new LessonError('Unknown choice');
       choices = { ...run.choices, mode: value };
     }
-    if (step.do === 'ask') {
-      const q = step.question;
-      correct = checkOwn(q, answer) ?? checkExerciseAnswer(asExercise(lesson, q, String(stop))!, answer);
+    if (scriptStep.do === 'ask') {
+      const q = scriptStep.question;
+      correct = checkOwn(q, answer) ?? checkExerciseAnswer(asExercise(lesson, q, String(at))!, answer);
       if (!correct) {
-        const tries = (run.mistakes[stop] ?? 0) + 1;
-        const mistakes: Record<string, number> = { ...run.mistakes, [stop]: tries };
-        logAction('LESSON_WRONG', { lessonId, userId, stop, tries });
+        const tries = (run.mistakes[at] ?? 0) + 1;
+        const mistakes: Record<string, number> = { ...run.mistakes, [at]: tries };
+        logAction('LESSON_WRONG', { lessonId, userId, at, tries });
         if (tries < SHOW_ANSWER_AFTER) {
           const next = { ...run, mistakes, updatedAt: now };
           store.lessonRuns.put(next);
-          return { run: next, correct: false, evidence: step.piece ? { piece: step.piece, sentences: q.type === 'find-sentence' ? [] : q.evidence ?? [] } : undefined, starsAwarded: 0 };
+          return { run: next, correct: false, evidence: scriptStep.piece ? { piece: scriptStep.piece, sentences: q.type === 'find-sentence' ? [] : q.evidence ?? [] } : undefined, starsAwarded: 0 };
         }
         run.mistakes = mistakes;
         shown = rightAnswer(q);
       }
     }
-    // Moving on: a step marked with a star pays it, once ever
-    const pays = 'star' in step && !!step.star && !run.paid.includes(stop);
-    const to = nextStop(lesson, stop + 1, profile);
+    // Moving on: a script step marked with a star pays it, once ever
+    const pays = 'star' in scriptStep && !!scriptStep.star && !run.paid.includes(at);
+    const to = nextAt(lesson, at + 1, path);
     const next: LessonRun = {
-      ...run, stop: to, updatedAt: now, choices,
-      paid: pays ? [...run.paid, stop] : run.paid,
+      ...run, at: to, updatedAt: now, choices,
+      paid: pays ? [...run.paid, at] : run.paid,
       ...(to === script.length - 1 ? { completedAt: run.completedAt ?? now } : {}),
     };
     store.lessonRuns.put(next);
     if (pays) awardStars(userId, 1);
-    if (to === script.length - 1) logAction('LESSON_FINISHED', { lessonId, userId, profile, round: run.round, mistakes: run.mistakes });
+    if (to === script.length - 1) logAction('LESSON_FINISHED', { lessonId, userId, path, round: run.round, mistakes: run.mistakes });
     return { run: next, correct, shown, starsAwarded: pays ? 1 : 0 };
   });
 }
 
-/** «Ξανά από την αρχή»: back to the start. The stars she earned stay, and a step never pays twice. */
-export function restartLesson(lessonId: string, userId: string): LessonRun {
+/** A replay («Από την αρχή»): back to the start. The stars she earned stay, and a script step never pays twice. */
+export function replayLesson(lessonId: string, userId: string): LessonRun {
   kid(userId);
   getLesson(lessonId);
   const run = runOf(userId, lessonId);
-  const next = { ...run, stop: 0, mistakes: {}, round: run.round + (run.stop > 0 ? 1 : 0), updatedAt: new Date().toISOString() };
+  const next = { ...run, at: 0, mistakes: {}, round: run.round + (run.at > 0 ? 1 : 0), updatedAt: new Date().toISOString() };
   store.lessonRuns.put(next);
-  logAction('LESSON_RESTARTED', { lessonId, userId, round: next.round });
+  logAction('LESSON_REPLAYED', { lessonId, userId, round: next.round });
   return next;
 }

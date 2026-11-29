@@ -3,7 +3,7 @@ import { api } from '../../../api';
 import { useFeedback } from '../useFeedback';
 import { Avatar, ConfirmButton, Empty, Section } from '../ui';
 import { gradeLabel } from './model';
-import { profileOf } from '@shared/lessons';
+import { pathOf } from '@shared/lessons';
 
 // The lessons library: packages prepared on the dev machine (tools/lessons) are imported here, and a kid of
 // that class finds them under her exercises, to open when asked. Each lesson shows how far each kid has got,
@@ -41,9 +41,9 @@ export function LessonsEditor() {
                                 {kids.map(u => {
                                     const r = lessonRuns.find(x => x.userId === u.id && x.lessonId === l.id);
                                     const wrong = r ? Object.values(r.mistakes).reduce((n, m) => n + m, 0) : 0;
-                                    const where = !r || r.stop === 0 && !r.completedAt ? 'δεν το άνοιξε'
+                                    const where = !r || r.at === 0 && !r.completedAt ? 'δεν το άνοιξε'
                                         : r.completedAt ? `τελείωσε${r.round > 1 ? ` (${r.round}η φορά)` : ''} · ⭐${r.paid.length}`
-                                        : `στη μέση · ⭐${r.paid.length}/${l.stars[profileOf(u)]}`;
+                                        : `στη μέση · ⭐${r.paid.length}/${l.stars[pathOf(u)]}`;
                                     return (
                                         <span key={u.id} className="p-lesson-kid">
                                             <Avatar icon={u.avatar} color={u.color} size={24} /> {u.name}: {where}{r && wrong > 0 ? ` · ${wrong} λάθη` : ''}

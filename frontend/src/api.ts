@@ -2,7 +2,7 @@ import type {
   ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, Category,
   GroupGame, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
-import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
+import type { Lesson, LessonRun, ScriptStepResult, LessonSummary } from '@shared/lessons';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
 
 // REST calls. They report what someone did; the resulting state arrives over
@@ -176,11 +176,11 @@ export const api = {
   // «Δείξε μου»: a plain exercise closes with its answer shown; a problem names the step on screen (#68)
   revealExerciseAssignment: (assignmentId: string, step?: number) =>
     post<ExerciseAssignmentWithExercise>(`/exercise-assignments/${assignmentId}/reveal`, step === undefined ? {} : { step }, 'Failed to show the answer'),
-  // Lessons (shared/lessons.ts): a lesson's text, and her step in it (the stop she acts on; a repeat is a no-op)
+  // Lessons (shared/lessons.ts): a lesson's text, and the script step she plays in it (where it is: a repeat is a no-op)
   getLesson: (id: string) => get<Lesson>(`/lessons/${id}`, 'Failed to load the lesson'),
-  lessonStep: (id: string, userId: string, stop: number, answer?: unknown) =>
-    post<LessonStepResult>(`/lessons/${id}/step`, answer === undefined ? { userId, stop } : { userId, stop, answer }, 'Failed to save the step'),
-  restartLesson: (id: string, userId: string) => post<LessonRun>(`/lessons/${id}/restart`, { userId }, 'Failed to restart the lesson'),
+  playScriptStep: (id: string, userId: string, at: number, answer?: unknown) =>
+    post<ScriptStepResult>(`/lessons/${id}/script-step`, answer === undefined ? { userId, at } : { userId, at, answer }, 'Failed to save the script step'),
+  replayLesson: (id: string, userId: string) => post<LessonRun>(`/lessons/${id}/replay`, { userId }, 'Failed to replay the lesson'),
   // A package from tools/lessons, in place of any lesson with its id; the server's refusal reads in Greek
   importLesson: async (file: File): Promise<{ lesson: LessonSummary; replaced: boolean }> => {
     if (file.size > LESSON_MAX_BYTES) throw new ApiError(lessonTooBig(file.name), 413);

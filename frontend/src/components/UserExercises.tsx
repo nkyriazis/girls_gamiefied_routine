@@ -10,7 +10,7 @@ import type { ExerciseAssignmentWithExercise, User } from '@shared/types';
 import { MAX_SET_ASIDE, extraRefusals, finishOneFirst } from '@shared/extraProblems';
 import { sfx, sound } from '../sound/sfx';
 import { paysNow } from '@shared/forgiveness';
-import { profileOf } from '@shared/lessons';
+import { pathOf } from '@shared/lessons';
 
 // One kid's exercises: today's set and «Κι άλλο πρόβλημα» for more stars. On her own
 // screen (the store, from her avatar) and in the exercises drawer. The player opens
@@ -145,8 +145,8 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
           {myLessons.map(l => {
             const run = runOf(l.id);
             const stars = run?.paid.length ?? 0;
-            const total = l.stars[profileOf(user)];
-            const status = run?.completedAt ? `✓ ⭐${stars}/${total}` : run && run.stop > 0 ? `συνέχεια · ⭐${stars}/${total}` : `${l.pieces} κομμάτια · ⭐${total}`;
+            const total = l.stars[pathOf(user)];
+            const status = run?.completedAt ? `✓ ⭐${stars}/${total}` : run && run.at > 0 ? `συνέχεια · ⭐${stars}/${total}` : `${l.pieces} κομμάτια · ⭐${total}`;
             return (
               <motion.button key={l.id} type="button" data-lesson={l.id} className={`assignment-card lesson-card ${run?.completedAt ? 'finished' : ''}`}
                 {...sound('open')} whileTap={{ scale: 0.97 }} onClick={() => setLessonId(l.id)}>

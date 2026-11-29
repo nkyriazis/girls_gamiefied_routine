@@ -13,6 +13,11 @@ function openStore() {
   return { file, store: new Store(file) };
 }
 
+/** Undo #146's lessons migration (slice 5) on a closed database: a kid's place in a lesson by its old name, `stop`. */
+function beforeLessons(raw: DatabaseSync): void {
+  raw.exec('ALTER TABLE lesson_runs RENAME COLUMN at TO stop;');
+}
+
 /** Undo #146's group game migration (slice 4) on a closed database: the group games' table by its old name. */
 function beforeGames(raw: DatabaseSync): void {
   raw.exec('ALTER TABLE group_games RENAME TO exercise_sessions;');
@@ -166,13 +171,14 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (seven migrations back: #136's column, the lessons' table after it, #146's deeds, its store, its routine runs,
-  // its kids' routines and its group game)
+  // (eight migrations back: #136's column, the lessons' table after it, #146's deeds, its store, its routine runs,
+  // its kids' routines, its group game and its lessons)
+  beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 7}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 8}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -189,16 +195,17 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 6}`);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 7}`);
   raw.close();
 
   const reopened = new Store(file);
   assert.deepEqual(reopened.exerciseAssignments.get(uuid(1)), row);
-  const run = { id: 'u1:l', userId: 'u1', lessonId: 'l', stop: 3, mistakes: { 2: 1 }, paid: [0], startedAt: 'a', updatedAt: 'b', round: 1 };
+  const run = { id: 'u1:l', userId: 'u1', lessonId: 'l', at: 3, mistakes: { 2: 1 }, paid: [0], startedAt: 'a', updatedAt: 'b', round: 1 };
   reopened.lessonRuns.put(run);
   assert.deepEqual(reopened.lessonRuns.get('u1:l'), run);
   reopened.close();
@@ -212,11 +219,12 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`PRAGMA user_version = ${version - 5}`);
+  raw.exec(`PRAGMA user_version = ${version - 6}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -249,10 +257,11 @@ test('a database from before the store slice moves its purchases and gifts row b
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
-  raw.exec(`PRAGMA user_version = ${version - 4}`);
+  raw.exec(`PRAGMA user_version = ${version - 5}`);
   const rowids = OLD_STORE.write(raw);
   raw.close();
 
@@ -335,9 +344,10 @@ test('a database from before the routines slice moves each run to one row of rou
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
-  raw.exec(`PRAGMA user_version = ${version - 3}`);
+  raw.exec(`PRAGMA user_version = ${version - 4}`);
   const rowids = OLD_RUNS.write(raw);
   raw.close();
 
@@ -419,8 +429,9 @@ test('a database from before the group game slice moves each game to group_games
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
-  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  raw.exec(`PRAGMA user_version = ${version - 2}`);
   const rowids = OLD_GAMES.write(raw);
   raw.close();
 
@@ -450,6 +461,63 @@ test('a database from before the group game slice moves each game to group_games
   const db = new DatabaseSync(file);
   assert.deepEqual(db.prepare('SELECT id, rowid FROM group_games ORDER BY rowid').all(), rowids, 'each game keeps its rowid');
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name = ?').get(OLD_GAMES.table) as { n: number }).n, 0, 'the old table is gone');
+  db.close();
+});
+
+// #146 (lessons): a kid's place in a lesson by the glossary's names. piserve's database holds lesson_runs with `stop`,
+// and a log with LESSON_RESTARTED, LESSON_WRONG { stop } and LESSON_FINISHED { profile }. After the migration every
+// row is as it was, `at` for `stop`, in its rowid, `round` untouched; the log says LESSON_REPLAYED, `at` and `path`;
+// nothing else in the log moves.
+const OLD_LESSONS = {
+  rows: [
+    // in the middle of a lesson; replayed once and back at its start (inserted against their ids' order)
+    { id: 'u2:geografia-e-13', userId: 'u2', lessonId: 'geografia-e-13', stop: 7, mistakes: { 5: 1 }, paid: [3], choices: { mode: 'read' },
+      startedAt: '2026-11-20T17:00:00.000Z', updatedAt: '2026-11-20T17:09:00.000Z', completedAt: null, round: 1 },
+    { id: 'u1:istoria-e-14', userId: 'u1', lessonId: 'istoria-e-14', stop: 0, mistakes: {}, paid: [3, 8, 33], choices: { mode: 'listen' },
+      startedAt: '2026-11-25T19:40:00.000Z', updatedAt: '2026-11-25T20:08:00.000Z', completedAt: '2026-11-25T20:07:03.984Z', round: 2 },
+  ],
+  logs: [
+    { id: 'l1', timestamp: '2026-11-25T19:50:00.000Z', type: 'LESSON_WRONG', details: { lessonId: 'istoria-e-14', userId: 'u1', stop: 5, tries: 1 } },
+    { id: 'l2', timestamp: '2026-11-25T20:07:03.984Z', type: 'LESSON_FINISHED', details: { lessonId: 'istoria-e-14', userId: 'u1', profile: 'adhd', round: 1, mistakes: { 5: 1 } } },
+    { id: 'l3', timestamp: '2026-11-25T20:08:00.000Z', type: 'LESSON_RESTARTED', details: { lessonId: 'istoria-e-14', userId: 'u1', round: 2 } },
+    { id: 'l4', timestamp: '2026-11-25T20:09:00.000Z', type: 'X', details: { stop: 1, profile: 'not a lesson of ours' } },
+  ],
+  /** Write them into a database taken back before the lessons slice; the rows' ids and rowids, in rowid order. */
+  write(raw: DatabaseSync) {
+    const json = new Set(['mistakes', 'paid', 'choices']);
+    const keys = Object.keys(OLD_LESSONS.rows[0]);
+    const insert = raw.prepare(`INSERT INTO lesson_runs (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`);
+    for (const r of OLD_LESSONS.rows) insert.run(...Object.entries(r).map(([k, v]) => (json.has(k) ? JSON.stringify(v) : v) as string | number | null));
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    for (const l of OLD_LESSONS.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+    return raw.prepare('SELECT id, rowid FROM lesson_runs ORDER BY rowid').all();
+  },
+};
+
+test('a database from before the lessons slice keeps each lesson place row by row as `at`, its log following', () => {
+  const { file, store } = openStore();
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const rowids = OLD_LESSONS.write(raw);
+  raw.close();
+
+  const reopened = new Store(file);
+  const migrated = OLD_LESSONS.rows.map(({ stop, completedAt, ...r }) => ({ ...r, at: stop, ...(completedAt === null ? {} : { completedAt }) }));
+  const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+  assert.deepEqual(reopened.lessonRuns.all().map(r => ({ ...r })).sort(byId), migrated.sort(byId), 'every place, every field');
+  const [l1, l2, l3, l4] = OLD_LESSONS.logs;
+  assert.deepEqual(reopened.recentLogs(10).reverse(), [
+    { ...l1, details: { lessonId: 'istoria-e-14', userId: 'u1', at: 5, tries: 1 } },
+    { ...l2, details: { lessonId: 'istoria-e-14', userId: 'u1', path: 'adhd', round: 1, mistakes: { 5: 1 } } },
+    { ...l3, type: 'LESSON_REPLAYED' },
+    l4, // not about a lesson: as it was
+  ]);
+  reopened.close();
+  const db = new DatabaseSync(file);
+  assert.deepEqual(db.prepare('SELECT id, rowid FROM lesson_runs ORDER BY rowid').all(), rowids, 'each place keeps its rowid');
   db.close();
 });
 
@@ -573,8 +641,9 @@ test('a flow on screen from before the kids\' routines slice, at its alarm: its 
   old.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeLessons(raw);
   beforeGames(raw);
-  raw.exec(`PRAGMA user_version = ${version - 2}`);
+  raw.exec(`PRAGMA user_version = ${version - 3}`);
   OLD_FLOW_RUN.write(raw);
   raw.close();
   const { alarm } = OLD_FLOW_RUN;

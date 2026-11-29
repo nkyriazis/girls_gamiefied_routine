@@ -3,9 +3,10 @@
 // the library, and played by a kid when asked to. Why it plays the way it does: docs/research/adhd-long-text-study.md.
 //
 // A lesson is content (pieces: short runs of the book's sentences, its pictures, its hard words) and a script: the
-// steps she goes through, each a block of the library (read a piece, answer, move, explain…). The script is the
-// delivery the preparing agent designed for this chapter; the player and the server only run it. One module for the
-// server (checks answers, keeps her place), the player (draws the blocks) and the packing tool's check.
+// script steps she goes through, each a block of the library (read a piece, answer, move, explain…), placed by its
+// index in the script (`at`). The script is the delivery the preparing agent designed for this chapter; the player
+// and the server only run it. One module for the server (checks answers, keeps her place), the player (draws the
+// blocks) and the packing tool's check. The words are GLOSSARY.md's (Lessons): script step, path, recall section.
 
 import type {
   Exercise, FillBlankExercise, MatchPairsExercise, MultipleChoiceExercise, OrderingExercise, SchoolGrade, TrueFalseExercise
@@ -55,18 +56,19 @@ export type LessonQuestion = { prompt?: string; evidence?: number[] } & (
 export type LessonMode = 'listen' | 'read';
 
 /**
- * Who a step is for. One package plays two ways: a kid with the ADHD switch on (ConfigUser.adhd) plays the `adhd`
- * path, every other kid the `plain` one. A step with no `for` is on both; the agent preparing the lesson masks the
- * rest (a movement break `for: 'adhd'`, a question only a plain reader needs `for: 'plain'`), and `think` the same way.
- * The pieces (the book's text) are the same on both paths.
+ * Who a script step is for: a lesson plays two ways, its paths. A kid with the ADHD switch on (ConfigUser.adhd)
+ * plays the `adhd` path, every other kid the `plain` one. A script step with no `for` is on both; the agent preparing
+ * the lesson masks the rest (a movement break `for: 'adhd'`, a question only a plain reader needs `for: 'plain'`),
+ * and `think` the same way. The pieces (the book's text) are the same on both paths.
  */
-export type LessonProfile = 'adhd' | 'plain';
-export const LESSON_PROFILES: LessonProfile[] = ['adhd', 'plain'];
-export const profileOf = (user: { adhd?: boolean }): LessonProfile => user.adhd ? 'adhd' : 'plain';
+export type LessonPath = 'adhd' | 'plain';
+export const LESSON_PATHS: LessonPath[] = ['adhd', 'plain'];
+export const pathOf = (user: { adhd?: boolean }): LessonPath => user.adhd ? 'adhd' : 'plain';
 
-export type LessonStep = LessonStepBody & { for?: LessonProfile };
+export type ScriptStep = ScriptBlock & { for?: LessonPath };
 
-type LessonStepBody =
+/** The library's blocks a script step places */
+type ScriptBlock =
   /** What is coming: the title, how many pieces, what she earns */
   | { do: 'intro' }
   /** Two ways to go on, hers to pick (the owl reads every piece aloud, or only when she taps 🔊) */
@@ -77,7 +79,7 @@ type LessonStepBody =
   | { do: 'read'; piece: string; star?: boolean }
   /** A question, with the piece beside it; `think`: she answers in her head first, then the options appear (true:
    *  on both paths, or only on that one) */
-  | { do: 'ask'; piece?: string; question: LessonQuestion; think?: boolean | LessonProfile; review?: boolean; star?: boolean;
+  | { do: 'ask'; piece?: string; question: LessonQuestion; think?: boolean | LessonPath; review?: boolean; star?: boolean;
       /** A picture of the package (images/…) shown in place of the piece's text: the question is about what it shows */
       picture?: string }
   /** The book's own pages: a look before (what the chapter is), or after (find in it what she learned) */
@@ -98,9 +100,9 @@ export interface Lesson {
   title: string;
   source: string;
   pieces: LessonPiece[];
-  /** The chapter's pages in the book, for the `book` steps */
+  /** The chapter's pages in the book, for the `book` script steps */
   pages?: LessonPage[];
-  script: LessonStep[];
+  script: ScriptStep[];
   /** For the parent: open questions from the book to talk about afterwards (no right answer for a screen) */
   talk?: string[];
   /** What the owl says → its clip in the package (written by tools/lessons/voice.sh) */
@@ -126,9 +128,10 @@ export interface LessonSummary {
   title: string;
   source: string;
   pieces: number;
-  steps: number;
+  /** How many script steps its script has */
+  scriptSteps: number;
   /** Stars to earn on each path */
-  stars: Record<LessonProfile, number>;
+  stars: Record<LessonPath, number>;
   talk: string[];
   importedAt: string;
 }
@@ -138,19 +141,19 @@ export interface LessonRun {
   id: string; // `${userId}:${lessonId}`
   userId: string;
   lessonId: string;
-  stop: number; // the script step she is at
-  mistakes: Record<string, number>; // per step, wrong tries
-  paid: number[]; // steps that paid their star; never twice
+  at: number; // the script step she is at, by its index in the script
+  mistakes: Record<string, number>; // per script step (by its index), wrong tries
+  paid: number[]; // the script steps (by index) that paid their star; never twice
   choices?: Record<string, string>; // what she picked (mode: listen | read)
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
-  round: number; // 1 the first time through, +1 for each «Ξανά από την αρχή»
+  round: number; // 1 the first time through, +1 for each replay
 }
 
-/** What a step answers: her run after it, whether she was right; after a wrong try the sentences to light, and once
- *  her tries are up the right answer (the step has moved on). */
-export interface LessonStepResult {
+/** What a script step answers: her run after it, whether she was right; after a wrong try the sentences to light,
+ *  and once her tries are up the right answer (she has moved on). */
+export interface ScriptStepResult {
   run: LessonRun;
   correct?: boolean;
   evidence?: { piece: string; sentences: number[] };
@@ -158,15 +161,15 @@ export interface LessonStepResult {
   starsAwarded: number;
 }
 
-/** Whether a step is on her path */
-export const plays = (step: LessonStep, profile: LessonProfile) => !step.for || step.for === profile;
+/** Whether a script step is on her path */
+export const plays = (scriptStep: ScriptStep, path: LessonPath) => !scriptStep.for || scriptStep.for === path;
 /** Whether a question asks her to think first, on her path */
-export const thinks = (step: LessonStep, profile: LessonProfile) => step.do === 'ask' && (step.think === true || step.think === profile);
-/** The first step at or after `from` that is on her path (the end is on every path) */
-export function nextStop(lesson: Pick<Lesson, 'script'>, from: number, profile: LessonProfile): number {
-  let i = from;
-  while (i < lesson.script.length - 1 && !plays(lesson.script[i], profile)) i++;
-  return i;
+export const thinks = (scriptStep: ScriptStep, path: LessonPath) => scriptStep.do === 'ask' && (scriptStep.think === true || scriptStep.think === path);
+/** Where the first script step at or after `from` that is on her path is (the end is on every path) */
+export function nextAt(lesson: Pick<Lesson, 'script'>, from: number, path: LessonPath): number {
+  let at = from;
+  while (at < lesson.script.length - 1 && !plays(lesson.script[at], path)) at++;
+  return at;
 }
 
 export const pieceOf = (lesson: Pick<Lesson, 'pieces'>, id: string | undefined) =>
@@ -238,16 +241,16 @@ export function lessonProblems(lesson: Lesson, files: Set<string> = new Set()): 
     for (const k of Object.keys(p.easy ?? {})) if (!(Number(k) >= 0 && Number(k) < p.sentences.length)) problems.push(`pieces[${i}]: easy ${k} is no sentence`);
   });
   // Each path is a whole lesson of its own: every piece read, and asked about only once read
-  for (const profile of LESSON_PROFILES) {
+  for (const path of LESSON_PATHS) {
     const read = new Set<string>();
     lesson.script.forEach((s, i) => {
-      if (!plays(s, profile)) return;
+      if (!plays(s, path)) return;
       if (s.do === 'read') read.add(s.piece);
       if ((s.do === 'ask' || s.do === 'explain') && s.piece && !read.has(s.piece))
-        problems.push(`script[${i}] (${s.do}): asks on piece ${s.piece} before it is read${s.for ? '' : ` (${profile} path)`}`);
+        problems.push(`script[${i}] (${s.do}): asks on piece ${s.piece} before it is read${s.for ? '' : ` (${path} path)`}`);
     });
-    for (const p of lesson.pieces) if (!read.has(p.id)) problems.push(`piece ${p.id} is never read on the ${profile} path`);
-    if (!lesson.script.some(s => s.do === 'ask' && plays(s, profile))) problems.push(`the ${profile} path has no question`);
+    for (const p of lesson.pieces) if (!read.has(p.id)) problems.push(`piece ${p.id} is never read on the ${path} path`);
+    if (!lesson.script.some(s => s.do === 'ask' && plays(s, path))) problems.push(`the ${path} path has no question`);
   }
   lesson.script.forEach((s, i) => {
     const where = `script[${i}] (${s.do})`;
@@ -298,13 +301,13 @@ export function lessonProblems(lesson: Lesson, files: Set<string> = new Set()): 
   return problems;
 }
 
-export const lessonStars = (lesson: Pick<Lesson, 'script'>, profile: LessonProfile) =>
-  lesson.script.filter(s => 'star' in s && s.star && plays(s, profile)).length;
+export const lessonStars = (lesson: Pick<Lesson, 'script'>, path: LessonPath) =>
+  lesson.script.filter(s => 'star' in s && s.star && plays(s, path)).length;
 
 export function lessonSummary(lesson: Lesson, importedAt: string): LessonSummary {
   return {
     id: lesson.id, grade: lesson.grade, subject: lesson.subject, icon: lesson.icon, chapter: lesson.chapter,
-    title: lesson.title, source: lesson.source, pieces: lesson.pieces.length, steps: lesson.script.length,
+    title: lesson.title, source: lesson.source, pieces: lesson.pieces.length, scriptSteps: lesson.script.length,
     stars: { adhd: lessonStars(lesson, 'adhd'), plain: lessonStars(lesson, 'plain') }, talk: lesson.talk ?? [], importedAt,
   };
 }
