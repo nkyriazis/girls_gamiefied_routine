@@ -625,7 +625,7 @@ export function getAvailableBalance(userId: string): number {
 
 function knownUser(userId: string): UserWithStars {
   const user = findUser(userId);
-  if (!user) throw new StarsError(404, 'User not found');
+  if (!user) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
   return user;
 }
 
@@ -670,7 +670,7 @@ export function takeStars(userId: string, amount: number): { success: boolean; n
 export function buyReward(userId: string, rewardId: string): Purchase {
   const user = findUser(userId);
   const reward = config().rewards.find(r => r.id === rewardId);
-  if (!user || !reward) throw new StarsError(404, 'User or Reward not found');
+  if (!user || !reward) throw new StarsError(404, 'Δεν βρέθηκε το παιδί ή η ανταμοιβή');
   const purchase: Purchase = {
     id: randomUUID(), userId, rewardId, cost: reward.cost, createdAt: new Date().toISOString(), status: 'pending'
   };
@@ -686,9 +686,9 @@ export function buyReward(userId: string, rewardId: string): Purchase {
 /** A parent marks a reward given (done) or revokes it, which refunds its stars. */
 export function resolvePurchase(id: string, status: Purchase['status']): Purchase {
   const purchase = store.purchases.get(id);
-  if (!purchase) throw new StarsError(404, 'Spending not found');
+  if (!purchase) throw new StarsError(404, 'Η αγορά δεν βρέθηκε');
   if (status !== 'done' && status !== 'revoked') throw new StarsError(400, 'Invalid status');
-  if (purchase.status === 'revoked') throw new StarsError(400, 'Spending is already revoked');
+  if (purchase.status === 'revoked') throw new StarsError(400, 'Η αγορά έχει ήδη ακυρωθεί');
   const updated: Purchase = { ...purchase, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
     if (status === 'revoked' && findUser(purchase.userId)) addStars(purchase.userId, purchase.cost);
@@ -701,8 +701,8 @@ export function resolvePurchase(id: string, status: Purchase['status']): Purchas
 /** A kid gives stars to another: they stay hers, promised, until a parent approves or rejects. */
 export function createGift(fromUserId: string, toUserId: string, amount: number): Gift {
   const from = findUser(fromUserId);
-  if (!from || !findUser(toUserId)) throw new StarsError(404, 'User not found');
-  if (fromUserId === toUserId) throw new StarsError(400, 'Cannot transfer stars to yourself');
+  if (!from || !findUser(toUserId)) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
+  if (fromUserId === toUserId) throw new StarsError(400, 'Ένα παιδί δεν δίνει αστέρια στον εαυτό του');
   if (!Number.isInteger(amount) || amount <= 0) throw new StarsError(400, 'Amount must be positive');
   const gift: Gift = {
     id: randomUUID(), fromUserId, toUserId, amount, createdAt: new Date().toISOString(), status: 'pending'
@@ -719,15 +719,15 @@ export function createGift(fromUserId: string, toUserId: string, amount: number)
 /** A parent approves or rejects a gift, or the kid cancels it. Approving moves the stars, if the sender still has them. */
 export function resolveGift(id: string, action: 'approve' | 'reject' | 'cancel'): Gift {
   const gift = store.gifts.get(id);
-  if (!gift) throw new StarsError(404, 'Transfer not found');
-  if (gift.status !== 'pending') throw new StarsError(400, 'Transfer is already resolved');
+  if (!gift) throw new StarsError(404, 'Το δώρο αστεριών δεν βρέθηκε');
+  if (gift.status !== 'pending') throw new StarsError(400, 'Το δώρο αστεριών έχει ήδη αποφασιστεί');
   const outcomes = { approve: 'approved', reject: 'rejected', cancel: 'cancelled' } as const;
   const status = outcomes[action];
   if (!status) throw new StarsError(400, 'Invalid action');
   // Approving moves the stars, so both kids must still be in the config. Cancelling or rejecting
   // moves none and only releases the promise: it works for a kid who has left the config too (#47).
   const from = findUser(gift.fromUserId);
-  if (status === 'approved' && (!from || !findUser(gift.toUserId))) throw new StarsError(404, 'User not found');
+  if (status === 'approved' && (!from || !findUser(gift.toUserId))) throw new StarsError(404, 'Δεν βρέθηκε το παιδί');
 
   const resolved: Gift = { ...gift, status, resolvedAt: new Date().toISOString() };
   store.transaction(() => {
