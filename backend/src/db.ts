@@ -13,7 +13,7 @@ import { currentQuestion, playerOnTurn } from '../../shared/groupGame';
 import { MAX_SET_ASIDE, extraRefusals } from '../../shared/extraProblems';
 import { cronMatchesAt } from './cron';
 import { changedKeys, config, ConfigChange, ConfigFile, versionOf, configError, configWarnings, dataConfig, exercisesConfig, exercisesFile, ExercisesConfig } from './config';
-import { DB_FILE, UPLOADS_DIR } from './paths';
+import { BUILD_ID, DB_FILE, UPLOADS_DIR } from './paths';
 import { summarize } from './schemas';
 import { Store, Table } from './store';
 import { lessonRuns, lessonSummaries } from './lessons';
@@ -53,6 +53,7 @@ export async function appState(): Promise<AppState> {
   // the version of another save (a writer sends back the version it edited, #33).
   const data = dataConfig.current();
   return {
+    build: BUILD_ID,
     config: data.value,
     configVersion: { data: data.version, exercises: exercisesConfig.version() },
     configError: configError(),
