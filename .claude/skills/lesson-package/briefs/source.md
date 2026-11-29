@@ -25,11 +25,16 @@ The lesson as `shared/lessons.ts` has it (`format: 2`), plus `book` and `picture
   next title; `firstPrinted` is the number printed on the first.
 - `pictures`: `{ "<name>": { "page": <PDF page>, "box": [x, y, w, h] } }`, pixels of page-N.png. A list of boxes
   sets pictures the book shows apart side by side, in that order. Named elsewhere as `images/<name>.jpg`.
-- `talk`: the book's open questions («Πώς εξηγείτε…»), for the parent, in the singular («Πώς εξηγείς…»).
+- `talk`: the book's open questions («Πώς εξηγείτε…»), for the parent, in the singular («Πώς εξηγείς…»); never one
+  of yours.
+- `leftOut`: `[{ "section": "δ. Οι Άραβες και ο Μωάμεθ", "why": "…" }]`, each lettered section of the chapter you
+  give no piece, and why. Cover every section if you can: a lesson that drops one leaves out a part of the chapter.
 
 ## Pieces
 
-5–8 pieces, 2–4 sentences, about 70 words at most, **one idea each** (attention fades on long text).
+As many pieces as the chapter needs to cover every section, and no more: 2–4 sentences, about 70 words at most,
+**one idea each** (attention fades on long text). Leave out what teaches nothing (a list of names nobody is asked
+about), not a part of the chapter. Over 10 pieces the owner looks at the count.
 
 - **The book's own sentences.** You may cut a clause that only lists names nobody is asked about, or split a long
   sentence. Never add a fact, never reword: help goes beside the text (below).
@@ -40,6 +45,8 @@ The lesson as `shared/lessons.ts` has it (`format: 2`), plus `book` and `picture
   about. Neither becomes a sentence.
 - A source (a quote in a box) is a piece only if short and as plain as the main text; most are not. Quote it as
   printed, with no words of yours around it, or put the book's question about it in `talk`.
+- **Introductions stay.** A person or a people is met where the book introduces them («ο Μωάμεθ, έμπορος…»): cut
+  the introduction and the sentences about them go too.
 - A sentence that points at a picture («στην αριστερή φωτογραφία», «στον χάρτη») has that picture on its piece
   (`image`), or goes: she can't read about what she can't see.
 
@@ -60,7 +67,11 @@ Reading itself is effortful for her, so help sits where the word is.
 ## Pictures
 
 1–3, the ones that carry meaning (a map, a diagram, a photo the text talks about), each box tight around the
-whole picture. What the book shows is learning too: a question may ask what only a map, photo, timeline or table
+whole picture. `figures.md` beside the pages has every picture measured from the PDF: copy its box, never estimate
+one from the image (a `group` is pictures that touch: its box, or its `parts` as a list; a `drawn` one is a table or
+diagram). A `spot` region starts from the `at` of the label it names (a map's printed name, in % of the picture),
+grown to a finger's size, at least 8 × 8; a place with no label is yours to draw. Only a picture missing from it
+(rare: a scan) is boxed by eye. What the book shows is learning too: a question may ask what only a map, photo, timeline or table
 shows. Then: keep to the chapter's subject (a map of the mountains asks about mountains, not the seas it also
 names), say what to look at («Κοίτα τον χάρτη…»), and put `"picture": "images/<name>.jpg"` on the step, which
 shows it in place of the text. No `evidence` there.
@@ -73,9 +84,9 @@ shows it in place of the text. No `evidence` there.
 | `book` `when:"before"` | next | the real pages tie it to her book |
 | `move` `warmup:true` `for:"adhd"` | before the first piece | exercise helps self-control |
 | `read` | each piece, once | |
-| `ask` | 1–3 after each piece | answered while fresh; a wrong try lights `evidence` |
+| `ask` | 1–2 after each piece | answered while fresh; a wrong try lights `evidence`; more is too much for her |
 | `ask` + `think:"adhd"` | one question in three, the easy ones | recall first, against answering on impulse |
-| `move` `for:"adhd"` | every 2–3 pieces | restlessness |
+| `move` `for:"adhd"` | every 2–3 pieces, the body moving (a breath alone is no move) | restlessness |
 | `explain` (with `stems`) | once or twice, after a piece with a cause or a why | saying it makes it stay |
 | `ask` + `review:true` | 2–4 before the end | she forgets fast |
 | `book` `when:"after"`, then `end` | last | |
@@ -90,10 +101,13 @@ About what the text says, causes, order, people, places. No trivia; at most one 
 - `find-sentence`: one with `main: true` («which sentence says what matters most») in the first two pieces, and
   one or two plain ones.
 - `multiple-choice`: 3 options. **The wrong ones are near misses**: a thing the chapter says, or close to the
-  answer. Never one nobody would pick («Τις θάλασσες της Ευρώπης» for what mountains shaped).
-- `true-false`; `fill-blank` (1–2 extra words in the bank); `ordering` (3–5); `match-pairs` (3–4, short right sides).
-- `sort` (two boxes: then/now, cause/effect) where the chapter compares; `spot` (regions in % of the picture, each
-  on its place, none overlapping) where it shows.
+  answer. Never one nobody would pick («Τις θάλασσες της Ευρώπης» for what mountains shaped). The three about
+  the same length; none marked by «Μόνο», «Ποτέ», «Καθόλου» (she learns such an option is wrong).
+- `true-false` (not a sentence of the piece word for word); `fill-blank` (1–2 extra words in the bank; never two
+  gaps that could swap, «{0} και {1}»); `ordering` (3–5); `match-pairs` (3–4, short right sides).
+- `sort` (two boxes: then/now, cause/effect) where the chapter compares, each card true of its box only; `spot`
+  (regions in % of the picture, each on its place, none overlapping) where it shows. A picture question asks what
+  the picture shows about the chapter, never what its caption names.
 - Each names its `piece` and the `evidence` sentences that hold the answer. None on a `find-sentence`, a `spot`,
   a picture question, or a review across pieces.
 - Digits are fine in what the owl says («Κάνε 5 καθίσματα»).
@@ -119,5 +133,6 @@ A kid with the ADHD switch plays the `adhd` path, the others `plain`. `"for"` on
 
 ## Report back
 
-What you left out and why, what you could not place on the pages (a caption printed inside a sentence), and each
-choice that is the owner's. Don't call it right: nothing here proves the history; the owner reads it.
+What you left out and why, and what you could not place on the pages (a caption printed inside a sentence).
+`forOwner`: only a choice this brief does not settle, each as two options in a line («keep the source box as a
+piece, or put its question in talk»). Never «is my choice right?»: a choice the brief settles is yours, made. Don't call it right: nothing here proves the history; the owner reads it.

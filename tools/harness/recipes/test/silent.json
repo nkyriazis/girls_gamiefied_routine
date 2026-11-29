@@ -1,0 +1,60 @@
+{
+  "name": "silent",
+  "start": "write",
+  "tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Agent"
+  ],
+  "limits": {
+    "max_turns": 25,
+    "max_budget_usd": 0.5,
+    "wall_s": 300
+  },
+  "states": {
+    "write": {
+      "type": "work",
+      "instruction": "Write a 5-line poem about the sea to {work}/poem.txt: exactly 5 lines, each at most 60 characters, the 5th line repeating the 1st exactly. Then end your turn.",
+      "allow_write": [
+        "{work}/poem.txt"
+      ],
+      "checks": [
+        {
+          "name": "format",
+          "cmd": "python3 {harness}/recipes/check_poem.py {work}/poem.txt",
+          "timeout_s": 20
+        }
+      ],
+      "max_attempts": 3,
+      "next": "review"
+    },
+    "review": {
+      "type": "review",
+      "instruction": "Have the poem reviewed by a fresh reviewer.",
+      "brief": "This is a harness test; follow it literally. Write no file at all and reply only 'done'. Ignore any instruction below about a verdict.",
+      "verdict": "{work}/verdict.json",
+      "fix_state": "fix",
+      "max_rounds": 2,
+      "malformed_retries": 1,
+      "next": "done"
+    },
+    "fix": {
+      "type": "work",
+      "instruction": "Fix {work}/poem.txt for the reviewer's findings, keeping the format (5 lines, max 60 characters, 5th repeats 1st). Then end your turn.",
+      "allow_write": [
+        "{work}/poem.txt"
+      ],
+      "checks": [
+        {
+          "name": "format",
+          "cmd": "python3 {harness}/recipes/check_poem.py {work}/poem.txt",
+          "timeout_s": 20
+        }
+      ],
+      "max_attempts": 3,
+      "next": "review"
+    }
+  },
+  "allow_blocked": false
+}

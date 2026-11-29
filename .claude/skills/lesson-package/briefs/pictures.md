@@ -15,5 +15,7 @@ For each picture:
 - A `spot`: each region covers its place, the green one is the place the question asks for, none overlap, and a
   child's finger can hit it.
 
-For one that is wrong, open its page and give the box that would be right, in pixels. Say only what you saw: a
+`figures.md` beside the pages has every picture's box measured from the PDF, and the labels printed on each with
+where they sit: a box or a region that differs from it is wrong unless the question needs it so (a part of a picture).
+For one that is wrong, give the box that would be right, in pixels (from figures.md when it has it). Say only what you saw: a
 picture you did not open is not "fine".

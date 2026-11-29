@@ -4,7 +4,8 @@ Someone else wrote this lesson. You read it against the book's pages and find wh
 does. You change nothing, and you don't polish: a finding is something a 10-year-old with ADHD would trip on, or
 something untrue.
 
-Read `tools/lessons/work/<id>/lesson.md` (the lesson as text), the pages (`page-N.png`), and the build's lines
+Two readers read at once, each one part of this brief, the part you are given: «True to the book», or «Fit for
+her» with «Words». Read `tools/lessons/work/<id>/lesson.md` (the lesson as text), the pages (`page-N.png`), and the build's lines
 you are given. The machine has already checked counts and shape; you check what it can't.
 
 **True to the book**
@@ -20,8 +21,12 @@ you are given. The machine has already checked counts and shape; you check what 
 - The key sentence is the one that says what matters most.
 - Hard words: the ones she would stop at are glossed, as written; none is an everyday word, a name the text
   explains, or a word the sentence already explains. A meaning is short, plain, and fits the word as used here.
-- Wrong options are near misses, not ones nobody would pick.
-- A picture question is on the chapter's subject, says what to look at, and can be answered from the picture.
+- Wrong options are near misses, not ones nobody would pick. Take **every** wrong option in turn and ask: would a
+  child who half read the piece pick it? One she wouldn't is a should-fix finding, named.
+- A picture question is on the chapter's subject, says what to look at, and can be answered from the picture,
+  not only from its caption («Τι δείχνει;» answered by the caption's place name is trivia: should-fix).
+- A `sort` card or a `match-pairs` side fits only its own box or partner by the book: take each card in turn and
+  ask whether the book also puts it in the other box (a treaty both sides signed). One that fits two is blocking.
 - Think-first sits on easy questions. The explain follows a piece with a cause or a why. The first question is easy.
 - Questions ask about what the text says, causes, order, people, places; not trivia.
 - Nothing sets a clock, a race, a penalty or a streak.

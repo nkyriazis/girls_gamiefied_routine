@@ -7,7 +7,7 @@ and the next rule finds its place. **A new rule gets a row here and exactly one 
 Homes: **check** = `tools/lessons/test/check.mjs` (E: enforced, a FAIL; L: a LOOK; P: pending, fails nothing until
 the owner promotes it), each with its case in `test/regress.mjs`; **pack** = the Pi's own checks (`shared/lessons.ts`
 `lessonProblems`, the schema, gendered words; `tools/lessons/pack.mjs`); **brief** = a file in `briefs/`;
-**script** = how a tool behaves; **workflow** = `.claude/workflows/lesson.js`; **skill** = SKILL.md.
+**script** = how a tool behaves; **harness** = `tools/lessons/make.sh` with `tools/lessons/recipes/make.json` (the `lesson` workflow until 2026-11-29); **skill** = SKILL.md.
 Where a rule is both judged and checked, the brief says it so the first draft is right and the check catches a miss.
 
 ## The frame
@@ -17,10 +17,10 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 1 | A lesson is content and a script; the agent designs the delivery, the player only runs it | skill (intro); brief source |
 | 2 | The format is `shared/lessons.ts`, the shape `backend/lesson.schema.json` | brief source («Read first»); pack |
 | 3 | Every piece is the book's own sentences; help in place, never a rewrite | brief source «Pieces»; check L «every sentence is the book's own»; brief critique |
-| 4 | A parent imports the zip at /parent → …; kids find it under ✏️ | skill (review row); workflow `review` next; tools/lessons/README.md |
+| 4 | A parent imports the zip at /parent → …; kids find it under ✏️ | skill (review row); skill (the runs); tools/lessons/README.md |
 | 5 | Who it is for (10, ADHD) and the one aim | skill (intro); brief source «For whom»; brief critique |
 | 6 | The table «Why it works for ADHD» (10 difficulties → what the lesson does) | split by row: each why sits beside its rule, in brief source (the script table's Why column, «Pieces», «Help with the words») and as the comment and the «→» of its check (rows 7–16) |
-| 7 | attention fades → pieces of 2–4 sentences, one idea | check E «5-8 pieces», «pieces of 2-4 sentences»; «one idea»: brief source, critique |
+| 7 | attention fades → pieces of 2–4 sentences, one idea | check E «at least 3 pieces», «10 pieces or fewer» (LOOK), «pieces of 2-4 sentences»; «one idea»: brief source, critique |
 | 8 | misses the main idea → the ⭐ sentence, an early «what matters most» | check E «a what matters most find…», P «every piece marks its key sentence»; which sentence: brief source, critique |
 | 9 | working memory → the piece beside the question, a wrong try lights the sentences | the player (script); check P «a question on a piece's text names its evidence» |
 | 10 | reading is effortful → listen, 🔊, hard words, «Πιο απλά» | the player; checks under 31–33; brief source «Help with the words» |
@@ -36,24 +36,24 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 
 | # | Item | Home |
 |---|---|---|
-| 18 | Find the chapter: TOC.md, passages.jsonl with `python3 -I`; `loc` is the PDF's page; the student book; the teacher's book for the goals | brief find; workflow `make` (Find) |
-| 19 | Render the pages with pages.sh | workflow `make` (setup runs it); script |
+| 18 | Find the chapter: TOC.md, passages.jsonl with `python3 -I`; `loc` is the PDF's page; the student book; the teacher's book for the goals | brief find; skill (the runs) |
+| 19 | Render the pages with pages.sh | harness (make.sh runs it); script |
 | 20 | Read the images: the text file mixes captions and sources; spelling from the text | brief source «Read first» |
 | 21 | Write `lesson.src.json`; it is the whole output | brief source (top) |
 | 22 | `book`: pdf, from, to, firstPrinted | brief source «The file»; script (compile.mjs refuses a bad one) |
 | 23 | `pictures`: a page and a box in pixels of page-N.png; named as images/<name>.jpg | brief source «The file»; script (compile.mjs) |
 | 24 | Pick the pictures that carry meaning, 1–3 a lesson | brief source «Pictures»; check P «a picture or more from the book, and none cut that nothing shows» (the upper count is judged: kpa-e-a4 has 4) |
 | 25 | No `pages` and no `audio` in the source | brief source «The file»; check P «the source has no pages and no audio» |
-| 26 | Build with build.sh; it stops at the first FAIL; fix and build again; `--no-voice` while fixing | workflow `make` (Build loop, 3 fixes); brief fix |
+| 26 | Build with build.sh; it stops at the first FAIL; fix and build again; `--no-voice` while fixing | harness (the build on every stop, 5 tries); brief fix |
 | 27 | A LOOK: look at the page; yours → the book's back; the PDF's layout → tell the owner | the check's «→» line; brief fix; brief critique (judges each LOOK) |
-| 28 | The owl's words: review.sh, publish with the Artifact tool (`{db: {}}`), wait, read `verdicts`, apply.mjs, build again, repeat | workflow `signoff` and `apply`; script `tools/lessons/signoff.sh`, `voices.sh`; skill (the two rows: publishing and reading the answers are the main session's) |
+| 28 | The owl's words: review.sh, publish with the Artifact tool (`{db: {}}`), wait, read `verdicts`, apply.mjs, build again, repeat | skill (the runs); script `tools/lessons/signoff.sh`, `voices.sh`; skill (the two rows: publishing and reading the answers are the main session's) |
 | 29 | Never sign off yourself; never edit rules.json's statuses | skill «Guardrails»; brief speech; script `guard.sh --rules-may-grow` |
-| 30 | A respelling that looks like a pattern: add the rule, pending | brief speech; workflow `apply` |
-| 31 | Look at every picture: the whole picture and nothing else; fix its box | brief pictures; workflow `make` (Look), by an agent that did not write the lesson |
-| 32 | Review with the owner: show the pieces and the questions | script `show.sh` (→ work/<id>/lesson.md); workflow `make` next; skill |
-| 33 | Nothing a machine checks proves the history right | skill; brief source «Report back»; workflow RULES |
-| 34 | The video: video.sh, no choices of yours; don't write a scenario or drive the screen | workflow `review`; script |
-| 35 | work/ is git-ignored: the book's text, a public repo | skill «Guardrails»; workflow RULES; .gitignore |
+| 30 | A respelling that looks like a pattern: add the rule, pending | brief speech; skill (the runs) |
+| 31 | Look at every picture: the whole picture and nothing else; fix its box | brief pictures; harness (the reviewer, an agent that did not write the lesson) |
+| 32 | Review with the owner: show the pieces and the questions | script `show.sh` (→ work/<id>/lesson.md); skill (the runs); skill |
+| 33 | Nothing a machine checks proves the history right | skill; brief source «Report back»; harness (`allow_write`) |
+| 34 | The video: video.sh, no choices of yours; don't write a scenario or drive the screen | skill (the runs); script |
+| 35 | work/ is git-ignored: the book's text, a public repo | skill «Guardrails»; harness (`allow_write`); .gitignore |
 
 ## Content
 
@@ -61,7 +61,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 |---|---|---|
 | 36 | `id`: <subject>-<grade letter>-<chapter>, ascii | brief find; check P «the id is the folder's name…» |
 | 37 | grade, subject as the book says, icon, chapter, title short, source | brief source «The file»; pack (schema) |
-| 38 | Pieces: 2–4 sentences, ~70 words, 5–8 a chapter | check E (7) |
+| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the chapter | check E (7) |
 | 39 | You may cut a clause that only lists names, or split a long sentence; never add facts | brief source «Pieces»; brief fix; brief critique |
 | 40 | A piece ends on a whole thought, not on a sentence that announces what comes next | brief source «Pieces»; brief critique; check P «no piece ends on a sentence that announces…» (catches «:» only) |
 | 41 | `id` short; `title` 2–5 words | brief source; check P «piece titles of 2-5 words» |
@@ -116,14 +116,14 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 80 | A word said wrong is fixed in rules.json, by a pattern when it is one; never by respelling the source | brief speech; brief fix; brief source «Words» |
 | 81 | The example: istoria-e-14 | brief source «Read first» |
 
-## New with the workflow (not in the old skill)
+## New since the old skill
 
 | Item | Home |
 |---|---|
-| A second reader checks the answers, the evidence and the wrong options against the page | brief critique; workflow `make` (Look) |
-| An agent changes its lesson's source and nothing else | script `guard.sh`; workflow RULES |
+| A second reader checks the answers, the evidence and the wrong options against the page | brief critique; harness (the reviewer) |
+| An agent changes its lesson's source and nothing else | script `guard.sh`; harness (`allow_write`) |
 | A check can't be loosened to pass a lesson | `test/regress.mjs` (run by guard.sh) |
-| The owner's corrections are kept, pending until promoted | `corrections.md`; workflow `make` (Learn) |
+| The owner's corrections are kept, pending until promoted | `corrections.md`; skill (`NOTES=` run) |
 | Voice jobs sized by free GPU memory; out of memory is tried again | script `voices.sh` |
 | Each stage's time in the rounds log | script `stage.sh` (step `stage:<name>`) |
 

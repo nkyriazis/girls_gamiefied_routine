@@ -5,7 +5,7 @@
 #   tools/lessons/guard.sh check <id or -> [--rules-may-grow]
 #                                              after: list what changed (exit 1), and run the checks' own test
 # Protected: tools/lessons (all but work/), the skill and its briefs (all but corrections.md, which only grows),
-# the workflow, the format (shared/lessons.ts, backend/lesson.schema.json), the gendered-words list, every other
+# the make-lesson skill, the format (shared/lessons.ts, backend/lesson.schema.json), the gendered-words list, every other
 # lesson's source, and the speech rules. --rules-may-grow (the apply stage, after apply.mjs has run): rules may be
 # added, pending only; no rule or case there before may change or go.
 set -euo pipefail
@@ -18,7 +18,7 @@ sums() {
   { find tools/lessons .claude/skills/lesson-package -type f \
       -not -path "$work/*" -not -path '*/__pycache__/*' -not -name corrections.md -not -path "$rules"
     find "$work" -mindepth 2 -maxdepth 2 -name lesson.src.json -not -path "$work/$id/*" 2>/dev/null
-    ls .claude/workflows/lesson.js shared/lessons.ts backend/lesson.schema.json frontend/scripts/gendered.mjs 2>/dev/null || true
+    ls .claude/skills/make-lesson/SKILL.md shared/lessons.ts backend/lesson.schema.json frontend/scripts/gendered.mjs 2>/dev/null || true
   } | LC_ALL=C sort | xargs -d '\n' sha256sum
 }
 case $what in

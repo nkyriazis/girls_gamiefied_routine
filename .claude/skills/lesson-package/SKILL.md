@@ -10,21 +10,26 @@ A lesson is **content** (short pieces of the book's own sentences, its pictures,
 reading, answered at once, feedback that points back into the text, effort rewarded often, the body allowed to
 move; no clock, no lives, no penalties (why: `docs/research/adhd-long-text-study.md`).
 
-You don't make it by hand. The **`lesson` workflow** (`.claude/workflows/lesson.js`) runs it from the chapter to the
-video in one go; the owner reacts once, to the video. Scripts (`tools/lessons/`, its README) do everything a machine
-can decide; agents get one brief each for what must be judged; a referee settles from the books what the others left
-open, so only what no source settles reaches the owner, with the video.
+You don't make it by hand. **`tools/lessons/make.sh`** (the `make-lesson` skill dispatches it) runs it in one
+headless session driven by the stage harness (`tools/harness`, its README): the writer writes, the build's checks run
+on every stop, a fresh reviewer reads it against the book and the pictures, the writer fixes with its context intact,
+up to 3 review rounds. The order and the routing are the recipe (`tools/lessons/recipes/make.json`), the rules the
+checks, the craft the briefs; a hook refuses any write outside the lesson's source and the run's report. Scripts
+(`tools/lessons/`, its README) do everything a machine can decide. (The `lesson` and `harden` workflows were retired:
+each of their agents started fresh; the harness makes a lesson in 7–9 minutes where the workflow took 19.)
 
 ## The runs
 
 | Run | What happens | Then you |
 |---|---|---|
-| `{stage: "make", chapter: "<in words>"}` (or `book: {pdf, from, to, firstPrinted}`, `id`) | the chapter found, `lesson.src.json` written, the build's checks (a fixer per refusal, 3 at most), the pictures looked at, a second reader against the book, a referee (teacher's book, pages, pictures), the voice recorded and listened to, the video | send the owner, together: the `.mp4`, the sign-off page if words wait (publish `work/.signoff/review.html`, Artifact, `capabilities {db: {}}`, the same link every round) and the referee's few questions. Wait. |
-| `{stage: "make", id, notes}` | the owner's notes (verbatim) applied, then the same as above, each note also written down as a pending correction | the same. |
-| `{stage: "apply", ids}` | the owner's answers on the page into the speech rules, a respelling judged word or pattern, what changed recorded again, the gate; the zip for the Pi when every word is signed | first save the page's `verdicts` (ArtifactData `list`) as `work/.signoff/verdicts.json`. If words still wait, publish and wait again. Show the rounds' times. |
-| `{stage: "signoff", ids}`, `{stage: "review", id}` | the voice alone, or the video alone, for a lesson that needs only that | as above. |
+| `tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report and the reviewer's notes (the run folder). Wait. |
+| `NOTES="<verbatim>" tools/lessons/make.sh …` (same args) | the owner's notes applied to the lesson, then the same | the same; add the report's proposed corrections to `corrections.md` as pending rows. |
+| `tools/lessons/voices.sh <ids>`, then `tools/lessons/signoff.sh page` | the voice recorded (only what is new) and listened to; the sign-off page if words wait | publish `work/.signoff/review.html` (Artifact, `capabilities {db: {}}`, the same link every round), send the link, wait. |
+| save the page's `verdicts` (ArtifactData `list`) as `work/.signoff/verdicts.json`; `tools/lessons/signoff.sh apply work/.signoff/verdicts.json <ids>`, then `tools/lessons/guard.sh snap -` | the owner's answers into the speech rules; signed lessons zipped | a respelling: judge word or pattern with `briefs/speech.md` (a pattern is a pending rule), then `voices.sh` again for what waits. |
+| `tools/lessons/video.sh <id>` | the lesson played through | send the owner the `.mp4` (the file: it holds the book's text). |
+| after a blind judge: one agent with `briefs/harden.md` and the findings | findings into pending checks (with regress cases) and pending brief rows | the owner promotes in a PR. |
 
-A stage that ends `stuck` or `guard` is shown to the owner as it is. Don't finish it by hand.
+A run that ends `stuck`, `blocked` or `error` is shown to the owner as it is. Don't finish it by hand.
 
 Nothing a machine checks proves the history or the geography right: the owner's reading does. Never say a lesson
 is right; say what was checked and by what.
@@ -47,7 +52,8 @@ The lessons get better by correction, and only the owner changes what "right" me
   nothing, then enforced) or a line of a brief. Promoted rows stay, each check with a case in
   `tools/lessons/test/regress.mjs`, so a past mistake stays caught.
 - Agents never loosen, skip or delete a check, never edit a brief or a script, never touch another lesson.
-  `tools/lessons/guard.sh` compares all of them around every stage and runs regress.mjs; a difference stops the stage.
+  The harness lets the writer write only its lesson's source and report; `tools/lessons/guard.sh` compares the rest
+  around a manual stage and runs regress.mjs.
 - Only the owner signs off the owl's words, on the page. Never write a verdict, never edit a `status` or a case
   in `tools/lessons/speech/rules.json`. An agent may add a rule, pending.
 - A lesson that can't meet a check is reported, not bent, and the check is not changed to let it through.
@@ -56,5 +62,5 @@ The lessons get better by correction, and only the owner changes what "right" me
 - Every stage logs how long it took (`tools/lessons/work/rounds.jsonl`); `node tools/lessons/speech/rounds.mjs`
   shows the rounds. Each should be shorter than the last; when one isn't, say why.
 
-Without the workflow (one small change, say): the same scripts in the same order, with the brief of the step you
-are doing. `tools/lessons/README.md` lists them.
+One small change by hand: the same scripts in the same order, with the brief of the step you are doing.
+`tools/lessons/README.md` lists them.

@@ -6,17 +6,19 @@ through, each a block of the player's library (read, ask, sort, tap on a picture
 its checks are `shared/lessons.ts`; the shape is `backend/lesson.schema.json`. Why the blocks are what they are:
 `docs/research/adhd-long-text-study.md`.
 
-How one is made: the `lesson` workflow (`.claude/workflows/lesson.js`) runs the stages below in one go, from the
-chapter to the video, and the owner reacts once, to the video (with the words to hear and a referee's few questions); the skill (`.claude/skills/lesson-package/SKILL.md`) says how to run it and holds the guardrails.
-Every rule has one home: a check here (`test/check.mjs`) when a machine can decide it, a brief for the agent of one
-step (`.claude/skills/lesson-package/briefs/`) when it must be judged, a script's behaviour otherwise; the skill's
-`MAP.md` lists them all.
+How one is made: `make.sh` runs it in one headless session driven by the stage harness (`tools/harness`), whose
+recipe is `recipes/make.json`: the writer writes the source, `build.sh --no-voice` checks it on every stop, a fresh
+reviewer reads it against the book and the pictures, the writer fixes, up to 3 review rounds. The voice, the sign-off
+and the video are the scripts below, run by the main session; the skill (`.claude/skills/lesson-package/SKILL.md`)
+says the order and holds the guardrails. Every rule has one home: a check here (`test/check.mjs`) when a machine can
+decide it, a brief (`.claude/skills/lesson-package/briefs/`) when it must be judged, a script's behaviour otherwise;
+the skill's `MAP.md` lists them all.
 
 | Stage | Scripts, in order | Agents (one brief each) | The owner |
 |---|---|---|---|
-| make | `stage.sh start`, `pages.sh`, `guard.sh snap`; `build.sh --no-voice` until it passes; `show.sh`, `regions.sh`; `guard.sh check`, `stage.sh end` | find the chapter (`find.md`), write the source (`source.md`), fix what the build refuses (`fix.md`, 3 at most), look at the pictures (`pictures.md`), read it against the book (`critique.md`) | reads `work/<id>/lesson.md`; notes run make again |
-| signoff | `voices.sh` (the GPU), `signoff.sh page` | none | hears the words on the page |
-| apply | `signoff.sh apply`, `guard.sh`, `voices.sh` for what changed, `signoff.sh page` if words still wait, `speech/rounds.mjs` | a respelling: a word or a pattern (`speech.md`) | hears what was respelled |
+| make | `make.sh`: `pages.sh` and `figures.sh` side by side, then the harness: `build.sh --no-voice` on every stop (it ends with `show.sh`, `regions.sh`) | the writer (`source.md`), a reviewer (`critique.md`, `pictures.md`) in the same session | reads `work/<id>/lesson.md`; notes: `NOTES=… make.sh` |
+| voice | `voices.sh` (the GPU), `signoff.sh page` | none | hears the words on the page |
+| apply | `signoff.sh apply`, `guard.sh snap`, `voices.sh` for what changed, `signoff.sh page` if words still wait, `speech/rounds.mjs` | a respelling: a word or a pattern (`speech.md`) | hears what was respelled |
 | review | `video.sh` | none | watches; imports the zip |
 
 ```bash
@@ -48,6 +50,19 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
 
 - `pages.sh`: renders PDF pages (150 dpi) and their text, in the edu-materials image, for reading the chapter
   (a picture's box is in pixels of these).
+- `figures.sh`: the chapter's pictures measured from the PDF, into `figures.json` and `figures.md` beside the pages:
+  each picture's box in pixels of page-N.png (PyMuPDF; the crop box offset added, as pdftoppm draws the whole media
+  box), pictures that touch as one group with their parts, drawn tables and diagrams with their text, the caption,
+  and the labels printed on each (PaddleOCR, Greek, CPU; turned ±60° and ±90° when the plain pass found text, for
+  slanted names) with where each sits in % of the picture. The writer copies the boxes and starts `spot` regions
+  from the labels. Measured on 9 lessons: 19 of the 23 boxes the agents settled on after their checks match at
+  IoU ≥ 0.9 (the rest were cut tighter on purpose, or a collage with wide gaps), and 8 of the 9 names printed on the
+  maps that questions used were found, each inside its region, none misplaced. Tesseract found 3, EasyOCR has no
+  Greek. About a minute a chapter; its image (lesson-figures, 2.8 GB) holds the OCR models, so a run needs no network.
+- `make.sh`: a lesson from its chapter (`<id> <pdf> <from> <to> <firstPrinted> ["chapter"]`; `NOTES="…"` to change
+  one), through the harness and `recipes/make.json`. Prints `HARNESS done|stuck|blocked|error …` and where the
+  writer's report and the reviewer's verdict are (`tools/harness/runs/<id>-<stamp>/h/work/`). Exit 0 done, 2 stuck,
+  3 blocked, 1 the harness failed.
 - `build.sh` / `compile.mjs`: the source to the zip, in one go.
 - `video.sh` / `video/`: the zip played through as a video (tools/evidence records it, with its sound).
 - `pack.sh` / `pack.mjs`: the schema and `lessonProblems` (the Pi's own checks), no gendered words in what the
@@ -67,9 +82,23 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
 - `guard.sh`: around a stage, `snap` remembers the checks, scripts, briefs, the format, the other lessons' sources
   and the speech rules, and `check` lists what changed and runs regress.mjs. An agent changes its lesson's source and
   nothing else; `--rules-may-grow` lets the speech rules gain pending rules only.
+- `preflight.sh` (by hand, before a voice or video run): before a run spends anything, what its later steps need: the books, disk, the images, the dev
+  stack (the video), a schedule about to fire, room on the GPU. FAIL stops the run at minute 0; WARN goes on. Each
+  FAIL and WARN goes into `work/rounds.jsonl` with its category, so the kinds that recur show.
+- `voice.sh`: one lesson's voice. The clips are a queue that workers claim one at a time (`read_aloud.py`, an
+  atomic mkdir per clip), and workers are added while the GPU has room. It is shared with other projects whose
+  memory moves (a training run, ComfyUI), so a reading at a worker's start is no promise: the cap learns, dropping to
+  the workers still alive when one runs out of memory (its clip goes back in the queue) and rising by one after
+  every 8 clips since. Before the cap, 3–4 workers started on 20 GB free ran out 60 times in one κεφ. 17 run. A take
+  is judged by sound (`speech/listen.py` `phon`: «7ου» is «έβδομου»), the voice likeness only on clips of 2 s and
+  more, and retakes stop when the same miss is heard the same way twice. Fails early: each worker's first 3 clips
+  are a canary (all below the bar: exit 3, every worker stopped), and a worker dead of anything but memory stops the
+  others. A failed run keeps what it recorded and heard. `--warm` records ahead while the text may still change.
+  `speech/merge.py` puts the workers' parts together.
+- `video.sh`: its canary is the first step played within 2 minutes, else it stops there with the log (exit 4).
 - `voices.sh`: `build.sh` for several lessons, as many at once as the GPU has free memory for (it is shared; a job
   takes ~5.5 GB; `nvidia-smi` decides, never a fixed count). A job that dies of «CUDA out of memory» is queued again,
-  3 times; that is never reported as the lesson's failure. One line per lesson: signed, waits, failed or nogpu.
+  3 times; that is never reported as the lesson's failure. One line per lesson: signed, waits, canary, failed or nogpu.
 - `signoff.sh`: `page` makes the sign-off page in `work/.signoff/`; `apply <verdicts.json>` puts the owner's answers
   in the registry and says which lessons are signed (zipped) and which wait.
 - `stage.sh`: a stage's duration into `work/rounds.jsonl` as step `stage:<name>`, beside the voice and sign-off
