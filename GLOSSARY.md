@@ -37,13 +37,13 @@ confirms what happens off-screen (a deed: a chore, an achievement) and approves 
 **Kid's routine**: a routine given to one kid; what a schedule or a flow starts. UI (parents): «Παιδιά που την
 έχουν». _Avoid_: routine assignment, «ανάθεση».
 
-**Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after.
-_Avoid_: execution.
+**Routine run**: one go at a kid's routine, from its start to its close; on screen while it runs, history after,
+with the tasks done in it. _Avoid_: execution.
 
 **Task**: one item of a routine, with its minutes and its stars (fewer when late). UI: «εργασία».
 _Avoid_: «δουλειά» (that is a chore).
 
-**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «Ξυπνητήρι», «Εντάξει!».
+**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «⏰ Ξυπνητήρι», «Εντάξει!».
 _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened elsewhere).
 
 **Flow**: a sequence of alarms and routine starts. Parents only. UI: «ροή».
@@ -51,7 +51,7 @@ _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened 
 **Schedule**: when a routine or a flow starts by itself. Parents only. UI: «πρόγραμμα».
 
 **Close (a routine)**: end it before or after its last task, by the kid (✕) or a parent. UI: «κλείνει»,
-«Ο γονιός έκλεισε τη ρουτίνα». _Avoid_: «Τέλος».
+«Ο γονιός έκλεισε τη ρουτίνα»; the parent's button «Κλείσε τη ρουτίνα». _Avoid_: «Τέλος».
 
 ### Chores and achievements
 
@@ -178,6 +178,7 @@ _Avoid_: transfer, «μεταφορά».
 | chapter | «κεφάλαιο» (it is read aloud) | «κεφ.» |
 | a kid's picture | «φατσούλα» | «φωτογραφία», «εικονίδιο» |
 | delete (parents) | «Διαγραφή»; «Αφαίρεση» only for stars | |
+| close a kid's routine (parents, Σήμερα) | «Κλείσε τη ρουτίνα» | «Τέλος»; «Κλείσιμο» (that closes a screen) |
 
 ## Making content (dev machine only)
 

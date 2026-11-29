@@ -44,16 +44,17 @@ data.json in an older format (#146: a file without `schemaVersion` is version 1,
 the schema sees it (`backend/src/configMigrations.ts`), by `/api/admin/validate` and by the save, which writes it in the
 current format. The save's answer then says so and carries what was saved, and the JSON editor shows that text. The dev
 stack's data.json from before #146, posted back (`?version=…&source=advanced&replace=1`):
-`{"success":true,"version":"e55b830fefba","migrated":{"from":1,"to":2},"data":{"schemaVersion":2,"deeds":[…],…}}`
+`{"success":true,"version":"0d1bd425ac9d","migrated":{"from":1,"to":3},"data":{"schemaVersion":3,"deeds":[…],…,"kidRoutines":[…],…}}`
 (the same version as before: migrated, it is the live file's text). A file in a newer format than the server's is
 refused as invalid (`/schemaVersion must be equal to constant`).
 
 A state snapshot saved before #146 names the deeds as chores (`choreInstances`, each with its `choreId`), its
-purchases `spendings` and its gifts `starTransfers` (one saved between slice 1 and 2 has only the last two);
+purchases `spendings` and its gifts `starTransfers`, its routine runs `routineExecutions` and the tasks done in them
+`taskExecutions` (each with its `executionId`); one saved between two slices has only the later ones.
 `/api/admin/validate-state` and the save bring it to today's names first (`backend/src/stateMigrations.ts`, one rename
-at a time, each when its old key is there). The dev stack's snapshot, renamed back to all three old names and posted
-with the version the GET sent (`?version=70a64680e1af&source=advanced`): `{"valid":true}` from validate-state, then
-`{"success":true,"version":"70a64680e1af"}` (the same version: in today's names it is the live state).
+at a time, each when its old key is there). The dev stack's snapshot, renamed back to all five old names and posted
+with the version the GET sent (`?version=435287a6b6e2&source=advanced`): `{"valid":true}` from validate-state, then
+`{"success":true,"version":"435287a6b6e2"}` (the same version: in today's names it is the live state).
 
 `errors` are ajv's error objects: `instancePath`, `schemaPath`, `keyword`, `params`, `message`. The one-line form,
 `<path> <message>; …` with `(+N more)` past three, is what a parent's toast shows (`summarize` in

@@ -133,7 +133,7 @@ button.p-row:active { background: var(--p-raised); }
 
 /* Today: kids */
 .p-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-/* The card; inside it, a button with the kid (opens the stars) and «Τέλος» under it while a routine runs */
+/* The card; inside it, a button with the kid (opens the stars) and «Κλείσε τη ρουτίνα» under it while a routine runs */
 .p-kid {
   display: flex; flex-direction: column;
   background: var(--p-card); border: 1px solid var(--p-line); border-radius: var(--p-radius); overflow: hidden;
