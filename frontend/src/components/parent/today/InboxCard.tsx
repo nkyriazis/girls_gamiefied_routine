@@ -40,8 +40,8 @@ function GiftCard({ item: { gift: t, from, to, at } }: { item: Extract<InboxItem
         <Card icon="🎁" kind="Δώρο αστεριών" at={at} stars={<Stars value={t.amount} />}
             title={`${from?.name ?? t.fromUserId} → ${to?.name ?? t.toUserId}`}
             who={from && to && <><Avatar icon={from.avatar} color={from.color} size={24} /> → <Avatar icon={to.avatar} color={to.color} size={24} /></>}>
-            <ConfirmButton onConfirm={() => run(() => api.rejectGift(t.id), 'Η μεταφορά απορρίφθηκε')}>Απόρριψη</ConfirmButton>
-            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveGift(t.id), 'Η μεταφορά εγκρίθηκε')}>Έγκριση</button>
+            <ConfirmButton onConfirm={() => run(() => api.rejectGift(t.id), 'Το δώρο αστεριών απορρίφθηκε')}>Απόρριψη</ConfirmButton>
+            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveGift(t.id), 'Το δώρο αστεριών εγκρίθηκε')}>Έγκριση</button>
         </Card>
     );
 }
@@ -49,7 +49,7 @@ function GiftCard({ item: { gift: t, from, to, at } }: { item: Extract<InboxItem
 function PurchaseCard({ item: { purchase: s, user, reward, at } }: { item: Extract<InboxItem, { kind: 'purchase' }> }) {
     const { run } = useFeedback();
     return (
-        <Card icon={reward ? <SmartIcon value={reward.icon} size={44} /> : '🎀'} kind="Εξαργύρωση" at={at}
+        <Card icon={reward ? <SmartIcon value={reward.icon} size={44} /> : '🎀'} kind="Αγορά" at={at}
             title={reward?.title ?? s.rewardId} stars={<Stars value={s.cost} />}
             who={user && <><Avatar icon={user.avatar} color={user.color} size={24} /> {user.name}</>}>
             <ConfirmButton onConfirm={() => run(() => api.revokePurchase(s.id), `Ακυρώθηκε· επιστράφηκαν ${s.cost} ⭐`)}>Ακύρωση</ConfirmButton>
