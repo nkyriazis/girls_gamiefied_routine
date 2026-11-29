@@ -9,6 +9,10 @@
 //     the kids' and the parents', and the owl's lines), in any of its forms (`stem` in glossary.mjs).
 //   - its own UI words (`owns`, which its entry must name) are in no string outside its scope: one word means
 //     one thing on every screen («Επιτυχία!» for a gift that went through would read as an achievement).
+//     Strings are read wherever a screen's words are written: frontend/src, and shared and backend/src, whose
+//     messages reach the parents' page as they come (configChecks.ts's and cron.ts's warnings, the refusals).
+// What no check can see is which noun a sentence gives an item: «Η δουλειά «X»» for an achievement reads as
+// the chore's word. So whatever names a chores[] item takes its noun from shared/choreKinds.ts, by its kind.
 // A Greek word can't be checked everywhere when it is also another term's word («Έξτρα» is the extra
 // problems'), which is why the Greek words are checked in the term's own files.
 import fs from 'node:fs';
@@ -25,9 +29,9 @@ const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice(
 const ENFORCED = [
   {
     term: 'Achievement',
-    // The 🌟 button and drawer, the owl there, the parents' inbox card and chores list
+    // The kinds' nouns (shared), the 🌟 button and drawer, the owl there, the parents' inbox card and chores list
     scope: [
-      'frontend/src/components/choreKinds.ts', 'frontend/src/components/choreKinds.test.ts', 'frontend/src/components/ChoresDrawer.tsx', 'frontend/src/components/ChoresDrawer.help.ts',
+      'shared/choreKinds.ts', 'frontend/src/components/choreKinds.ts', 'frontend/src/components/choreKinds.test.ts', 'frontend/src/components/ChoresDrawer.tsx', 'frontend/src/components/ChoresDrawer.help.ts',
       'frontend/src/components/Dashboard.tsx', 'frontend/src/components/Dashboard.help.ts',
       'frontend/src/components/parent/today/InboxCard.tsx', 'frontend/src/components/parent/settings/ChoresEditor.tsx',
     ],
@@ -44,8 +48,8 @@ const EXEMPT = [
   /^frontend\/src\/glossary\.test\.ts$/, // this check's own test, which plants the words
 ];
 const EXEMPT_NODES = { 'backend/src/store.ts': ['MIGRATIONS'] };
-// The kids' and parents' strings: the frontend's
-const STRINGS = ['frontend/src'];
+// Where the kids' and parents' strings are written: the frontend's, and the server's that the parents' page shows
+const STRINGS = ['frontend/src', 'shared', 'backend/src'];
 
 const glossaryFile = path.join(ROOT, 'GLOSSARY.md');
 for (const p of [glossaryFile, ...CODE.map(abs)]) {
@@ -121,7 +125,7 @@ function* textsOf(rel) {
 
 for (const rel of files) {
   if (EXEMPT.some(e => e.test(rel)) || SKIP.some(s => s.test(rel))) continue;
-  const inFrontend = STRINGS.some(d => rel.startsWith(`${d}/`));
+  const onScreen = STRINGS.some(d => rel.startsWith(`${d}/`));
   for (const { line, kind, text } of textsOf(rel)) {
     texts++;
     for (const rule of rules) {
@@ -129,7 +133,7 @@ for (const rel of files) {
       for (const word of rule.english) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }
-      if (kind !== 'string' || !inFrontend) continue;
+      if (kind !== 'string' || !onScreen) continue;
       if (inScope) {
         for (const word of rule.greek) {
           for (const w of formsIn(text, word)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ «${word}»`);
