@@ -239,7 +239,7 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   assert.equal(store.helpSeen.count(), 0);
   await ok('POST', '/api/routine-runs/x/close', {}); // the kids' ✕ (no such run here: a no-op)
   await ok('POST', '/api/routine-runs/x/close'); // no body at all: the same
-  await ok('POST', '/api/routine-runs/x/close', { by: 'parent' }); // a parent's «Τέλος» (#63)
+  await ok('POST', '/api/routine-runs/x/close', { by: 'parent' }); // a parent's close from Σήμερα (#63)
   assert.deepEqual(await ok('POST', '/api/admin/validate-cron', { cron: '0 7 * * 1-5' }), { error: null }); // the forms' raw cron field (#89)
 });
 

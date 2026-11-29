@@ -186,7 +186,7 @@ test('a flow cycle names its path and says only that the action closing it start
 // A routine may hold the next step or be skipped (busy, done today): the cycle depends on it, and the message says both
 const routineStep = (kidRoutineId = 'a1'): DataConfig['flows'][number]['steps'][number] => ({ type: 'parallel', actions: [{ type: 'routine', kidRoutineId }] });
 const SKIPPED = /Αν δεν ξεκινήσει καμία ρουτίνα \(το παιδί είναι ήδη σε ρουτίνα ή την έχει τελειώσει σήμερα\)/;
-const OVER = /ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Τέλος» ξαναβγαίνει, κάθε φορά/;
+const OVER = /ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Κλείσε τη ρουτίνα» ξαναβγαίνει, κάθε φορά/;
 
 test('a flow that starts itself after its routine: starts nothing if the routine is skipped, starts over after it if not', () => {
   const [self] = configProblems(edit(d => { d.flows.push(flowOf('rr', ['rr'], [routineStep()])); }));
@@ -239,7 +239,7 @@ test('a kid\'s routine and a flow both «alarm»: two reserved ids, no duplicate
     d.flows.push({ id: 'alarm', steps: [{ type: 'alarm', props: {} }] });
   }));
   assert.deepEqual(found.map(brief), ['reserved-id /kidRoutines/2/id alarm', 'reserved-id /flows/2/id alarm']);
-  assert.match(found[0].message, /απλή ειδοποίηση/);
+  assert.match(found[0].message, /απλό ξυπνητήρι/);
 });
 
 test('colours: theme tokens, hex, CSS functions and named colours pass; typos do not', () => {
@@ -310,4 +310,25 @@ test('a warning names a reward «η ανταμοιβή», never «το δώρο�
   const [blank] = one(d => { d.rewards[0].title = ' '; });
   assert.match(blank, /^Η ανταμοιβή «park» δεν έχει τίτλο/);
   for (const message of [twice, blank]) assert.doesNotMatch(message, /δώρ/, message);
+});
+
+// #146 slice 3: the parents' warnings name a kid's routine «ρουτίνα παιδιού» (GLOSSARY.md: Kid's routine, _Avoid_
+// «ανάθεση»), the plain alarm «ξυπνητήρι» (Alarm, _Avoid_ «Ειδοποίηση») and the parent's close by its button
+// (Close, _Avoid_ «Τέλος»)
+test('the warnings say a kid\'s routine, the alarm and the close in the glossary\'s words', () => {
+  const messages = configProblems(edit(d => {
+    d.kidRoutines.push({ id: 'u3-a', userId: 'u3', routineId: 'r1' });
+    d.flows.push({ id: 'a2', steps: [{ type: 'alarm', props: {} }] }, { id: 'alarm', steps: [{ type: 'alarm', props: {} }] });
+    d.schedules.push({ id: 's9', cron: '0 9 * * *', type: 'routine', targetId: 'nothing' });
+    actions(d)[1].kidRoutineId = 'gone';
+    d.flows.push(flowOf('rr', ['rr'], [routineStep()]));
+  })).map(w => w.message);
+  const has = (re: RegExp) => assert.ok(messages.some(m => re.test(m)), `${re}\n${messages.join('\n')}`);
+  has(/^Η ρουτίνα παιδιού «u3-a» είναι για το παιδί «u3», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί\.$/);
+  has(/^Η ροή «a2» έχει το id μιας ρουτίνας παιδιού: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα τη ρουτίνα του παιδιού, η ροή δεν ξεκινά ποτέ\.$/);
+  has(/^Το πρόγραμμα «s9» \(0 9 \* \* \*\) ξεκινά το «nothing», που δεν είναι ούτε ρουτίνα παιδιού ούτε ροή/);
+  has(/^Η ροή «f1», βήμα 2, ξεκινά τη ρουτίνα παιδιού «gone», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά\.$/);
+  has(/^Η ροή «alarm» έχει το id του απλού ξυπνητηριού: ένα πρόγραμμα ή ένα push με «alarm» χτυπά το απλό ξυπνητήρι, δεν ξεκινά αυτή τη ροή\. Χρειάζεται άλλο id\.$/);
+  has(/μια ρουτίνα που έκλεισε με ✕ ή «Κλείσε τη ρουτίνα» ξαναβγαίνει, κάθε φορά\.$/);
+  for (const m of messages) assert.doesNotMatch(m, /ανάθεσ|ειδοποίησ|«Τέλος»/i, m);
 });

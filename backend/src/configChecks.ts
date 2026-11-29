@@ -47,7 +47,7 @@ const NOUN: Record<Exclude<ConfigList, 'deeds'>, [string, string]> = {
   tasks: ['η εργασία', 'εργασίες'],
   routines: ['η ρουτίνα', 'ρουτίνες'],
   routineTasks: ['η εργασία ρουτίνας', 'εργασίες ρουτινών (routineTasks)'],
-  kidRoutines: ['η ανάθεση ρουτίνας', 'αναθέσεις ρουτινών (kidRoutines)'],
+  kidRoutines: ['η ρουτίνα παιδιού', 'ρουτίνες παιδιών (kidRoutines)'],
   flows: ['η ροή', 'ροές'],
   schedules: ['το πρόγραμμα', 'προγράμματα'],
   rewards: ['η ανταμοιβή', 'ανταμοιβές'],
@@ -92,7 +92,7 @@ function duplicateIds(d: DataConfig): CheckWarning[] {
   d.flows.forEach((f, i) => {
     if (kidRoutines.has(f.id) && f.id !== 'alarm') {
       found.push(problem('duplicate-id', 'flows', i, f.id, 'id', f.id,
-        `Η ροή «${f.id}» έχει το id μιας ανάθεσης ρουτίνας: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα την ανάθεση, η ροή δεν ξεκινά ποτέ.`));
+        `Η ροή «${f.id}» έχει το id μιας ρουτίνας παιδιού: ένα πρόγραμμα ή το «Ξεκίνα τώρα» ξεκινά πάντα τη ρουτίνα του παιδιού, η ροή δεν ξεκινά ποτέ.`));
     }
   });
   return found;
@@ -109,11 +109,11 @@ function missingLinks(d: DataConfig): CheckWarning[] {
   d.kidRoutines.forEach((a, i) => {
     if (!users.has(a.userId)) {
       missing('kidRoutines', i, a.id, 'userId', a.userId,
-        `Η ανάθεση ρουτίνας «${a.id}» είναι για το παιδί «${a.userId}», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.`);
+        `Η ρουτίνα παιδιού «${a.id}» είναι για το παιδί «${a.userId}», που δεν υπάρχει: δεν τη βλέπει κανένα παιδί.`);
     }
     if (!routines.has(a.routineId)) {
       missing('kidRoutines', i, a.id, 'routineId', a.routineId,
-        `Η ανάθεση ρουτίνας «${a.id}» είναι της ρουτίνας «${a.routineId}», που δεν υπάρχει: δεν εμφανίζεται.`);
+        `Η ρουτίνα παιδιού «${a.id}» είναι της ρουτίνας «${a.routineId}», που δεν υπάρχει: δεν εμφανίζεται.`);
     }
   });
   d.routineTasks.forEach((rt, i) => {
@@ -129,7 +129,7 @@ function missingLinks(d: DataConfig): CheckWarning[] {
   d.schedules.forEach((s, i) => {
     if (s.targetId !== 'alarm' && !kidRoutines.has(s.targetId) && !flows.has(s.targetId)) {
       missing('schedules', i, s.id, 'targetId', s.targetId,
-        `Το πρόγραμμα «${s.id}» (${s.cron}) ξεκινά το «${s.targetId}», που δεν είναι ούτε ανάθεση ρουτίνας ούτε ροή: στην ώρα του δεν ξεκινά τίποτα.`);
+        `Το πρόγραμμα «${s.id}» (${s.cron}) ξεκινά το «${s.targetId}», που δεν είναι ούτε ρουτίνα παιδιού ούτε ροή: στην ώρα του δεν ξεκινά τίποτα.`);
     }
   });
   // The schema lets a flow's steps be alarms and parallel steps only (no routine step)
@@ -139,7 +139,7 @@ function missingLinks(d: DataConfig): CheckWarning[] {
     step.actions.forEach((action, k) => {
       if (action.type === 'routine' && !kidRoutines.has(action.kidRoutineId)) {
         missing('flows', i, f.id, 'steps', action.kidRoutineId,
-          `${where} ξεκινά την ανάθεση ρουτίνας «${action.kidRoutineId}», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά.`, `/${n}/actions/${k}/kidRoutineId`);
+          `${where} ξεκινά τη ρουτίνα παιδιού «${action.kidRoutineId}», που δεν υπάρχει: αυτή η ρουτίνα δεν ξεκινά.`, `/${n}/actions/${k}/kidRoutineId`);
       }
       if (action.type === 'flow' && !flows.has(action.flowId)) {
         missing('flows', i, f.id, 'steps', action.flowId,
@@ -208,7 +208,7 @@ function startsAtOnce(d: DataConfig): Map<string, Start[]> {
 // One warning per cycle, at the action that closes it. With no routine on the way the engine refuses that
 // action every time, and the message says only that. With one («rr»: her routine, then «rr» again),
 // it says both outcomes: every routine skipped, the action starts nothing; one started, the cycle starts
-// over when it closes, so a routine she leaves with ✕ (or a parent ends) comes back, every time.
+// over when it closes, so a routine she leaves with ✕ (or a parent closes) comes back, every time.
 function flowCycles(d: DataConfig): CheckWarning[] {
   const edges = startsAtOnce(d);
   const index = new Map<string, number>();
@@ -231,7 +231,7 @@ function flowCycles(d: DataConfig): CheckWarning[] {
         const nothing = self ? 'αυτή η ενέργεια δεν ξεκινά τίποτα' : 'η ενέργεια που κλείνει τον κύκλο δεν ξεκινά τίποτα';
         const message = routine
           ? `${head}, μετά από ρουτίνα. Αν δεν ξεκινήσει καμία ρουτίνα (το παιδί είναι ήδη σε ρουτίνα ή την έχει τελειώσει σήμερα), ${nothing}. `
-            + `Αν ξεκινήσει, ${self ? 'η ροή' : 'ο κύκλος'} ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Τέλος» ξαναβγαίνει, κάθε φορά.`
+            + `Αν ξεκινήσει, ${self ? 'η ροή' : 'ο κύκλος'} ξεκινά από την αρχή μόλις κλείσει η ρουτίνα: μια ρουτίνα που έκλεισε με ✕ ή «Κλείσε τη ρουτίνα» ξαναβγαίνει, κάθε φορά.`
           : `${head}: ${nothing}.`;
         found.push(problem('flow-cycle', 'flows', index.get(id)!, id, 'steps', e.flowId, message, `/${e.step}/actions/${e.action}/flowId`));
       } else if (!done.has(e.flowId)) {
@@ -250,7 +250,7 @@ function reservedIds(d: DataConfig): CheckWarning[] {
   const reserved = (list: 'kidRoutines' | 'flows', items: { id: string }[], what: string) => items.forEach((item, i) => {
     if (item.id !== 'alarm') return;
     found.push(problem('reserved-id', list, i, item.id, 'id', item.id,
-      `${capital(NOUN[list][0])} «alarm» έχει το id της απλής ειδοποίησης: ένα πρόγραμμα ή ένα push με «alarm» χτυπά την απλή ειδοποίηση, δεν ξεκινά ${what}. Χρειάζεται άλλο id.`));
+      `${capital(NOUN[list][0])} «alarm» έχει το id του απλού ξυπνητηριού: ένα πρόγραμμα ή ένα push με «alarm» χτυπά το απλό ξυπνητήρι, δεν ξεκινά ${what}. Χρειάζεται άλλο id.`));
   });
   reserved('kidRoutines', d.kidRoutines, 'αυτή τη ρουτίνα');
   reserved('flows', d.flows, 'αυτή τη ροή');
