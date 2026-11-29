@@ -231,6 +231,7 @@ test('the old lesson routes are gone, and a body naming the place `stop` is refu
 // #146 (lessons): format 3 calls the questions across pieces at a lesson's end its recall section, `recall` on an ask
 // where format 2 said `review`. A lesson made before comes in taken forward: a package on import, and a folder already
 // in the library when it loads, which is written forward once with the old lesson.json kept beside it.
+const FORMAT_2_KEY = 'review';
 const FORMAT_2 = {
   ...lesson, format: 2, id: 'test-e-3',
   script: [...lesson.script.slice(0, -1), { do: 'ask', question: { type: 'true-false', question: 'Θυμάσαι;', correctValue: true }, review: true, star: true }, { do: 'end' }],
@@ -256,7 +257,7 @@ test('a format-2 package imports, written as format 3', async () => {
   const served = (await server.inject({ method: 'GET', url: '/api/lessons/test-e-3' })).json() as Lesson;
   assert.equal(served.format, 3);
   assert.equal(served.script.filter(s => s.do === 'ask' && s.recall).length, 1);
-  assert.ok(!JSON.stringify(served).includes('"review"'));
+  assert.ok(served.script.every(s => !(FORMAT_2_KEY in s)), 'no ask says it the old way');
   const disk = JSON.parse(readFileSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json'), 'utf-8'));
   assert.deepEqual(disk, served, 'the folder holds format 3');
   assert.equal(existsSync(path.join(dir, 'lessons', 'test-e-3', 'lesson.json.pre-v3')), false, 'an import keeps nothing old');
@@ -276,8 +277,8 @@ test('a format-2 folder in the library is written forward once, the old lesson.j
   assert.equal(readFileSync(path.join(folder, 'lesson.json.pre-v3'), 'utf-8'), text, 'the old text, byte for byte');
   const disk = JSON.parse(readFileSync(path.join(folder, 'lesson.json'), 'utf-8')) as Lesson;
   assert.equal(disk.format, 3);
-  const recallStep = disk.script[disk.script.length - 2];
-  assert.equal(recallStep.do === 'ask' && recallStep.recall, true);
+  const recallScriptStep = disk.script[disk.script.length - 2];
+  assert.equal(recallScriptStep.do === 'ask' && recallScriptStep.recall, true);
   assert.equal(lessonSummaries().find(l => l.id === 'test-e-4')?.importedAt, imported, 'its import time stays');
   assert.equal(statSync(path.join(folder, 'lesson.json')).mtime.toISOString(), imported, 'and so does the file\'s');
   // Loaded again (a restart, another import): read as it is, nothing written or logged again

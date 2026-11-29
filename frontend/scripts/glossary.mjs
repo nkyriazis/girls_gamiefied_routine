@@ -85,6 +85,17 @@ export const formsIn = (text, word, given) => {
 };
 
 /**
+ * Whether a name says a use's word where it shouldn't (check-glossary.mjs, a rule's `uses`): a word of the name
+ * starts with `word`, and the name isn't one of `names` (those the word may still stand in), nor is the word right
+ * after `after` (Script step: `step` only as in scriptStep, ScriptStepResult; never a bare `step` or `steps`).
+ */
+export const nameSays = ({ word, names = [], after }, name) => {
+  if (names.includes(name)) return false;
+  const ws = words(name);
+  return ws.some((w, i) => w.startsWith(word) && !(after && ws[i - 1] === after));
+};
+
+/**
  * The words of `text` a term owns by `stem`, an explicit prefix rather than stem()'s cut ending: «επιτυχ»
  * finds «επιτυχία», «επιτυχώς», «επιτυχής» and «επιτυχημένα» alike (stem('επιτυχία') is επιτυχι, which
  * «επιτυχώς» doesn't start with), and «πετυχ» never «απέτυχε».

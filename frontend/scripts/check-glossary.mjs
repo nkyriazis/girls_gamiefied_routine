@@ -15,6 +15,11 @@
 //     the names a word may still stand in (the rest mean the other use), and what no string may hold.
 //     Strings are read wherever a screen's words are written: frontend/src, and shared and backend/src, whose
 //     messages reach the parents' page as they come (configChecks.ts's and cron.ts's warnings, the refusals).
+//     A use may be checked only in some places (`in` for the names, `stringsIn` for the strings, each a list
+//     like `scope`), and a word may stand in a name right after another (`after`: Script step's `step` only as
+//     in scriptStep, never bare). An item with `uses` is checked only that way, even one that is a word: Piece's
+//     chunk only in the lesson files (a stream's chunk elsewhere is no piece), Replay's «🔁 Ξανά» by what is
+//     written, the icon or «Ξανά» alone (the bare word «ξανά» is «Δοκίμασε ξανά»).
 // A term's place (`scope`) is a whole file, or only some parts of one where the file holds other words too
 // (`{ file, parts }`, each part a declaration, or a help anchor's tour step and the element placed with it): the
 // home screen's 🌟 button and its step are the achievement's, the rest of the home screen and its tour are not.
@@ -24,13 +29,24 @@
 // problems'), which is why the Greek words are checked in the term's own files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { codeTexts, cssNames, formsIn, parseGlossary, stemIn, words } from './glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, stemIn, nameSays } from './glossary.mjs';
 
 // Paths are the repo's (frontend/src/…); in the dev container the frontend is /app and the repo's other
 // folders are mounted beside it (docker-compose.dev.yml), so frontend/ is this script's parent wherever it runs
 const FRONTEND = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(FRONTEND, '..');
 const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice('frontend/'.length)) : path.join(ROOT, rel));
+
+// The lesson files (#146 slice 5): where a lesson's names are declared (the owl's tour steps in
+// LessonPlayer.help.ts are no script steps, so it is not here), and where its words are written
+const LESSON_NAMES = [
+  'shared/lessons.ts', 'backend/src/lessons.ts', 'frontend/src/components/LessonPlayer.tsx', 'backend/lesson.schema.json',
+  { file: 'backend/src/bodies.ts', parts: ['scriptStepBody'] }, 'backend/test/lessons.test.ts',
+];
+const LESSON_WORDS = [
+  'shared/lessons.ts', 'backend/src/lessons.ts', 'frontend/src/components/LessonPlayer.tsx', 'frontend/src/components/LessonPlayer.help.ts',
+  'frontend/src/components/parent/settings/LessonsEditor.tsx',
+];
 
 const ENFORCED = [
   {
@@ -200,14 +216,49 @@ const ENFORCED = [
     owns: [{ word: 'κατηγορία', stem: 'κατηγορ' }],
     avoidStems: { 'μάθημα': { stem: 'μαθημ', except: 'μαθηματικ' } },
   },
+  // Lessons (#146 slice 5). The lesson files (LESSON_FILES, below): where a lesson's names are declared and its
+  // words written. Lesson's package and Piece's chunk are checked in their names only (the zip is a package:
+  // the import's strings may say so, and a stream's chunk elsewhere is no piece).
+  { term: 'Lesson', scope: [], owns: [], uses: { 'package (that is how it travels)': { word: 'package', in: LESSON_NAMES, strings: [] } } },
+  { term: 'Piece', scope: [], owns: [], uses: { chunk: { word: 'chunk', in: LESSON_NAMES, strings: [] } } },
+  {
+    term: 'Script step',
+    // A name with the word step says script step there (ScriptStep, playScriptStep, scriptSteps): a lesson's
+    // place is `at`, its index. The owl's tour steps (LessonPlayer.help.ts) are not in LESSON_NAMES. No string
+    // anywhere holds the old routes or the old log entry, so an old caller can't be written again.
+    scope: [], owns: [],
+    uses: {
+      'step (bare)': {
+        word: 'step', after: 'script', in: LESSON_NAMES,
+        strings: [/\/api\/lessons\/[^/]+\/(step|restart)\b/, /^\/(step|restart)$/, /\bLESSON_RESTARTED\b/],
+      },
+    },
+  },
+  // Path: no word to avoid; its names (LessonPath, pathOf) and UI words are the parents' «Με βοήθεια για ΔΕΠΥ».
+  { term: 'Path', scope: [], owns: [] },
+  // Recall section: review in all the code (lesson.schema.json too), «Επανάληψη» where a lesson's words are
+  { term: 'Recall section', scope: LESSON_WORDS, owns: [] },
+  {
+    term: 'Replay',
+    // «🔁 Ξανά» is the retry's card: in the lesson files no string holds 🔁 or is «Ξανά» alone
+    scope: LESSON_WORDS, owns: [],
+    uses: { '🔁 Ξανά': { strings: [/🔁/u, /^\s*Ξανά\s*$/u], stringsIn: LESSON_WORDS } },
+  },
+  {
+    term: 'Revision item',
+    // «Επανάληψη» is the revision item's card and its owl bubble, and nothing else's on any screen
+    scope: ['frontend/src/components/UserExercises.tsx', 'frontend/src/components/ExercisesDrawer.help.ts'],
+    owns: [{ word: 'επανάληψη', stem: 'επαναληψ' }],
+  },
 ];
 
 // Where the code is, and what may name the old words: the migrations that rename them
 const CODE = ['frontend/src', 'shared', 'backend/src', 'backend/test'];
-const DATA = ['backend/data.schema.json', 'backend/exercises.schema.json', 'backend/state.schema.json', 'backend/data.example.json', 'backend/exercises.example.json'];
+const DATA = ['backend/data.schema.json', 'backend/exercises.schema.json', 'backend/state.schema.json', 'backend/data.example.json', 'backend/exercises.example.json',
+  'backend/lesson.schema.json'];
 const EXEMPT = [
   /^backend\/src\/configMigrations\.ts$/, /^backend\/test\/dataMigrations\.test\.ts$/, /^backend\/test\/fixtures\//,
-  /^backend\/src\/stateMigrations\.ts$/,
+  /^backend\/src\/stateMigrations\.ts$/, /^shared\/lessonMigrations\.ts$/,
   /^backend\/src\/migrate\.ts$/, // the legacy state.json import
   /^frontend\/src\/glossary\.test\.ts$/, // this check's own test, which plants the words
 ];
@@ -215,7 +266,8 @@ const EXEMPT = [
 const EXEMPT_NODES = {
   'backend/src/store.ts': ['MIGRATIONS'],
   'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE', 'beforeRuns', 'OLD_RUNS', 'OLD_FLOW_RUN',
-    'beforeGames', 'OLD_GAMES'],
+    'beforeGames', 'OLD_GAMES', 'beforeLessons', 'OLD_LESSONS'],
+  'backend/test/lessons.test.ts': ['OLD_LESSON_ROUTES', 'FORMAT_2', 'FORMAT_2_KEY'],
   'backend/test/migrate.test.ts': ['legacyState', 'legacyRecords', 'logLines', 'legacyGames'],
   'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore', 'beforeRoutines', 'beforeGames'],
   'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES', 'OLD_RUN_ROUTES', 'OLD_GAME_ROUTES'],
@@ -224,6 +276,14 @@ const EXEMPT_NODES = {
 const STRINGS = ['frontend/src', 'shared', 'backend/src'];
 
 const glossaryFile = path.join(ROOT, 'GLOSSARY.md');
+// A list of places (a whole file, or { file, parts }) as a map: file → its parts, or null for the whole file
+const placesOf = list => new Map(list.map(p => (typeof p === 'string' ? [p, null] : [p.file, p.parts])));
+// Whether a text (in `rel`, inside `part`) is in a map of places; no map: everywhere
+const inPlaces = (places, rel, part) => {
+  if (!places) return true;
+  const parts = places.get(rel);
+  return parts === null || (parts !== undefined && part !== undefined && parts.includes(part));
+};
 for (const p of [glossaryFile, ...CODE.map(abs)]) {
   if (!fs.existsSync(p)) {
     console.error(`check-glossary: ${p} is not here. In the dev stack, recreate the frontend container so it mounts it ` +
@@ -241,6 +301,7 @@ const rules = ENFORCED.map(rule => {
     return null;
   }
   for (const a of entry.avoid.filter(a => !a.checkable && !rule.uses?.[a.word])) problems.push(`${rule.term}: say how to check «${a.word}» (it is not a word: give it \`uses\`)`);
+  for (const use of Object.keys(rule.uses ?? {})) if (!entry.avoid.some(a => a.word === use)) problems.push(`${rule.term}: \`uses\` names «${use}», which is not one of its _Avoid_ items`);
   for (const [word, given] of Object.entries(rule.avoidStems ?? {})) {
     // A stem, or { stem, except } (glossary.mjs, formsIn)
     const s = typeof given === 'string' ? given : given.stem;
@@ -252,13 +313,20 @@ const rules = ENFORCED.map(rule => {
     if (!formsIn(entry.text, w.word).length) problems.push(`${rule.term}: its entry doesn't name «${w.word}», which ENFORCED says it owns`);
     if (!stemIn(w.word, w.stem).length) problems.push(`${rule.term}: «${w.word}» doesn't start with its stem «${w.stem}»`);
   }
-  const scope = new Map(rule.scope.map(p => (typeof p === 'string' ? [p, null] : [p.file, p.parts])));
-  for (const f of scope.keys()) if (!fs.existsSync(abs(f))) problems.push(`${rule.term}: ${f} is in its scope but not here`);
+  const scope = placesOf(rule.scope);
+  const uses = Object.fromEntries(Object.entries(rule.uses ?? {}).map(([use, u]) => [use, {
+    ...u, in: u.in && placesOf(u.in), stringsIn: u.stringsIn && placesOf(u.stringsIn),
+  }]));
+  const places = [scope, ...Object.values(uses).flatMap(u => [u.in, u.stringsIn].filter(Boolean))];
+  for (const f of new Set(places.flatMap(m => [...m.keys()]))) if (!fs.existsSync(abs(f))) problems.push(`${rule.term}: ${f} is in its scope but not here`);
   return {
     ...rule,
     scope, // file → its parts, or null for the whole file
-    english: entry.avoid.filter(a => a.checkable && !a.greek).map(a => a.word),
-    greek: entry.avoid.filter(a => a.checkable && a.greek).map(a => a.word),
+    uses,
+    places, // every map of places it names, for the parts a file is cut into
+    // An item with `uses` is checked only the way its use says
+    english: entry.avoid.filter(a => a.checkable && !a.greek && !rule.uses?.[a.word]).map(a => a.word),
+    greek: entry.avoid.filter(a => a.checkable && a.greek && !rule.uses?.[a.word]).map(a => a.word),
   };
 }).filter(Boolean);
 
@@ -275,7 +343,7 @@ const SKIP = [/^frontend\/src\/help\/voice\//];
 
 let texts = 0;
 // The parts of a file some term's scope names, and those seen in it (a part gone from the file is a problem)
-const partsIn = rel => [...new Set(rules.flatMap(r => r.scope.get(rel) ?? []))];
+const partsIn = rel => [...new Set(rules.flatMap(r => r.places.flatMap(m => m.get(rel) ?? [])))];
 // Each text: where it is, what it is (an identifier, a key or a string), its text, and the part it is in
 function* textsOf(rel) {
   const src = fs.readFileSync(abs(rel), 'utf8');
@@ -322,13 +390,15 @@ for (const rel of files) {
       for (const word of rule.english) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }
-      for (const [use, u] of Object.entries(rule.uses ?? {})) {
-        for (const name of namesOf(kind, text)) {
-          if (words(name).some(w => w.startsWith(u.word)) && !u.names.includes(name)) {
-            problems.push(`${rel}:${line} ${kind} name «${name}» says ${u.word}: ${rule.term}, _Avoid_ ${use} (the household kind's own names are listed in check-glossary.mjs)`);
+      for (const [use, u] of Object.entries(rule.uses)) {
+        if (u.word && inPlaces(u.in, rel, part)) {
+          for (const name of namesOf(kind, text)) {
+            if (nameSays(u, name)) {
+              problems.push(`${rel}:${line} ${kind} name «${name}» says ${u.word}: ${rule.term}, _Avoid_ ${use} (${u.after ? `say ${u.after} ${u.word}` : 'the names it may stand in are listed in check-glossary.mjs'})`);
+            }
           }
         }
-        if (kind !== 'string') continue;
+        if (kind !== 'string' || !inPlaces(u.stringsIn, rel, part)) continue;
         for (const re of u.strings) {
           if (re.test(text)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${text.match(re)[0]}»: ${rule.term}, _Avoid_ ${use}`);
         }
