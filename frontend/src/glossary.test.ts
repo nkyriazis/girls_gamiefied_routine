@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-expect-error: a plain .mjs script, without types
-import { codeTexts, cssNames, formsIn, parseGlossary, stem, stemIn, nameSays, words } from '../scripts/glossary.mjs';
+import { codeTexts, cssNames, formsIn, parseGlossary, parseSmallWords, smallWordIn, stem, stemIn, nameSays, words } from '../scripts/glossary.mjs';
 
 // check-glossary (#146) reads GLOSSARY.md and cuts the code into words: what it reads, and how.
 
@@ -175,4 +175,20 @@ test('the lessons\' terms (#146 slice 5): step only right after script, a use fo
   // Revision item owns every form of «επανάληψη»; «Επαναληπτικό μάθημα» (a language book's lesson) is not one
   assert.deepEqual(stemIn('Επανάληψη, οι επαναλήψεις', 'επαναληψ'), ['επαναληψη', 'επαναληψεις']);
   assert.deepEqual(stemIn('Επαναληπτικό μάθημα', 'επαναληψ'), []);
+});
+
+test('the small words (#146 slice 6): the table read row by row, «a/b» as two items, an abbreviation as written', () => {
+  const rows = parseSmallWords(readFileSync(new URL('../../GLOSSARY.md', import.meta.url), 'utf-8'));
+  const row = (meaning: string) => rows.find((r: { meaning: string }) => r.meaning === meaning);
+  assert.deepEqual(row('wrong try'), { meaning: 'wrong try', say: ['Δοκίμασε ξανά!'], avoid: ['Προσπάθησε ξανά!'] });
+  assert.deepEqual(row('check an answer').say, ['Έλεγχος ✓']);
+  assert.deepEqual(row('waiting for a parent').avoid, ['Αναμονή επιβεβαίωσης', 'Αναμονή έγκρισης']);
+  assert.deepEqual(row("a kid's picture").avoid, ['φωτογραφία', 'εικονίδιο']);
+  // «κεφ.» with its dot, never inside «κεφάλαιο»; a word in its other forms («την Έξοδο»)
+  assert.deepEqual(smallWordIn(' · κεφ. 8', 'κεφ.'), ['κεφ.']);
+  assert.deepEqual(smallWordIn('κεφάλαιο 8', 'κεφ.'), []);
+  assert.deepEqual(smallWordIn('Με την Έξοδο σταματάει', 'Έξοδος'), ['εξοδο']);
+  // «γονέας» by its own forms: «Γονείς» is γονιός's plural too
+  assert.deepEqual(smallWordIn('ο γονέας, του γονέα', 'γονέας', 'γονεα'), ['γονεας', 'γονεα']);
+  assert.deepEqual(smallWordIn('Γονείς', 'γονέας', 'γονεα'), []);
 });

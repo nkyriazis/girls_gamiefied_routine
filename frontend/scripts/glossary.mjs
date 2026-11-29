@@ -38,6 +38,38 @@ export function parseGlossary(md) {
 }
 
 /**
+ * The small words (#146 slice 6): the table «Words on the kids' screens», one row per meaning, each with what to
+ * say and what to avoid, as the «»-quoted items of its cells. «Αναμονή επιβεβαίωσης/έγκρισης» is two items,
+ * «Αναμονή επιβεβαίωσης» and «Αναμονή έγκρισης»; a note after an item («Κλείσιμο» (the ✕'s word)) is left out.
+ */
+export function parseSmallWords(md) {
+  const at = md.indexOf("## Words on the kids' screens");
+  if (at < 0) return [];
+  const rows = [];
+  for (const line of md.slice(at).split('\n').slice(1)) {
+    if (line.startsWith('#')) break;
+    const cells = line.split('|').slice(1, -1).map(c => c.trim());
+    if (cells.length !== 3 || cells[0] === 'Meaning' || /^-+$/.test(cells[0])) continue;
+    const quoted = cell => [...cell.matchAll(/«([^»]+)»/g)].flatMap(([, q]) => {
+      const m = q.match(/^(.*?)(\S+)\/(\S+)$/u);
+      return m ? [m[1] + m[2], m[1] + m[3]] : [q];
+    });
+    rows.push({ meaning: cells[0], say: quoted(cells[1]), avoid: quoted(cells[2]) });
+  }
+  return rows;
+}
+
+/**
+ * Where `text` says a small word to avoid: a word or a phrase in any of its forms (formsIn), or, for an
+ * abbreviation («κεφ.»), as written, dot and all, and not inside a longer word.
+ */
+export const smallWordIn = (text, word, given) => {
+  if (!word.endsWith('.')) return formsIn(text, word, given);
+  const re = new RegExp(`(?<!\\p{L})${fold(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'gu');
+  return fold(text).match(re) ?? [];
+};
+
+/**
  * The words of an identifier, a key or a text, folded: `achievementsOpen` → achievements, open;
  * `.bonus-fab` → bonus, fab; `home.bonus` → home, bonus; «Έξτρα δραστηριότητες» → εξτρα, δραστηριοτητες.
  */
