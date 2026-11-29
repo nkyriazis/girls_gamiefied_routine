@@ -50,7 +50,7 @@ const NOUN: Record<Exclude<ConfigList, 'deeds'>, [string, string]> = {
   routineAssignments: ['η ανάθεση ρουτίνας', 'αναθέσεις ρουτινών (routineAssignments)'],
   flows: ['η ροή', 'ροές'],
   schedules: ['το πρόγραμμα', 'προγράμματα'],
-  rewards: ['το δώρο', 'δώρα'],
+  rewards: ['η ανταμοιβή', 'ανταμοιβές'],
 };
 
 type Item = { id: string; name?: string; title?: string; kind?: Deed['kind'] };

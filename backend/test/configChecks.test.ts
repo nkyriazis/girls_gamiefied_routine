@@ -300,3 +300,14 @@ test('a data.json on disk with them loads (no error) and lists every one', async
   assert.equal(config().users.length, 4);
   assert.deepEqual(await warnings(), BAD);
 });
+
+// #146 (store): a reward is «ανταμοιβή» on the parents' page (Ρυθμίσεις → Ανταμοιβές), and «δώρο» is a gift of
+// stars (GLOSSARY.md: Reward, Gift), so a warning about a reward never calls it a gift.
+test('a warning names a reward «η ανταμοιβή», never «το δώρο»', () => {
+  const one = (change: (d: DataConfig) => void) => configProblems(edit(change)).map(w => w.message);
+  const [twice] = one(d => { d.rewards[1].id = 'park'; });
+  assert.match(twice, /^Δύο ανταμοιβές έχουν το id «park»/);
+  const [blank] = one(d => { d.rewards[0].title = ' '; });
+  assert.match(blank, /^Η ανταμοιβή «park» δεν έχει τίτλο/);
+  for (const message of [twice, blank]) assert.doesNotMatch(message, /δώρ/, message);
+});
