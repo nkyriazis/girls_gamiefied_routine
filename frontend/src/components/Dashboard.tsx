@@ -18,7 +18,7 @@ import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
 import { openCount } from './deedKinds';
 import { help } from '../help/anchors';
-import { sound } from '../sound/sfx';
+import { sound, soundAllowed } from '../sound/sfx';
 import { HelpCover, HelpScreen } from '../help/HelpProvider';
 import { homeTour, routineTour } from './Dashboard.help';
 
@@ -75,7 +75,15 @@ export const Dashboard: React.FC = () => {
   // Daily Exercises Drawer State
   const [dailyExercisesOpen, setDailyExercisesOpen] = useState(false);
 
-  const [hasInteracted, setHasInteracted] = useState(false);
+  // The start overlay («Πάτα για να ξεκινήσουμε!») is the touch a page needs before it may make sound. Where
+  // the browser lets it sound at once (the kiosk's autoplay flag) there is none, so a page that reloaded
+  // itself for a new build (#147) is back as it was; null while the browser is asked
+  const [hasInteracted, setHasInteracted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void soundAllowed().then(allowed => { if (live) setHasInteracted(prev => prev || allowed); });
+    return () => { live = false; };
+  }, []);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
 
   // Each side button's badge: its kind's deeds still open (deedKinds.ts)
@@ -205,8 +213,9 @@ export const Dashboard: React.FC = () => {
   return (
     <HelpScreen tour={tour}>
     <div className="dashboard">
-      {!hasInteracted && (
-        <div className="interaction-overlay" {...sound('open')} onClick={() => setHasInteracted(true)}>
+      {/* While the browser is asked (null) the overlay is there but unseen, so a tap can't reach the screen under it */}
+      {hasInteracted !== true && (
+        <div className={`interaction-overlay${hasInteracted === null ? ' asking' : ''}`} {...sound('open')} onClick={() => setHasInteracted(true)}>
           <div className="start-btn">Πάτα για να ξεκινήσουμε!</div>
         </div>
       )}
@@ -575,6 +584,11 @@ export const Dashboard: React.FC = () => {
           justify-content: center;
           backdrop-filter: blur(5px);
           cursor: pointer;
+        }
+
+        .interaction-overlay.asking {
+          opacity: 0;
+          backdrop-filter: none;
         }
 
         /* Whole and centred on any screen: a phone (390 px) as well as the kiosk */
