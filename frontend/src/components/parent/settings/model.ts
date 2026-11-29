@@ -1,6 +1,7 @@
-import type { ConfigUser, DataConfig, Forgiveness, IconValue, ProblemReading, Schedule, User } from '@shared/types';
+import type { ChoreKind, ConfigUser, DataConfig, Forgiveness, IconValue, ProblemReading, Schedule, User } from '@shared/types';
 import { themeColor } from '../../../../../shared/themeColours.ts'; // relative, so node --test runs it too
 import { CURRICULUM, hasCurriculum, paceAt, placeLabel, type Subject } from '../../../../../shared/curriculum.ts';
+import { capital, KIND_NOUNS } from '../../../../../shared/choreKinds.ts';
 
 // Pure helpers for the config forms.
 
@@ -49,13 +50,14 @@ export function toggleKid(value: string[] | undefined, id: string, users: { id: 
     return next.length ? next : undefined;
 }
 
-// While the value names ids that are no kid, the line that says so, for one or several (#121).
-export function missingKidsHint(value: string[] | undefined, users: { id: string }[]): string | null {
+// While the value names ids that are no kid, the line that says so, for one or several (#121), naming the item by
+// its kind (#146: an achievement is no «δουλειά»).
+export function missingKidsHint(value: string[] | undefined, users: { id: string }[], kind: ChoreKind = 'chore'): string | null {
     const missing = (value ?? []).filter(x => !users.some(u => u.id === x));
     if (!missing.length) return null;
     const also = missing.length < (value ?? []).length ? 'και ' : '';
     const names = missing.map(x => `«${x}»`).join(', ');
-    return `Η δουλειά είναι ${also}για ${names}, που δεν ${missing.length === 1 ? 'υπάρχει' : 'υπάρχουν'}. Πάτα ένα παιδί, ή «Για όλα».`;
+    return `${capital(KIND_NOUNS[kind].the)} είναι ${also}για ${names}, που δεν ${missing.length === 1 ? 'υπάρχει' : 'υπάρχουν'}. Πάτα ένα παιδί, ή «Για όλα».`;
 }
 
 // The kids (#36). A class picks the daily exercises; Δημοτικό, Α΄ = 1 … ΣΤ΄ = 6.

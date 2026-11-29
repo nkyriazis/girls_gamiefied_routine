@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { AppState, ConfigWarning, CronWarning } from '@shared/types';
 import { useSearchParams } from 'react-router-dom';
 import { useGame } from '../../context/GameContext';
+import { choreNamed } from '../choreKinds';
 import { FeedbackProvider } from './feedback';
 import { HistoryView } from './history/HistoryView';
 import { targetsOf } from './settings/model';
@@ -73,7 +74,7 @@ function WarningsBanner({ warnings, openSettings, openJson }: {
     const { config, users } = useGame();
     const targets = targetsOf(config, users);
     const cronName = (w: CronWarning) => {
-        if (w.kind === 'chore') return `Η δουλειά «${config.chores?.find(c => c.id === w.id)?.title ?? w.id}» δεν θα εμφανίζεται`;
+        if (w.kind === 'chore') return `${choreNamed(config.chores?.find(c => c.id === w.id) ?? { title: w.id })} δεν θα εμφανίζεται`;
         const targetId = config.schedules.find(s => s.id === w.id)?.targetId;
         return `Το πρόγραμμα «${targets.find(t => t.id === targetId)?.label ?? targetId ?? w.id}» δεν θα ξεκινά`;
     };
