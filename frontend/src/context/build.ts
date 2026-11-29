@@ -68,17 +68,17 @@ export async function fetchServed(): Promise<string | undefined> {
 export type Reason = 'release' | 'crash';
 const KEYS: Record<Reason, string> = { release: 'reloaded-for-build', crash: 'crash-reloaded-for-build' };
 export type Memory = Pick<Storage, 'getItem' | 'setItem'>;
-const session = (): Memory | null => {
+const tabMemory = (): Memory | null => {
     try { return sessionStorage; } catch { return null; }
 };
 
 /** The build this tab last reloaded for, for that reason (sessionStorage outlives the reload, per tab) */
-export function reloadedFor(reason: Reason, memory: Memory | null = session()): string | null {
+export function reloadedFor(reason: Reason, memory: Memory | null = tabMemory()): string | null {
     try { return memory?.getItem(KEYS[reason]) ?? null; } catch { return null; }
 }
 
 /** Remembers a reload for that build and reason: false when this tab can't */
-export function remember(reason: Reason, build: string, memory: Memory | null = session()): boolean {
+export function remember(reason: Reason, build: string, memory: Memory | null = tabMemory()): boolean {
     try {
         memory?.setItem(KEYS[reason], build);
         return reloadedFor(reason, memory) === build;

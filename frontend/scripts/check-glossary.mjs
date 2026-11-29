@@ -43,6 +43,11 @@ const LESSON_NAMES = [
   'shared/lessons.ts', 'backend/src/lessons.ts', 'frontend/src/components/LessonPlayer.tsx', 'backend/lesson.schema.json',
   { file: 'backend/src/bodies.ts', parts: ['scriptStepBody'] }, 'backend/test/lessons.test.ts',
 ];
+const GAME_NAMES = [
+  'shared/types.ts', 'shared/groupGame.ts', 'backend/src/db.ts', 'backend/src/store.ts', 'backend/src/server.ts', 'backend/src/bodies.ts',
+  'frontend/src/api.ts', 'frontend/src/context/GameProvider.tsx', 'frontend/src/components/Dashboard.tsx',
+  'frontend/src/components/GroupGameScreen.tsx', 'frontend/src/components/GroupGameSetup.tsx', 'backend/test/groupGame.test.ts',
+];
 const LESSON_WORDS = [
   'shared/lessons.ts', 'backend/src/lessons.ts', 'frontend/src/components/LessonPlayer.tsx', 'frontend/src/components/LessonPlayer.help.ts',
   'frontend/src/components/parent/settings/LessonsEditor.tsx',
@@ -199,7 +204,9 @@ const ENFORCED = [
   },
   // The group game (#146 slice 4). Its English words (exercise session, school exercises, and `session` bare: the
   // code's session, sessionId, currentSession said the old name) are checked in all the code, as every term's are.
-  { term: 'Group game', scope: [], owns: [] },
+  // `session` is checked where the group game lives: elsewhere the word is the browser's (sessionStorage, #147's
+  // per-tab memory), which is no group game
+  { term: 'Group game', scope: [], owns: [], uses: { session: { word: 'session', in: GAME_NAMES, strings: [] } } },
   {
     term: 'Category',
     // «μάθημα» is the lesson's word: never a category's. Where categories are named: the game's setup and screen
