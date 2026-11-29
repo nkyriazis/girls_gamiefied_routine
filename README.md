@@ -53,7 +53,8 @@ and first in every image build.
    Checks first; if one fails, nothing is built. The images are multi-arch, tagged `:latest` and
    `:sha-<first 7 of the commit>`, so an older build can be pulled back by its commit.
 3. On the Pi, in its checkout: `./deploy-rpi.sh`. It backs up the data, pulls the code and the images
-   (`docker-compose.release.yml`) and restarts.
+   (`docker-compose.release.yml`) and restarts. The kiosks and the parents' phones then reload themselves into the
+   new release (#147); only the release that brought that needs one reload by hand.
 
 Backups: the backend backs up the database, the config and the uploads every day. Until `BACKUP_DIR` in `.env` points
 at a USB disk or a NAS they stay on the SD card. [BACKUP.md](BACKUP.md) says how to set the destination and restore.
