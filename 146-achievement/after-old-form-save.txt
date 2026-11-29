@@ -1,0 +1,9 @@
+# The save an old parents' page's «Δουλειές & έξτρα» form sends after «Νέα δουλειά» (master useConfigPatch: { ...config, chores: [...] }), against this branch's backend
+$ POST /api/admin/data?version=e55b830fefba&source=form  (body: the live v2 config + chores: [one new item])
+{"error":"Validation failed","errors":[{"instancePath":"","schemaPath":"#/additionalProperties","keyword":"additionalProperties","params":{"additionalProperty":"chores"},"message":"must NOT have additional properties"}]}
+HTTP 400
+
+$ cmp backend/data.json <copy taken before>
+identical: nothing written
+$ GET /api/debug/logs | CONFIG_SAVED since
+CONFIG_MIGRATED, TRANSFER_CANCELLED, TRANSFER_REQUEST, HELP_RESET, DEED_REJECTED

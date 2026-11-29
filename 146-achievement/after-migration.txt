@@ -1,0 +1,91 @@
+# The dev stack's backend restarted on this branch (the dev data.json was v1, the dev database at user_version 11).
+
+$ docker compose logs backend | grep -i migrat
+[ACTION:CONFIG_MIGRATED] {"file":"data.json","from":1,"to":2,"keptAs":"data.json.pre-v2-2026-11-29_113403"}
+Migrated data.json from format v1 to v2; the old file is kept as data.json.pre-v2-2026-11-29_113403
+
+$ ls -la backend/data.json backend/data.json.pre-v2-2026-11-29_113403
+-rw-r--r-- 1 kyriazis kyriazis 8865 Nov 29 11:34 backend/data.json
+-rw-r--r-- 1 kyriazis kyriazis 8856 Nov 29 11:34 backend/data.json.pre-v2-2026-11-29_113403
+
+$ cmp backend/data.json.pre-v2-2026-11-29_113403 <the dev data.json as it was before the start, copied aside>
+identical, byte for byte
+
+$ diff <(jq -S . the old file) <(jq -S . backend/data.json)   # what the migration changed
+2c2
+<   "chores": [
+---
+>   "deeds": [
+5d4
+<       "category": "chore",
+12a12
+>       "kind": "chore",
+17d16
+<       "category": "chore",
+24a24
+>       "kind": "chore",
+29d28
+<       "category": "chore",
+40a40
+>       "kind": "chore",
+45d44
+<       "category": "chore",
+55a55
+>       "kind": "chore",
+60d59
+<       "category": "chore",
+67a67
+>       "kind": "chore",
+72d71
+<       "category": "bonus",
+79a79
+>       "kind": "achievement",
+84d83
+<       "category": "bonus",
+91a91
+>       "kind": "achievement",
+96d95
+<       "category": "bonus",
+103a103
+>       "kind": "achievement",
+108d107
+<       "category": "bonus",
+115a115
+>       "kind": "achievement",
+334a335
+>   "schemaVersion": 2,
+
+$ head -4 backend/data.json
+{
+  "schemaVersion": 2,
+  "deeds": [
+    {
+
+# The database, before (a copy taken before the start) and after (the live file):
+$ node dbcount.js <copy of routine.db before>
+user_version 11
+tables chore_instances, chore_instances_status, sqlite_autoindex_chore_instances_1
+chore_instances rows 104 | columns id,choreId,status,availableAt,expiresAt,claimedBy,claimedAt,attemptedAt,confirmedAt,rejectedAt,starsAwarded
+every row, every column, by rowid (the id column read as the deed's id): sha256 652e8686adb975fd
+by status: available 2, expired 102
+log types: CHORE_ATTEMPTED 10, CHORE_AVAILABLE 780, CHORE_CLAIMED 10, CHORE_CLEANUP 300, CHORE_CONFIRMED 7, CHORE_CRON_ERROR 6, CHORE_EXPIRED 773, CHORE_REJECTED 14
+log details naming choreId: 1600 | deedId: 0
+
+$ node dbcount.js backend/routine.db
+user_version 12
+tables deed_instances, deed_instances_status, sqlite_autoindex_deed_instances_1
+deed_instances rows 104 | columns id,deedId,status,availableAt,expiresAt,claimedBy,claimedAt,attemptedAt,confirmedAt,rejectedAt,starsAwarded
+every row, every column, by rowid (the id column read as the deed's id): sha256 652e8686adb975fd
+by status: available 2, expired 102
+log types: DEED_ATTEMPTED 10, DEED_AVAILABLE 780, DEED_CLAIMED 10, DEED_CLEANUP 300, DEED_CONFIRMED 7, DEED_CRON_ERROR 6, DEED_EXPIRED 773, DEED_REJECTED 14
+log details naming choreId: 0 | deedId: 1600
+
+$ curl -s localhost:5173/api/debug/logs | the newest CONFIG_MIGRATED and DEED_* entries
+{"id": "3081fd40-ed8a-4098-b2a8-f07e12e41f98", "timestamp": "2026-11-29T09:34:03.087Z", "type": "CONFIG_MIGRATED", "details": {"file": "data.json", "from": 1, "to": 2, "keptAs": "data.json.pre-v2-2026-11-29_113403"}}
+{"id": "383ef38b-8ab8-40fa-8ec5-b35c206ee3b2", "timestamp": "2026-11-29T09:07:00.053Z", "type": "DEED_CRON_ERROR", "details": {"deedId": "bonus-helped-friend", "cron": "0 25 * * 1-5", "error": "Constraint error, got value 25 expected range 0-23"}}
+{"id": "da1f49ec-cfd5-4475-b44e-f0a552d26f27", "timestamp": "2026-11-29T09:06:29.064Z", "type": "DEED_REJECTED", "details": {"instanceId": "c4073000-0000-4000-8000-795943172833", "deedId": "bonus-good-behavior", "userId": "u2"}}
+CHORE_* entries in the newest 200 : 0
+
+$ curl -s localhost:5173/api/admin/state | keys and the first deed
+['userStars', 'routineExecutions', 'taskExecutions', 'spendings', 'starTransfers', 'deedInstances', 'exerciseSessions', 'exerciseAssignments']
+{"id": "9586c81d-f8d4-4b9b-9e5e-3438d60a74d4", "deedId": "chore-evening-test", "status": "expired", "availableAt": "2026-11-25T15:41:00.054Z", "expiresAt": "2026-11-25T16:41:00.054Z"}

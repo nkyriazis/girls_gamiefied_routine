@@ -1,0 +1,19 @@
+$ git diff (the slips planted for this run, then taken back)
+-  claimDeed: (instanceId: string, userId: string) => post<DeedInstance>(`/deeds/${instanceId}/claim`, { userId }, 'Failed to claim deed'),
++  claimDeed: (instanceId: string, userId: string) => post<DeedInstance>(`/chores/${instanceId}/claim`, { userId }, 'Failed to claim deed'),
++  const choreInstancesOpen = 0;
++        .chore-card { color: red; }
+-        const options = { done: isNew ? 'Προστέθηκε' : 'Αποθηκεύτηκε', version, ...(isNew ? { stale: ADD_STALE } : {}) };
++        const options = { done: isNew ? 'Προστέθηκε επιτυχώς' : 'Αποθηκεύτηκε', version, ...(isNew ? { stale: ADD_STALE } : {}) };
++
++.bonus-glow { --bonus-shine: 1px; }
+
+$ node scripts/check-glossary.mjs
+check-glossary: 6 problem(s)
+  frontend/src/api.ts:106 «/chores/» says «/chores/»: Deed, _Avoid_ chore (for both kinds)
+  frontend/src/components/Dashboard.tsx:83 identifier name «choreInstancesOpen» says chore: Deed, _Avoid_ chore (for both kinds) (the household kind's own names are listed in check-glossary.mjs)
+  frontend/src/components/Dashboard.tsx:536 string name «chore-card» says chore: Deed, _Avoid_ chore (for both kinds) (the household kind's own names are listed in check-glossary.mjs)
+  frontend/src/components/parent/settings/CollectionEditor.tsx:80 «Προστέθηκε επιτυχώς» says «επιτυχως», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+  frontend/src/styles/global.css:50 selector «.bonus-glow» says «bonus»: Achievement, _Avoid_ bonus
+  frontend/src/styles/global.css:50 property «--bonus-shine» says «bonus»: Achievement, _Avoid_ bonus
+exit 1

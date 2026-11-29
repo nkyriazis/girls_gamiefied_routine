@@ -1,0 +1,30 @@
+$ git diff (the slips planted for this run, then taken back)
+-    { el: 'home.chores', title: 'Δουλειές', text: 'Δουλειές του σπιτιού. Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.', side: 'left',
+-    { el: 'home.achievements', title: 'Επιτυχίες', text: 'Επιτυχίες στο σχολείο και έξω. Πατάς «Το πέτυχα!», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.', side: 'l
++    { el: 'home.chores', title: 'Επιτυχία!', text: 'Δουλειές του σπιτιού. Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.', side: 'left'
++    { el: 'home.achievements', title: 'Έξτρα', text: 'Επιτυχίες στο σχολείο και έξω. Πατάς «Το πέτυχα!», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.', side: 'left'
+-              className="clock-container"
++              className="clock-container" title="Συνδέθηκε επιτυχώς"
+-            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveTransfer(t.id), 'Η μεταφορά εγκρίθηκε')}>Έγκριση</button>
++            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveTransfer(t.id), 'Επιτυχία!')}>Έγκριση</button>
+
+$ node scripts/check-glossary.mjs   # before this round: Dashboard.tsx, Dashboard.help.ts and InboxCard.tsx in scope whole
+check-glossary: 1 problem(s)
+  frontend/src/components/Dashboard.help.ts:17 «Έξτρα» says «εξτρα»: Achievement, _Avoid_ «Έξτρα»
+exit 1
+
+$ node scripts/check-glossary.mjs   # this round: only their 🌟 parts (home.achievements, DeedCard)
+check-glossary: 4 problem(s)
+  frontend/src/components/Dashboard.help.ts:16 «Επιτυχία!» says «επιτυχια», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+  frontend/src/components/Dashboard.help.ts:17 «Έξτρα» says «εξτρα»: Achievement, _Avoid_ «Έξτρα»
+  frontend/src/components/Dashboard.tsx:412 «Συνδέθηκε επιτυχώς» says «επιτυχως», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+  frontend/src/components/parent/today/InboxCard.tsx:44 «Επιτυχία!» says «επιτυχια», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+exit 1
+
+$ sed s/function DeedCard/function DeedRow/ InboxCard.tsx; node scripts/check-glossary.mjs   # a part gone from its file
+check-glossary: 4 problem(s)
+  frontend/src/components/Dashboard.help.ts:16 «Επιτυχία!» says «επιτυχια», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+  frontend/src/components/Dashboard.help.ts:17 «Έξτρα» says «εξτρα»: Achievement, _Avoid_ «Έξτρα»
+  frontend/src/components/Dashboard.tsx:412 «Συνδέθηκε επιτυχώς» says «επιτυχως», Achievement's word: only on its screens (Achievement in check-glossary.mjs), or another word
+  frontend/src/components/parent/today/InboxCard.tsx: no «DeedCard» here, which a term's scope names as a part (check-glossary.mjs)
+exit 1
