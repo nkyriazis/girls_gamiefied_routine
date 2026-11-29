@@ -16,7 +16,9 @@ for today, fresh; `exercise <kid> <exerciseId>` puts any pool item in the slot o
 starts a group game (📚) with those questions in one round, alone: every other game, running or finished, is removed.
 `history 120` adds a busy family's purchases and gifts decided 31 to 120 days ago, older than STATE's window
 (ids `cafe0000-…`), and `history undo` removes exactly those. `chore u1 chore-dishes` puts a chore the kid
-claimed and did in front of a parent, waiting to be confirmed (id `c4073000-…`); `chore undo` removes it.
+claimed and did in front of a parent, waiting to be confirmed (id `c4073000-…`); a third argument sets another state,
+`claimed` (taken, not yet reported) or `available` (with `-` for the kid: nobody has it), so one scene can hold an
+achievement in each state; each call replaces only the same chore's earlier one, and `chore undo` removes them all.
 
 A scenario is a short Playwright script (`scenarios/smoke.mjs` is the smallest, `scenarios/owl-tours.mjs`
 a long one). `kit.mjs` gives it `open()` (the kids' screen, past the start overlay), `tap`, `caption` (says on
