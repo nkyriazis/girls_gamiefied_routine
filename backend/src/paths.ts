@@ -28,3 +28,8 @@ export const BACKUP_KEEP = Math.max(1, Number.parseInt(process.env.BACKUP_KEEP ?
 export const BACKUP_CRON = process.env.BACKUP_CRON || '17 3 * * *';
 // Seconds a backup may run before it is killed and logged as BACKUP_FAILED (a disk or share hung for good)
 export const BACKUP_TIMEOUT_MS = (Number.parseFloat(process.env.BACKUP_TIMEOUT ?? '') || 2 * 60 * 60) * 1000;
+
+// The build this server runs (#147): the release's commit, set by the image (backend/Dockerfile, ARG BUILD_ID
+// from docker-build.yml); 'dev' in the dev stack and in a local image. Every STATE carries it (AppState.build).
+export const buildId = (env: NodeJS.ProcessEnv) => env.BUILD_ID || 'dev';
+export const BUILD_ID = buildId(process.env);

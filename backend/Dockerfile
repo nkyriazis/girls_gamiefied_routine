@@ -22,5 +22,9 @@ COPY backend/exercise-pools ./exercise-pools
 # Config, the database (routine.db) and legacy state files live on the /data volume
 # Create uploads directory with proper permissions
 RUN mkdir -p uploads && chown node:node uploads
+# The build every STATE names (#147): the release's commit, from docker-build.yml; 'dev' for a local image.
+# Last, so a new commit reruns nothing above it
+ARG BUILD_ID=dev
+ENV BUILD_ID=$BUILD_ID
 EXPOSE 3000
 CMD ["npm", "start"]

@@ -57,8 +57,11 @@ jobs:
           tags: ${{ env.IMAGE_PREFIX }}/routine-${{ matrix.service }}:${{ matrix.platform == 'linux/amd64' && 'amd64' || 'arm64' }}
           cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}-${{ matrix.platform }}
+          # BUILD_ID: the build every page and STATE names (#147), one for all of a release's images, so every
+          # page reloads itself into it (https ignores it). Unset (ci.yml, local builds) it is 'dev', which never reloads.
           build-args: |
             BUILDKIT_INLINE_CACHE=1
+            BUILD_ID=${{ github.sha }}
 
   push-manifest:
     runs-on: ubuntu-latest
