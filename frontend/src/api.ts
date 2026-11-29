@@ -1,6 +1,6 @@
 import type {
-  ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, ExerciseCategoryDef,
-  ExerciseSession, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
+  ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, Category,
+  GroupGame, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, LessonStepResult, LessonSummary } from '@shared/lessons';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
@@ -34,12 +34,17 @@ export interface ScheduleDebug {
   schedules: { id: string; cron: string; targetId?: string; nextRunLocal?: string; error?: string }[];
 }
 
-/** A request the server answered with an error: its message, and the HTTP status (a 400 is a refusal with a reason). */
+/**
+ * A request the server answered with an error: its message, and the HTTP status (a 400 is a refusal with a reason).
+ * `reason`: the refusal's kind, where the server sends one for a screen to word it (a group game's start).
+ */
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  reason?: string;
+  constructor(message: string, status: number, reason?: string) {
     super(message);
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -52,7 +57,7 @@ async function send<T>(method: string, path: string, body?: unknown, fallbackErr
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await response.json().catch(() => undefined);
-  if (!response.ok) throw new ApiError(json?.error || fallbackError, response.status);
+  if (!response.ok) throw new ApiError(json?.error || fallbackError, response.status, typeof json?.reason === 'string' ? json.reason : undefined);
   return { json: json as T, response };
 }
 
@@ -155,13 +160,14 @@ export const api = {
 
   // Exercises
   getExercises: (category?: string) => get<Exercise[]>(category ? `/exercises?category=${category}` : '/exercises', 'Failed to fetch exercises'),
-  getExerciseCategories: () => get<ExerciseCategoryDef[]>('/exercises/categories', 'Failed to fetch exercise categories'),
-  startExerciseSession: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) =>
-    post<ExerciseSession>('/exercises/sessions', { playerIds, categories, totalRounds, questionsPerRound }, 'Failed to start exercise session'),
-  submitExerciseAnswer: (sessionId: string, userId: string, exerciseId: string, answer: unknown) =>
-    post<{ correct: boolean, earnedStars: number, session: ExerciseSession }>(`/exercises/sessions/${sessionId}/answer`, { userId, exerciseId, answer }, 'Failed to submit answer'),
+  getCategories: () => get<Category[]>('/exercises/categories', 'Failed to fetch the categories'),
+  // The group game (📚): started from the setup, answered in turns, closed with ✕
+  startGroupGame: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) =>
+    post<GroupGame>('/group-games', { playerIds, categories, totalRounds, questionsPerRound }, 'Failed to start the group game'),
+  answerGroupGame: (gameId: string, userId: string, exerciseId: string, answer: unknown) =>
+    post<{ correct: boolean, earnedStars: number, game: GroupGame }>(`/group-games/${gameId}/answer`, { userId, exerciseId, answer }, 'Failed to submit answer'),
   // A running game is cancelled; a finished one is taken off the screens (its record stays)
-  closeExerciseSession: (sessionId: string) => request<void>('DELETE', `/exercises/sessions/${sessionId}`, undefined, 'Failed to close exercise session'),
+  closeGroupGame: (gameId: string) => request<void>('DELETE', `/group-games/${gameId}`, undefined, 'Failed to close the group game'),
   startExtraProblem: (userId: string) =>
     post<ExerciseAssignmentWithExercise>('/exercise-assignments/extra', { userId }, 'Failed to start a problem'),
   // Help tours played (the owl stops offering them), and letting it offer again

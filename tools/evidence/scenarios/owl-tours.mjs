@@ -104,7 +104,7 @@ if (scenario === 'home') {
   await tap(page.locator('.exit-game-btn'), 1200);
   await tap(page.locator('.store-card > .close-btn'), 1200);
   await caption('The group game: its setup has a tour too');
-  await tap(page.locator('.exercise-fab'), 2500);
+  await tap(page.locator('[data-help="home.game"]'), 2500);
   await tap(owl(), 400);
   await readTour(3000);
 } else if (scenario === 'problem' || scenario === 'marked') {
@@ -214,7 +214,7 @@ if (scenario === 'sounds') {
   await tap(page.locator('.store-popup .popup-close-btn'), 1000);
   await tap(page.locator('.store-card > .close-btn'), 1500);
   await caption('The group game: picking players and subjects');
-  await tap(page.locator('.exercise-fab'), 2200);
+  await tap(page.locator('[data-help="home.game"]'), 2200);
   const players = page.locator('.player-select-item');
   for (let i = 0; i < await players.count(); i++) await tap(players.nth(i), 500);
   await tap(players.nth(0), 500); await tap(players.nth(0), 500);

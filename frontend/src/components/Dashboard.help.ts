@@ -4,9 +4,10 @@ import type { HelpStep, Tour } from '../help/tour';
 
 const OWL: HelpStep = { el: 'help.owl', title: 'Είμαι πάντα εδώ', text: 'Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω.' };
 
-// A new edition whenever a step's words change, so the owl offers it again (#146: «Επιτυχίες»)
+// A new edition whenever a step's words change, so the owl offers it again (#146: «Επιτυχίες»; the group game's
+// questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»)
 export const homeTour = (): Tour => ({
-  id: 'home-2',
+  id: 'home-3',
   steps: [
     { id: 'hello', title: 'Γεια σου! 🦉', text: 'Είμαι η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.' },
     { el: 'home.clock', title: 'Η ώρα', text: 'Η ώρα και η μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.', say: 'Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.' },
@@ -15,7 +16,7 @@ export const homeTour = (): Tour => ({
     // The two side buttons say the pay rule alike (GLOSSARY.md: a parent confirms both), each with its drawer's own words
     { el: 'home.chores', title: 'Δουλειές', text: 'Δουλειές του σπιτιού. Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.', side: 'left', say: 'Δουλειές του σπιτιού! Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.' },
     { el: 'home.achievements', title: 'Επιτυχίες', text: 'Επιτυχίες στο σχολείο και έξω. Πατάς «Το πέτυχα!», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.', side: 'left', say: 'Επιτυχίες στο σχολείο και έξω! Πατάς «Το πέτυχα», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.' },
-    { el: 'home.game', title: 'Παιχνίδι παρέας', text: 'Ασκήσεις που παίζετε μαζί, όλα τα παιδιά μπροστά στην οθόνη.', side: 'left' },
+    { el: 'home.game', title: 'Παιχνίδι παρέας', text: 'Ερωτήσεις για όλα τα παιδιά μαζί, με τη σειρά, μπροστά στην οθόνη.', side: 'left' },
     OWL,
   ],
 });

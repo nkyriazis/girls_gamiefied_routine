@@ -27,6 +27,8 @@ const SNAPSHOT_RENAMES: { from: string; to: string; item?: (item: Record<string,
   // which names its run `runId`
   { from: 'routineExecutions', to: 'routineRuns' },
   { from: 'taskExecutions', to: 'routineRunTasks', item: i => renameKey(i, 'executionId', 'runId') },
+  // The group game by its glossary name (Group game)
+  { from: 'exerciseSessions', to: 'groupGames' },
 ];
 
 /**
@@ -53,11 +55,13 @@ const LOG_RENAMES: { type: string | RegExp; to?: (type: string) => string; field
   { type: 'TASK_COMPLETE', fields: [['executionId', 'runId']] },
   { type: 'TRIGGER_ROUTINE_SKIPPED', fields: [['existingExecutionId', 'runId']] },
   { type: 'FLOW_ROUTINE_SKIPPED', fields: [['executionId', 'runId'], ['assignmentId', 'kidRoutineId']] },
+  // The group game (Group game), not an exercise session: its id is `gameId`
+  { type: /^EXERCISE_SESSION_/, to: t => `GROUP_GAME_${t.slice('EXERCISE_SESSION_'.length)}`, fields: [['sessionId', 'gameId']] },
 ];
 
 /**
  * An action log entry in today's names (LOG_RENAMES): CHORE_* is DEED_*, SPENDING_* PURCHASE_*, TRANSFER_* GIFT_*,
- * a routine run's id is `runId` and a kid's routine's `kidRoutineId`.
+ * EXERCISE_SESSION_* GROUP_GAME_* (with `gameId`), a routine run's id is `runId` and a kid's routine's `kidRoutineId`.
  */
 export function migrateLogEntry<T extends { type: string; details: unknown }>(entry: T): T {
   const r = LOG_RENAMES.find(l => (typeof l.type === 'string' ? l.type === entry.type : l.type.test(entry.type)));

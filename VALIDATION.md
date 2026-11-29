@@ -50,11 +50,12 @@ refused as invalid (`/schemaVersion must be equal to constant`).
 
 A state snapshot saved before #146 names the deeds as chores (`choreInstances`, each with its `choreId`), its
 purchases `spendings` and its gifts `starTransfers`, its routine runs `routineExecutions` and the tasks done in them
-`taskExecutions` (each with its `executionId`); one saved between two slices has only the later ones.
-`/api/admin/validate-state` and the save bring it to today's names first (`backend/src/stateMigrations.ts`, one rename
-at a time, each when its old key is there). The dev stack's snapshot, renamed back to all five old names and posted
-with the version the GET sent (`?version=435287a6b6e2&source=advanced`): `{"valid":true}` from validate-state, then
-`{"success":true,"version":"435287a6b6e2"}` (the same version: in today's names it is the live state).
+`taskExecutions` (each with its `executionId`), its group games `exerciseSessions`; one saved between two slices has
+only the later ones. `/api/admin/validate-state` and the save bring it to today's names first
+(`backend/src/stateMigrations.ts`, one rename at a time, each when its old key is there). The dev stack's snapshot,
+renamed back to all six old names and posted with the version the GET sent (`?version=9bc687c64778&source=advanced`):
+`{"valid":true}` from validate-state, then `{"success":true,"version":"9bc687c64778"}` (the same version: in today's
+names it is the live state).
 
 `errors` are ajv's error objects: `instancePath`, `schemaPath`, `keyword`, `params`, `message`. The one-line form,
 `<path> <message>; …` with `(+N more)` past three, is what a parent's toast shows (`summarize` in

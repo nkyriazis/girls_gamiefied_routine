@@ -8,9 +8,9 @@ const { randomUUID } = require('node:crypto');
 const [players, questions] = process.argv.slice(2).map(a => a?.split(','));
 if (!players || !questions) throw new Error('usage: game.js <kid,kid> <exerciseId,exerciseId,...>');
 const db = new DatabaseSync('/app/routine.db');
-const gone = db.prepare('DELETE FROM exercise_sessions').run().changes;
+const gone = db.prepare('DELETE FROM group_games').run().changes;
 const id = randomUUID();
-db.prepare(`INSERT INTO exercise_sessions (id, playerIds, categories, totalRounds, currentRound, questionsPerRound,
+db.prepare(`INSERT INTO group_games (id, playerIds, categories, totalRounds, currentRound, questionsPerRound,
   currentQuestionIndex, exerciseIds, answers, startedAt, completedAt, totalStarsEarned) VALUES (?, ?, '[]', 1, 1, ?, 0, ?, ?, ?, NULL, ?)`)
   .run(id, JSON.stringify(players), questions.length, JSON.stringify(questions),
     JSON.stringify(Object.fromEntries(players.map(p => [p, []]))), new Date().toISOString(),

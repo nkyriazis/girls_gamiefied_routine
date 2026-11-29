@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "School Exercises Schema",
-  "description": "Schema for exercises.json configuration file",
+  "title": "Exercises Schema",
+  "description": "Schema for exercises.json: the group game's questions and their categories. Its exercise shapes are the daily exercises' too (exercise-pool.schema.json)",
   "type": "object",
   "required": ["exercises"],
   "definitions": {

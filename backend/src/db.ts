@@ -3,13 +3,13 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import {
   AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineRun, RoutineRunOnScreen, Exercise, ExerciseAnswer, ExerciseAssignment,
-  ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
+  ExerciseAssignmentWithExercise, Category, GroupGame, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
   Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Purchase, Gift, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
 import { calcSlip, checkCalc, checkPaint, storyWords, targetsFromMarks, type CalcLine } from '../../shared/problems';
 import { plainStars, plainTries, problemStars, rungOf, stepHelp, wrongTryCounts } from '../../shared/forgiveness';
-import { currentQuestion, playerOnTurn } from '../../shared/groupGame';
+import { currentQuestion, playerOnTurn, type GameRefusalReason } from '../../shared/groupGame';
 import { MAX_SET_ASIDE, extraRefusals } from '../../shared/extraProblems';
 import { cronMatchesAt } from './cron';
 import { changedKeys, config, ConfigChange, ConfigFile, versionOf, configError, configWarnings, dataConfig, exercisesConfig, exercisesFile, ExercisesConfig } from './config';
@@ -62,7 +62,7 @@ export async function appState(): Promise<AppState> {
     purchases: recentPurchases(),
     gifts: recentGifts(),
     deedInstances: getDeedsWithInstances().instances,
-    exerciseSessions: exerciseSessionsOnScreen(),
+    groupGames: groupGamesOnScreen(),
     exerciseAssignments: await todaysAssignments(),
     flowRuns: flowRunsView(),
     routineRuns: runsOnScreen(),
@@ -1053,14 +1053,14 @@ export function rejectDeed(instanceId: string): DeedInstance {
 }
 
 // ============================================
-// SCHOOL EXERCISES SYSTEM
+// EXERCISES: THE GROUP GAME'S QUESTIONS AND CATEGORIES
 // ============================================
 
 export function readExercises(): Exercise[] {
   return exercisesFile().exercises;
 }
 
-export function readExerciseCategories(): ExerciseCategoryDef[] {
+export function readCategories(): Category[] {
   const { categories, exercises } = exercisesFile();
   if (categories && categories.length > 0) {
     return categories;
@@ -1070,7 +1070,7 @@ export function readExerciseCategories(): ExerciseCategoryDef[] {
 }
 
 // Validate an answer against an exercise, for any exercise type.
-// Shared by the group game sessions and the daily assignments.
+// Shared by the group game and the daily assignments.
 export function checkExerciseAnswer(exercise: Exercise, answer: any): boolean {
   switch (exercise.type) {
     case 'multiple-choice':
@@ -1146,10 +1146,10 @@ const resultsSince = (now: Date) => new Date(now.getTime() - GAME_RESULTS_MINUTE
  * The group games on screen: the running ones, then those finished in the last GAME_RESULTS_MINUTES
  * and not closed, newest first. Older finished games are kept but never shown again.
  */
-export function exerciseSessionsOnScreen(now = new Date()): ExerciseSession[] {
-  const finished = store.exerciseSessions.all('completedAt > ? AND dismissedAt IS NULL', resultsSince(now));
+export function groupGamesOnScreen(now = new Date()): GroupGame[] {
+  const finished = store.groupGames.all('completedAt > ? AND dismissedAt IS NULL', resultsSince(now));
   return [
-    ...store.exerciseSessions.all('completedAt IS NULL'),
+    ...store.groupGames.all('completedAt IS NULL'),
     ...finished.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
   ];
 }
@@ -1158,31 +1158,36 @@ export function exerciseSessionsOnScreen(now = new Date()): ExerciseSession[] {
  * The finished games whose results window ended in (since, now]: the minute check sends a STATE
  * when there are any, so the results leave the screens on time.
  */
-export function gameResultsLeaving(since: Date, now: Date): ExerciseSession[] {
-  return store.exerciseSessions.all('completedAt > ? AND completedAt <= ? AND dismissedAt IS NULL',
+export function gameResultsLeaving(since: Date, now: Date): GroupGame[] {
+  return store.groupGames.all('completedAt > ? AND completedAt <= ? AND dismissedAt IS NULL',
     resultsSince(since), resultsSince(now));
 }
 
-export function getExerciseSession(sessionId: string): ExerciseSession | undefined {
-  return store.exerciseSessions.get(sessionId);
+export function getGroupGame(gameId: string): GroupGame | undefined {
+  return store.groupGames.get(gameId);
 }
 
-/** A group game's size: what the setup screen offers (ExerciseSetup), and the route's schema (bodies.ts). */
+/** A group game's size: what the setup screen offers (GroupGameSetup), and the route's schema (bodies.ts). */
 export const GAME_LIMITS = { players: 10, rounds: 5, questionsPerRound: 10 } as const;
 const oneTo = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
 
-export function startExerciseSession(
+/** A game the server won't start, and why: a 400 with the Greek message and its `reason`, which the setup keys on. */
+export class GameRefusal extends Error {
+  constructor(readonly reason: GameRefusalReason, message: string) { super(message); }
+}
+
+export function startGroupGame(
   playerIds: string[],
   categories: string[],
   totalRounds: number,
   questionsPerRound: number
-): ExerciseSession {
+): GroupGame {
   const { players, rounds, questionsPerRound: perRound } = GAME_LIMITS;
   if (!oneTo(playerIds.length, players) || !oneTo(totalRounds, rounds) || !oneTo(questionsPerRound, perRound)) {
-    throw new Error(`A game is 1-${players} players, 1-${rounds} rounds of 1-${perRound} questions`);
+    throw new GameRefusal('size', `Ένα παιχνίδι παρέας έχει 1-${players} παιδιά και 1-${rounds} γύρους των 1-${perRound} ερωτήσεων`);
   }
   const unknown = playerIds.find(id => !findUser(id));
-  if (unknown) throw new Error(`Unknown player: ${unknown}`);
+  if (unknown) throw new GameRefusal('unknown-player', `Δεν βρέθηκε το παιδί ${unknown}`);
 
   // Filter exercises by categories
   let availableExercises = readExercises();
@@ -1193,16 +1198,16 @@ export function startExerciseSession(
   }
 
   // An exercise is available if it has no userIds restriction,
-  // OR if every player in the session is in the exercise's userIds list
+  // OR if every player in the game is in the exercise's userIds list
   availableExercises = availableExercises.filter(e =>
     !e.userIds || e.userIds.length === 0 || playerIds.every(pid => e.userIds!.includes(pid))
   );
 
   if (availableExercises.length === 0) {
-    throw new Error('No exercises found for these categories');
+    throw new GameRefusal('no-questions', 'Δεν βρέθηκαν ερωτήσεις σε αυτές τις κατηγορίες για αυτά τα παιδιά');
   }
 
-  // Draw random exercises for the session (no repeats when possible)
+  // Draw random exercises for the game (no repeats when possible)
   const totalQuestionsNeeded = totalRounds * questionsPerRound;
   const shuffled = [...availableExercises].sort(() => Math.random() - 0.5);
   const drawnExerciseIds: string[] = [];
@@ -1211,7 +1216,7 @@ export function startExerciseSession(
     drawnExerciseIds.push(shuffled[i % shuffled.length].id);
   }
 
-  const session: ExerciseSession = {
+  const game: GroupGame = {
     id: randomUUID(),
     playerIds,
     categories,
@@ -1224,46 +1229,46 @@ export function startExerciseSession(
     startedAt: new Date().toISOString(),
     totalStarsEarned: Object.fromEntries(playerIds.map(pid => [pid, 0]))
   };
-  store.exerciseSessions.put(session);
+  store.groupGames.put(game);
 
-  logAction('EXERCISE_SESSION_START', { sessionId: session.id, players: playerIds, categories });
+  logAction('GROUP_GAME_START', { gameId: game.id, players: playerIds, categories });
 
-  return session;
+  return game;
 }
 
 /**
  * «Έξοδος» / «Επιστροφή στο Ταμπλό»: a running game is cancelled (deleted); a finished one is only
  * taken off the screens (dismissedAt), so its record stays.
  */
-export function closeExerciseSession(sessionId: string): void {
-  const session = store.exerciseSessions.get(sessionId);
-  if (!session) return;
-  if (!session.completedAt) store.exerciseSessions.deleteWhere('id = ?', sessionId);
-  else if (!session.dismissedAt) store.exerciseSessions.put({ ...session, dismissedAt: new Date().toISOString() });
+export function closeGroupGame(gameId: string): void {
+  const game = store.groupGames.get(gameId);
+  if (!game) return;
+  if (!game.completedAt) store.groupGames.deleteWhere('id = ?', gameId);
+  else if (!game.dismissedAt) store.groupGames.put({ ...game, dismissedAt: new Date().toISOString() });
 }
 
-export function submitExerciseAnswer(
-  sessionId: string,
+export function answerGroupGame(
+  gameId: string,
   userId: string,
   exerciseId: string,
   answer: unknown // index, boolean, array of pairs, etc. — checked per exercise type
-): { correct: boolean; earnedStars: number; session: ExerciseSession } {
-  const session = store.exerciseSessions.get(sessionId);
+): { correct: boolean; earnedStars: number; game: GroupGame } {
+  const game = store.groupGames.get(gameId);
 
-  if (!session) throw new Error('Session not found');
-  if (session.completedAt) throw new Error('Session already completed');
-  if (!session.playerIds.includes(userId)) throw new Error('User not in this session');
+  if (!game) throw new Error('Game not found');
+  if (game.completedAt) throw new Error('Game already over');
+  if (!game.playerIds.includes(userId)) throw new Error('Kid not in this game');
 
   const exercise = readExercises().find(e => e.id === exerciseId);
   if (!exercise) throw new Error('Exercise not found');
 
   // An answer counts once, for the question on screen, from the player on turn. Anything else (the
   // same answer again from a second screen or a repeated request) is refused: nothing paid or stored.
-  const overallQuestionIndex = currentQuestion(session);
+  const overallQuestionIndex = currentQuestion(game);
   const existingUserIds = config().users.map(u => u.id);
-  const relevantPlayerIds = session.playerIds.filter(pid => existingUserIds.includes(pid));
-  if (exerciseId !== session.exerciseIds[overallQuestionIndex]) throw new Error('Not the current question');
-  if (userId !== playerOnTurn(session, relevantPlayerIds)) throw new Error("Not this player's turn");
+  const relevantPlayerIds = game.playerIds.filter(pid => existingUserIds.includes(pid));
+  if (exerciseId !== game.exerciseIds[overallQuestionIndex]) throw new Error('Not the current question');
+  if (userId !== playerOnTurn(game, relevantPlayerIds)) throw new Error("Not this player's turn");
 
   const isCorrect = checkExerciseAnswer(exercise, answer);
   const earnedStars = isCorrect ? exercise.stars : 0;
@@ -1275,39 +1280,39 @@ export function submitExerciseAnswer(
     earnedStars
   };
 
-  if (!session.answers[userId]) session.answers[userId] = [];
-  session.answers[userId].push(exerciseAnswer);
+  if (!game.answers[userId]) game.answers[userId] = [];
+  game.answers[userId].push(exerciseAnswer);
 
   if (isCorrect) {
-    session.totalStarsEarned[userId] = (session.totalStarsEarned[userId] || 0) + earnedStars;
+    game.totalStarsEarned[userId] = (game.totalStarsEarned[userId] || 0) + earnedStars;
   }
 
   // Advance question index if all players answered this overall question
   const allAnsweredCurrent = relevantPlayerIds.every(pid =>
-    session.answers[pid] && session.answers[pid].length > overallQuestionIndex
+    game.answers[pid] && game.answers[pid].length > overallQuestionIndex
   );
 
   if (allAnsweredCurrent) {
-    session.currentQuestionIndex++;
+    game.currentQuestionIndex++;
 
-    if (session.currentQuestionIndex >= session.questionsPerRound) {
-      if (session.currentRound >= session.totalRounds) {
-        session.completedAt = new Date().toISOString();
-        logAction('EXERCISE_SESSION_COMPLETE', { sessionId: session.id, totalStars: session.totalStarsEarned });
+    if (game.currentQuestionIndex >= game.questionsPerRound) {
+      if (game.currentRound >= game.totalRounds) {
+        game.completedAt = new Date().toISOString();
+        logAction('GROUP_GAME_COMPLETE', { gameId: game.id, totalStars: game.totalStarsEarned });
       } else {
-        session.currentRound++;
-        session.currentQuestionIndex = 0;
+        game.currentRound++;
+        game.currentQuestionIndex = 0;
       }
     }
   }
 
   store.transaction(() => {
-    store.exerciseSessions.put(session);
+    store.groupGames.put(game);
     // Award stars immediately to user balance
     if (isCorrect) awardStars(userId, earnedStars);
   });
 
-  return { correct: isCorrect, earnedStars, session };
+  return { correct: isCorrect, earnedStars, game };
 }
 
 // ============================================

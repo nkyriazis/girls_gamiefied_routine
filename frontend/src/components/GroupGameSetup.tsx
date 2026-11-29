@@ -2,21 +2,35 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SmartIcon } from './SmartIcon';
 import { api, ApiError } from '../api';
-import type { ExerciseCategoryDef, User } from '@shared/types';
+import type { Category, User } from '@shared/types';
+import type { GameRefusalReason } from '@shared/groupGame';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
-import { gameSetupTour } from './ExerciseSetup.help';
+import { gameSetupTour } from './GroupGameSetup.help';
 import { sfx, sound } from '../sound/sfx';
 
-interface ExerciseSetupProps {
+interface GroupGameSetupProps {
   users: User[];
   onClose: () => void;
   // Resolves once the game has started; rejects with the server's refusal (the setup then says why)
   onStart: (playerIds: string[], categories: string[], totalRounds: number, questionsPerRound: number) => Promise<void>;
 }
 
-export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, onStart }) => {
-  const [categories, setCategories] = useState<ExerciseCategoryDef[]>([]);
+// The server's refusals to start (db.ts's GameRefusal), each in the setup's own words, keyed by its reason. Anything
+// else, a body the schema refused included, is the generic line, singular like every other screen's (CLAUDE.md).
+const REFUSALS: Record<GameRefusalReason, string> = {
+  'no-questions': 'Δεν βρέθηκαν ερωτήσεις για αυτά τα παιδιά σε αυτές τις κατηγορίες. Διαλέξτε άλλες κατηγορίες.',
+  'unknown-player': 'Ένα από τα παιδιά δεν είναι πια εδώ. Κλείστε και ανοίξτε ξανά το παιχνίδι.',
+  // Unreachable from this screen (its steppers and the body schema keep within GAME_LIMITS); Record needs every reason
+  size: 'Ένα παιχνίδι έχει 1 έως 5 γύρους και 1 έως 10 ερωτήσεις σε κάθε γύρο.',
+};
+const refusalText = (err: unknown) =>
+  (err instanceof ApiError && err.status === 400 && err.reason && Object.hasOwn(REFUSALS, err.reason)
+    ? REFUSALS[err.reason as GameRefusalReason]
+    : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
+
+export const GroupGameSetup: React.FC<GroupGameSetupProps> = ({ users, onClose, onStart }) => {
+  const [categories, setCategories] = useState<Category[]>([]);
   const [selectedPlayers, setSelectedPlayers] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]); // array of category IDs
   const [totalRounds, setTotalRounds] = useState(3);
@@ -28,7 +42,7 @@ export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, on
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const cats = await api.getExerciseCategories();
+        const cats = await api.getCategories();
         setCategories(cats);
         // Initially select all categories
         setSelectedCategories(cats.map(c => c.id));
@@ -64,9 +78,7 @@ export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, on
     } catch (err) {
       console.error('Could not start the game:', err);
       sfx('nope');
-      setRefusal(err instanceof ApiError && err.message === 'No exercises found for these categories'
-        ? 'Δεν βρέθηκαν ασκήσεις για αυτά τα παιδιά και τις κατηγορίες. Διάλεξε άλλες κατηγορίες.'
-        : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
+      setRefusal(refusalText(err));
       setStarting(false);
     }
   };
@@ -85,7 +97,7 @@ export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, on
         animate={{ scale: 1, y: 0 }}
       >
         <div className="setup-header">
-          <h2>Προετοιμασία Παιχνιδιού</h2>
+          <h2>📚 Παιχνίδι παρέας</h2>
           <button className="close-btn-circle" {...sound('close')} onClick={onClose}>✕</button>
         </div>
 
@@ -118,7 +130,7 @@ export const ExerciseSetup: React.FC<ExerciseSetupProps> = ({ users, onClose, on
             {isLoading ? (
               <div className="loading-spinner">Φόρτωση...</div>
             ) : (
-              <div className="categories-chips" {...help('game.subjects')}>
+              <div className="categories-chips" {...help('game.categories')}>
                 {categories.map(({ id: catId, label: catLabel, icon: catIcon }) => {
                   return (
                     <motion.button

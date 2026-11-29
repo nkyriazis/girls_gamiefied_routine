@@ -3,12 +3,12 @@
   "title": "State Schema",
   "description": "Schema for state.json runtime state file",
   "type": "object",
-  "required": ["userStars", "routineRuns", "routineRunTasks", "purchases", "exerciseSessions"],
+  "required": ["userStars", "routineRuns", "routineRunTasks", "purchases", "groupGames"],
   "additionalProperties": false,
   "properties": {
-    "exerciseSessions": {
+    "groupGames": {
       "type": "array",
-      "description": "Game sessions of school exercises",
+      "description": "Group games («Παιχνίδι παρέας», 📚): kids answer questions in turns on one screen",
       "items": {
         "type": "object",
         "required": ["id", "playerIds", "categories", "totalRounds", "currentRound", "questionsPerRound", "currentQuestionIndex", "exerciseIds", "answers", "startedAt", "totalStarsEarned"],
@@ -50,7 +50,7 @@
     },
     "exerciseAssignments": {
       "type": "array",
-      "description": "Per-user daily school exercise assignments (like the deed instances)",
+      "description": "Per-kid daily exercise assignments (like the deed instances)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "exerciseId", "date", "status", "attempts", "assignedAt"],

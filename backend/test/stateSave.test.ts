@@ -36,7 +36,7 @@ const { store } = db;
 
 const EMPTY: StateSnapshot = {
   userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
-  deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+  deedInstances: [], groupGames: [], exerciseAssignments: []
 };
 /** u1 ⭐ 100, u2 ⭐ 20, two purchases, nothing on screen. The purchases go in against their ids' order
  * (uuid(2) first), so a snapshot sorted by id, or by anything but insertion, comes out in another order. */
@@ -266,4 +266,32 @@ test('a snapshot in the routines\' old names saves as routine runs and their tas
   // And today's snapshot keeps a run's kid's routine
   store.replaceState({ ...EMPTY, routineRuns: [run] });
   assert.deepEqual(store.snapshot().routineRuns, [run]);
+});
+
+// #146 slice 4: a snapshot saved before the group game's rename holds its games under `exerciseSessions`. It
+// saves in today's name, `groupGames`, every field as it was; a snapshot with both names is not guessed at.
+/** A snapshot in the group game's name before #146's slice 4: `exerciseSessions`. */
+function beforeGames(state: Record<string, unknown>): Record<string, unknown> {
+  const { groupGames, ...rest } = state;
+  return { ...rest, exerciseSessions: groupGames };
+}
+
+test('a snapshot with the group games\' old name saves them as group games', async () => {
+  scene();
+  const now = (await open()).state;
+  const game = {
+    id: uuid(11), playerIds: ['u1', 'u2'], categories: ['Γλώσσα'], totalRounds: 1, currentRound: 1, questionsPerRound: 1, currentQuestionIndex: 1,
+    exerciseIds: ['lang-tf-1'], answers: { u1: [], u2: [] }, startedAt: '2026-10-01T17:00:00.000Z', completedAt: '2026-10-01T17:05:00.000Z',
+    totalStarsEarned: { u1: 1, u2: 0 }, dismissedAt: '2026-10-01T17:06:00.000Z',
+  };
+  const old = beforeGames({ ...now, groupGames: [game] });
+  assert.deepEqual(await save('/api/admin/validate-state', old), { status: 200, body: { valid: true } });
+  store.replaceState(EMPTY);
+  assert.equal((await save('/api/admin/state', old)).status, 200);
+  const back = store.snapshot();
+  assert.deepEqual(back.groupGames, [game]);
+  assert.deepEqual(back.purchases, now.purchases, 'the rest as it was');
+  assert.deepEqual(Object.keys(back).sort(), Object.keys(EMPTY).sort(), "today's keys only");
+  assert.ok((newest('STATE_REPLACED')?.details as { changed: string[] }).changed.includes('groupGames'), 'the log names them by today\'s key');
+  assert.equal((await save('/api/admin/validate-state', { ...beforeGames({ ...now }), groupGames: [] })).body.valid, false);
 });

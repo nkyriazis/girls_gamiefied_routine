@@ -288,7 +288,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 10,
-          "description": "Daily school exercises per kid (default 3)"
+          "description": "Daily exercises per kid (default 3)"
         },
         "extraProblemsPerDay": {
           "type": "integer",

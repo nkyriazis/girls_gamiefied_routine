@@ -50,7 +50,7 @@ const GAME = uuid(4);
 function scene() {
   store.replaceState({
     userStars: { u1: 100, u2: 20 }, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
-    deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    deedInstances: [], groupGames: [], exerciseAssignments: []
   });
   const now = Date.now();
   const instance = (id: string, extra: Partial<DeedInstance>): DeedInstance => ({
@@ -63,7 +63,7 @@ function scene() {
     id: ASSIGNMENT, userId: 'u1', exerciseId: 'g2-math-mult-1', date: new Date(now).toISOString().slice(0, 10),
     status: 'pending', attempts: 0, assignedAt: new Date(now).toISOString()
   });
-  store.exerciseSessions.put({
+  store.groupGames.put({
     id: GAME, playerIds: ['u1', 'u2'], categories: [], totalRounds: 1, currentRound: 1, questionsPerRound: 2,
     currentQuestionIndex: 0, exerciseIds: ['mc', 'tf'], answers: { u1: [], u2: [] },
     startedAt: new Date(now).toISOString(), totalStarsEarned: { u1: 0, u2: 0 }
@@ -102,7 +102,7 @@ test('a missing body is a 400, never a TypeError or a 500', async () => {
     ['POST', '/api/gifts'], ['PUT', '/api/gifts/x'], ['POST', '/api/purchases'], ['PUT', '/api/purchases/x'],
     ['POST', `/api/deeds/${AVAILABLE}/claim`], ['POST', '/api/deeds/x/claim'],
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
-    ['POST', `/api/exercises/sessions/${GAME}/answer`], ['POST', '/api/exercises/sessions'], ['POST', '/api/help/seen'],
+    ['POST', `/api/group-games/${GAME}/answer`], ['POST', '/api/group-games'], ['POST', '/api/help/seen'],
     ['POST', '/api/hooks/push'], ['POST', '/api/debug/time'], ['POST', '/api/admin/validate-cron'],
     ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`],
   ] as const) await refused(method, url, undefined, 400, /^body must be object$/);
@@ -171,23 +171,42 @@ test('gifts and rewards: their shapes and their words', async () => {
 
 test('a group game: the setup screen\'s limits, configured players only', async () => {
   for (const [rounds, perRound] of [['"abc"', 5], [0, 5], [6, 5], [2000, 100], [2, 0], [2, 11], [2, 2.5]]) {
-    await refused('POST', '/api/exercises/sessions', game(JSON.parse(String(rounds)), perRound));
+    await refused('POST', '/api/group-games', game(JSON.parse(String(rounds)), perRound));
   }
-  await refused('POST', '/api/exercises/sessions', game(1, 1, []));
-  await refused('POST', '/api/exercises/sessions', game(1, 1, ['u1', 'u1']));
-  await refused('POST', '/api/exercises/sessions', game(1, 1, Array.from({ length: 11 }, (_, i) => `u${i}`)));
-  await refused('POST', '/api/exercises/sessions', game(1, 1, ['nobody']), 400, /nobody/);
-  await refused('POST', '/api/exercises/sessions', JSON.stringify({ playerIds: ['u1'], categories: 'Γλώσσα', totalRounds: 1, questionsPerRound: 1 }));
+  await refused('POST', '/api/group-games', game(1, 1, []));
+  await refused('POST', '/api/group-games', game(1, 1, ['u1', 'u1']));
+  await refused('POST', '/api/group-games', game(1, 1, Array.from({ length: 11 }, (_, i) => `u${i}`)));
+  await refused('POST', '/api/group-games', game(1, 1, ['nobody']), 400, /nobody/);
+  await refused('POST', '/api/group-games', JSON.stringify({ playerIds: ['u1'], categories: 'Γλώσσα', totalRounds: 1, questionsPerRound: 1 }));
   // db.ts's own bounds, for a caller that isn't a route
   scene();
-  assert.throws(() => db.startExerciseSession(['u1'], [], 2000, 100));
-  assert.throws(() => db.startExerciseSession(['u1'], [], NaN, 5));
-  assert.equal(store.exerciseSessions.count(), 1);
+  assert.throws(() => db.startGroupGame(['u1'], [], 2000, 100));
+  assert.throws(() => db.startGroupGame(['u1'], [], NaN, 5));
+  assert.equal(store.groupGames.count(), 1);
+});
+
+// The setup shows a refusal in its own words, keyed by its `reason` (GroupGameSetup.tsx): only db.ts's refusals
+// carry one, in Greek; a body the schema refuses has none, and the setup says its generic line.
+test('a group game the server refuses says why in Greek, with a reason the setup can key on', async () => {
+  const start = async (body: string) => {
+    scene();
+    const was = world();
+    const res = await call('POST', '/api/group-games', body);
+    assert.equal(res.status, 400, body);
+    assert.equal(world(), was, `${body} changed the state`);
+    return res.body;
+  };
+  assert.deepEqual(await start(JSON.stringify({ playerIds: ['u1', 'u2'], categories: ['Ιστορία'], totalRounds: 1, questionsPerRound: 1 })),
+    { error: 'Δεν βρέθηκαν ερωτήσεις σε αυτές τις κατηγορίες για αυτά τα παιδιά', reason: 'no-questions' });
+  assert.deepEqual(await start(game(1, 1, ['u1', 'nobody'])), { error: 'Δεν βρέθηκε το παιδί nobody', reason: 'unknown-player' });
+  assert.equal((await start(game(6, 5))).reason, undefined, 'a schema 400 has no reason');
+  scene();
+  assert.throws(() => db.startGroupGame(['u1'], [], 2000, 100), (e: Error & { reason?: string }) => e.reason === 'size' && /γύρους/.test(e.message));
 });
 
 test('an answer must be there (any JSON value), and the other bodies name what they need', async () => {
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, '{}', 400, /must have required property 'answer'/);
-  await refused('POST', `/api/exercises/sessions/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc"}');
+  await refused('POST', `/api/group-games/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc"}');
   await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":""}');
   await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":"nobody"}', 404, /nobody/);
   await refused('POST', '/api/help/seen', '{"tourIds":"store"}');
@@ -228,9 +247,9 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
 
   await ok('POST', `/api/deeds/${AVAILABLE}/claim`, { userId: 'u2' });
   await ok('POST', `/api/deeds/${AVAILABLE}/attempt`, {}); // no body schema: api.ts's {} is fine
-  await ok('POST', `/api/exercises/sessions/${GAME}/answer`, { userId: 'u1', exerciseId: 'mc', answer: 1 });
+  await ok('POST', `/api/group-games/${GAME}/answer`, { userId: 'u1', exerciseId: 'mc', answer: 1 });
   await ok('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, { answer: 1 });
-  const started = await ok('POST', '/api/exercises/sessions', { playerIds: ['u1', 'u2'], categories: [], totalRounds: 5, questionsPerRound: 10 });
+  const started = await ok('POST', '/api/group-games', { playerIds: ['u1', 'u2'], categories: [], totalRounds: 5, questionsPerRound: 10 });
   assert.equal((started.exerciseIds as string[]).length, 50);
   await ok('POST', '/api/help/seen', { tourIds: ['store', 'chores@u1'] });
   await ok('POST', '/api/help/reset', { userId: 'u1' });
@@ -262,6 +281,31 @@ test("a refused exercises save says what is wrong in a line, not AJV's JSON (#31
   assert.equal(res.status, 400);
   assert.equal(res.body.error, 'Exercises validation failed: /exercises/0/correctIndex must be integer');
   assert.equal(readFileSync(process.env.EXERCISES_FILE!, 'utf-8'), file);
+});
+
+// #146 (group game): the group game's routes are named by the glossary, outright, with no alias. The old ones
+// answer 404 and change nothing (a kiosk on an older bundle must not start, answer or close a game through them).
+const OLD_GAME_ROUTES = {
+  writes: [
+    ['POST', '/api/exercises/sessions', '{"playerIds":["u1"],"categories":[],"totalRounds":1,"questionsPerRound":1}'],
+    ['POST', `/api/exercises/sessions/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc","answer":1}'],
+  ] as const,
+  game: `/api/exercises/sessions/${GAME}`,
+};
+test('a group game goes through /api/group-games; the old routes are gone', async () => {
+  for (const [method, url, body] of OLD_GAME_ROUTES.writes) await refused(method, url, body, 404);
+  scene();
+  for (const method of ['GET', 'DELETE'] as const) {
+    assert.equal((await server.inject({ method, url: OLD_GAME_ROUTES.game })).statusCode, 404, method);
+  }
+  assert.ok(store.groupGames.get(GAME), 'the old DELETE closed nothing');
+  const read = await server.inject({ method: 'GET', url: `/api/group-games/${GAME}` });
+  assert.equal(read.statusCode, 200);
+  assert.equal(read.json().id, GAME);
+  const answered = await call('POST', `/api/group-games/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc","answer":1}');
+  assert.deepEqual(Object.keys(answered.body).sort(), ['correct', 'earnedStars', 'game']);
+  assert.equal((await server.inject({ method: 'DELETE', url: `/api/group-games/${GAME}` })).statusCode, 200);
+  assert.equal(store.groupGames.get(GAME), undefined, 'a running game is called off');
 });
 
 // #146 slice 3: a routine run's routes are /api/routine-runs/…; the old ones (before: a run was an execution)

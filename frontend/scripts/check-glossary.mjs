@@ -32,6 +32,11 @@ const FRONTEND = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(FRONTEND, '..');
 const abs = rel => (rel.startsWith('frontend/') ? path.join(FRONTEND, rel.slice('frontend/'.length)) : path.join(ROOT, rel));
 
+const GAME_NAMES = [
+  'shared/types.ts', 'shared/groupGame.ts', 'backend/src/db.ts', 'backend/src/store.ts', 'backend/src/server.ts', 'backend/src/bodies.ts',
+  'frontend/src/api.ts', 'frontend/src/context/GameProvider.tsx', 'frontend/src/components/Dashboard.tsx',
+  'frontend/src/components/GroupGameScreen.tsx', 'frontend/src/components/GroupGameSetup.tsx', 'backend/test/groupGame.test.ts',
+];
 const ENFORCED = [
   {
     term: 'Achievement',
@@ -154,7 +159,7 @@ const ENFORCED = [
     term: 'Close (a routine)',
     // «Τέλος» for closing a routine: the routine card, the kids' lane a parent's close leaves (the home screen
     // has no other «Τέλος»), Σήμερα's button, and the warning about a cycle after a routine. The group game's
-    // «Τέλος» (ExerciseGame) and a lesson's «Τέλος μαθήματος!» are other screens.
+    // «Τέλος» (GroupGameScreen) and a lesson's «Τέλος μαθήματος!» are other screens.
     scope: [
       'frontend/src/components/InlineRoutinePlayer.tsx', 'frontend/src/components/Dashboard.tsx',
       'frontend/src/components/parent/today/KidCard.tsx', { file: 'backend/src/configChecks.ts', parts: ['flowCycles'] },
@@ -181,6 +186,27 @@ const ENFORCED = [
     ],
     owns: [],
   },
+  // The group game (#146 slice 4). Its English words (exercise session, school exercises, and `session` bare: the
+  // code's session, sessionId, currentSession said the old name) are checked in all the code, as every term's are.
+  // `session` is checked where the group game lives: elsewhere the word is the browser's (sessionStorage, #147's
+  // per-tab memory), which is no group game
+  { term: 'Group game', scope: [], owns: [], uses: { session: { word: 'session', in: GAME_NAMES, names: [], strings: [] } } },
+  {
+    term: 'Category',
+    // «μάθημα» is the lesson's word: never a category's. Where categories are named: the game's setup and screen
+    // with their owl, the home screen's 📚 button and its tour step, and the server's refusal to start a game.
+    // «μάθημα»'s stem would also take «Μαθηματικά», a category's own label, so it is given with that exception.
+    // It owns «κατηγορία», so the word means only this.
+    scope: [
+      'frontend/src/components/GroupGameSetup.tsx', 'frontend/src/components/GroupGameSetup.help.ts',
+      'frontend/src/components/GroupGameScreen.tsx', 'frontend/src/components/GroupGameScreen.help.ts',
+      { file: 'frontend/src/components/Dashboard.tsx', parts: ['home.game'] },
+      { file: 'frontend/src/components/Dashboard.help.ts', parts: ['home.game'] },
+      { file: 'backend/src/db.ts', parts: ['startGroupGame', 'answerGroupGame'] },
+    ],
+    owns: [{ word: 'κατηγορία', stem: 'κατηγορ' }],
+    avoidStems: { 'μάθημα': { stem: 'μαθημ', except: 'μαθηματικ' } },
+  },
 ];
 
 // Where the code is, and what may name the old words: the migrations that rename them
@@ -195,10 +221,11 @@ const EXEMPT = [
 // A declaration (a variable or a function) that holds the old names on purpose: a migration, or a test's old data
 const EXEMPT_NODES = {
   'backend/src/store.ts': ['MIGRATIONS'],
-  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE', 'beforeRuns', 'OLD_RUNS', 'OLD_FLOW_RUN'],
-  'backend/test/migrate.test.ts': ['legacyState', 'legacyRecords', 'logLines'],
-  'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore', 'beforeRoutines'],
-  'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES', 'OLD_RUN_ROUTES'],
+  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS', 'beforeStore', 'OLD_STORE', 'beforeRuns', 'OLD_RUNS', 'OLD_FLOW_RUN',
+    'beforeGames', 'OLD_GAMES'],
+  'backend/test/migrate.test.ts': ['legacyState', 'legacyRecords', 'logLines', 'legacyGames'],
+  'backend/test/stateSave.test.ts': ['beforeDeeds', 'beforeStore', 'beforeRoutines', 'beforeGames'],
+  'backend/test/bodies.test.ts': ['OLD_STORE_ROUTES', 'OLD_RUN_ROUTES', 'OLD_GAME_ROUTES'],
 };
 // Where the kids' and parents' strings are written: the frontend's, and the server's that the parents' page shows
 const STRINGS = ['frontend/src', 'shared', 'backend/src'];
@@ -222,8 +249,11 @@ const rules = ENFORCED.map(rule => {
   }
   for (const a of entry.avoid.filter(a => !a.checkable && !rule.uses?.[a.word])) problems.push(`${rule.term}: say how to check «${a.word}» (it is not a word: give it \`uses\`)`);
   for (const [word, given] of Object.entries(rule.avoidStems ?? {})) {
+    // A stem, or { stem, except } (glossary.mjs, formsIn)
+    const s = typeof given === 'string' ? given : given.stem;
     if (!entry.avoid.some(a => a.greek && a.word === word)) problems.push(`${rule.term}: «${word}» is not one of its _Avoid_ words, which ENFORCED gives a stem`);
-    if (!stemIn(word, given).length) problems.push(`${rule.term}: «${word}» doesn't start with its stem «${given}»`);
+    if (!stemIn(word, s).length) problems.push(`${rule.term}: «${word}» doesn't start with its stem «${s}»`);
+    if (typeof given !== 'string' && !formsIn(word, word, given).length) problems.push(`${rule.term}: «${word}» is excepted from its own stem («${given.except}»)`);
   }
   for (const w of rule.owns) {
     if (!formsIn(entry.text, w.word).length) problems.push(`${rule.term}: its entry doesn't name «${w.word}», which ENFORCED says it owns`);
@@ -234,7 +264,7 @@ const rules = ENFORCED.map(rule => {
   return {
     ...rule,
     scope, // file → its parts, or null for the whole file
-    english: entry.avoid.filter(a => a.checkable && !a.greek).map(a => a.word),
+    english: entry.avoid.filter(a => a.checkable && !a.greek && !rule.uses?.[a.word]).map(a => a.word), // an item with `uses` is checked only that way
     greek: entry.avoid.filter(a => a.checkable && a.greek).map(a => a.word),
   };
 }).filter(Boolean);
@@ -300,6 +330,7 @@ for (const rel of files) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }
       for (const [use, u] of Object.entries(rule.uses ?? {})) {
+        if (u.in && !u.in.includes(rel)) continue;
         for (const name of namesOf(kind, text)) {
           if (words(name).some(w => w.startsWith(u.word)) && !u.names.includes(name)) {
             problems.push(`${rel}:${line} ${kind} name «${name}» says ${u.word}: ${rule.term}, _Avoid_ ${use} (the household kind's own names are listed in check-glossary.mjs)`);
