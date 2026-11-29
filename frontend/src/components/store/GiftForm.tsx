@@ -148,10 +148,13 @@ export const GiftForm: React.FC<{
           max-width: 400px;
         }
 
+        /* Under the header the form scrolls, so the button and the hint can be reached at 800x480 too */
         .gift-fields {
           display: flex;
           flex-direction: column;
           gap: 1rem;
+          min-height: 0;
+          overflow-y: auto;
         }
 
         .gift-fields .store-refusal {
@@ -194,8 +197,12 @@ export const GiftForm: React.FC<{
           background: rgba(255, 255, 255, 0.1);
           border: 1px solid rgba(255, 255, 255, 0.2);
           color: white;
-          width: 40px;
-          height: 40px;
+          /* A finger's 44 px (CLAUDE.md), a circle */
+          width: 44px;
+          height: 44px;
+          padding: 0;
+          box-sizing: border-box;
+          flex: none;
           border-radius: 50%;
           font-size: 1.25rem;
           cursor: pointer;

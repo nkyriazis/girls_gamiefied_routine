@@ -10,9 +10,11 @@ import { useGame } from '../../context/GameContext';
 import { help } from '../../help/anchors';
 import { HelpScreen } from '../../help/HelpProvider';
 import { historyTour } from './KidHistory.help';
+import { kidHistory, type HistoryRow } from './kidHistory';
 
-// A kid's history, a popup over her own screen: her purchases and gifts. The popup's frame is the store's
-// (StoreModal.tsx).
+// A kid's history, a popup over her own screen: her purchases and gifts, waiting for a parent and done
+// (kidHistory.ts says which). One list under the header scrolls, so every row can be reached on a small
+// screen. The popup's frame is the store's (StoreModal.tsx).
 export const KidHistory: React.FC<{
   user: User;
   refusal: string | null;
@@ -20,17 +22,9 @@ export const KidHistory: React.FC<{
   onClose: () => void;
 }> = ({ user, refusal, refuse, onClose }) => {
   const { purchases, gifts, rewards, users } = useGame();
-  const myPurchases = purchases.filter((s) => s.userId === user.id);
-  const waitingPurchases = myPurchases.filter(s => s.status === 'pending');
-  const handedOver = myPurchases.filter(s => s.status === 'done');
-  const giftsSent = gifts.filter(t => t.fromUserId === user.id && t.status === 'pending');
-  const giftsReceived = gifts.filter(t => t.toUserId === user.id && t.status === 'pending');
-  const hasHistory = waitingPurchases.length + handedOver.length
-    + giftsSent.length + giftsReceived.length > 0;
-
-  // Records name the kids and the reward by id
-  const nameOf = (userId: string) => users.find(u => u.id === userId)?.name;
-  const rewardOf = (rewardId: string) => rewards.find(r => r.id === rewardId);
+  const rows = kidHistory(user.id, { purchases, gifts, rewards, users });
+  const waiting = rows.filter(r => r.waiting);
+  const done = rows.filter(r => !r.waiting);
 
   const handleCancelGift = async (giftId: string) => {
     try {
@@ -41,6 +35,23 @@ export const KidHistory: React.FC<{
       refuse(err instanceof ApiError && err.status === 400 ? 'Αυτό το δώρο αστεριών δεν ακυρώνεται πια.' : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
     }
   };
+
+  const row = ({ cancelGift, ...r }: HistoryRow) => (
+    <div key={r.key} className={`history-row ${r.waiting ? 'waiting' : 'done'}`}>
+      <div className="history-icon"><SmartIcon value={r.icon} /></div>
+      <div className="history-info">
+        <span className="history-title">{r.title}</span>
+        <span className="history-date">{format(new Date(r.at), 'd MMM HH:mm', { locale: el })}</span>
+      </div>
+      {cancelGift ? (
+        <button className="gift-cancel-btn" {...sound('unselect')} onClick={() => handleCancelGift(cancelGift)}>
+          Ακύρωση
+        </button>
+      ) : (
+        <div className="history-status">{r.waiting ? '⏳' : '✅'}</div>
+      )}
+    </div>
+  );
 
   return (
     <motion.div
@@ -74,107 +85,30 @@ export const KidHistory: React.FC<{
           )}
         </AnimatePresence>
 
-        {!hasHistory && (
+        {rows.length === 0 ? (
           <div className="empty-state">Καμία αγορά ή δώρο αστεριών ακόμα.</div>
-        )}
-
-        {/* Gifts to her, waiting for a parent */}
-        {giftsReceived.length > 0 && (
-          <>
-            <h4>🎁 Εισερχόμενες Μεταφορές (Αναμονή)</h4>
-            <div className="pending-list">
-              {giftsReceived.map(gift => (
-                <div key={gift.id} className="pending-item gift-in">
-                  <div className="pending-icon">🎁</div>
-                  <div className="pending-info">
-                    <span className="pending-title">⭐ {gift.amount} από {nameOf(gift.fromUserId) || 'άλλο παιδί'}</span>
-                    <span className="pending-date">
-                      {format(new Date(gift.createdAt), 'd MMM HH:mm', { locale: el })}
-                    </span>
-                  </div>
-                  <div className="pending-status">⏳ Περιμένει γονιό</div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Gifts from her, waiting for a parent */}
-        {giftsSent.length > 0 && (
-          <>
-            <h4 style={{ marginTop: '1rem' }}>📤 Εξερχόμενες Μεταφορές (Αναμονή)</h4>
-            <div className="pending-list">
-              {giftsSent.map(gift => (
-                <div key={gift.id} className="pending-item gift-out">
-                  <div className="pending-icon">📤</div>
-                  <div className="pending-info">
-                    <span className="pending-title">⭐ {gift.amount} προς {nameOf(gift.toUserId) || 'άλλο παιδί'}</span>
-                    <span className="pending-date">
-                      {format(new Date(gift.createdAt), 'd MMM HH:mm', { locale: el })}
-                    </span>
-                  </div>
-                  <button
-                    className="gift-cancel-btn"
-                    {...sound('unselect')}
-                    onClick={() => handleCancelGift(gift.id)}
-                  >
-                    Ακύρωση
-                  </button>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {waitingPurchases.length > 0 && (
-          <>
-            <h4 style={{ marginTop: '1rem' }}>Εκκρεμείς Εξαργυρώσεις</h4>
-            <div className="pending-list">
-              {waitingPurchases.map(purchase => (
-                <div key={purchase.id} className="pending-item">
-                  <div className="pending-icon">
-                    <SmartIcon value={rewardOf(purchase.rewardId)?.icon || '❓'} />
-                  </div>
-                  <div className="pending-info">
-                    <span className="pending-title">{rewardOf(purchase.rewardId)?.title}</span>
-                    <span className="pending-date">
-                      {format(new Date(purchase.createdAt), 'd MMM HH:mm', { locale: el })}
-                    </span>
-                  </div>
-                  <div className="pending-status">⏳</div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {handedOver.length > 0 && (
-          <>
-            <h4 style={{ marginTop: '1.5rem' }}>Ιστορικό Εξαργυρώσεων</h4>
-            <div className="pending-list history">
-              {handedOver.slice(0, 10).map(purchase => (
-                <div key={purchase.id} className="pending-item done">
-                  <div className="pending-icon">
-                    <SmartIcon value={rewardOf(purchase.rewardId)?.icon || '❓'} />
-                  </div>
-                  <div className="pending-info">
-                    <span className="pending-title">{rewardOf(purchase.rewardId)?.title}</span>
-                    <span className="pending-date">
-                      {format(new Date(purchase.createdAt), 'd MMM HH:mm', { locale: el })}
-                    </span>
-                  </div>
-                  <div className="pending-status">✅</div>
-                </div>
-              ))}
-            </div>
-          </>
+        ) : (
+          <div className="history-scroll">
+            {waiting.length > 0 && (
+              <section>
+                <h4>⏳ Περιμένουν γονιό</h4>
+                <div className="history-list">{waiting.map(row)}</div>
+              </section>
+            )}
+            {done.length > 0 && (
+              <section>
+                <h4>✅ Έγιναν</h4>
+                <div className="history-list">{done.map(row)}</div>
+              </section>
+            )}
+          </div>
         )}
         </HelpScreen>
       </motion.div>
 
       <style>{`
         .store-popup h4 {
-          margin: 0;
+          margin: 0 0 0.5rem;
           font-size: 0.9rem;
           opacity: 0.7;
           letter-spacing: 0.5px;
@@ -187,60 +121,73 @@ export const KidHistory: React.FC<{
           padding: 1rem;
         }
 
-        .pending-list {
+        /* One list scrolls under the header, the sections in it at their own height: never a list per
+           section squeezed to share what is left (at 800x480 that left each one 0 px, #146) */
+        .history-scroll {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+          padding-right: 0.25rem;
+        }
+
+        .history-list {
           display: flex;
           flex-direction: column;
           gap: 0.5rem;
-          overflow-y: auto;
-          flex: 1;
-          min-height: 0;
         }
 
-        .pending-item {
+        .history-row {
           display: flex;
           align-items: center;
           gap: 0.8rem;
           background: rgba(255,255,255,0.05);
-          padding: 0.8rem;
+          padding: 0.6rem 0.8rem;
           border-radius: 0.8rem;
+          flex: none;
         }
 
-        .pending-icon {
+        .history-row.waiting {
+          border-left: 3px solid #e67e22;
+        }
+
+        .history-row.done {
+          border-left: 3px solid #2ecc71;
+        }
+
+        .history-icon {
           font-size: 1.5rem;
         }
 
-        .pending-info {
+        .history-info {
           flex: 1;
+          min-width: 0;
           display: flex;
           flex-direction: column;
         }
 
-        .pending-title {
+        .history-title {
           font-weight: 600;
           font-size: 0.9rem;
+          overflow-wrap: anywhere;
         }
 
-        .pending-date {
+        .history-date {
           font-size: 0.7rem;
           opacity: 0.5;
         }
 
-        .pending-status {
+        .history-status {
           font-size: 1.2rem;
-        }
-
-        .pending-item.gift-in {
-          border-left: 3px solid #2ecc71;
-        }
-
-        .pending-item.gift-out {
-          border-left: 3px solid #e67e22;
         }
 
         .gift-cancel-btn {
           background: rgba(231, 76, 60, 0.8);
           border: none;
           color: white;
+          min-height: 44px;
           padding: 0.5rem 0.75rem;
           border-radius: 0.5rem;
           font-size: 0.8rem;

@@ -10,12 +10,13 @@ import { storeTour } from './StoreModal.help';
 import { PurchaseCelebration, Rewards, type Bought } from './Rewards';
 import { GiftForm } from './GiftForm';
 import { KidHistory } from './KidHistory';
+import { kidHistory } from './kidHistory';
 
 // A kid's own screen, opened from her picture: her stars, her exercises beside the rewards, and two popups,
 // the gift form and her history. Each part is its own file here, with its owl beside it.
 export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user, onClose }) => {
   // Earning stars sits next to spending them: her exercises of the day and «Κι άλλο πρόβλημα»
-  const { exerciseAssignments, config, lessons: library, users, purchases, gifts } = useGame();
+  const { exerciseAssignments, config, lessons: library, users, purchases, gifts, rewards } = useGame();
   // Lessons of her class in the library: the owl's edition that explains them
   const lessons = !!user.grade && library.some(l => l.grade === user.grade);
   const canEarn = exerciseAssignments.some(a => a.userId === user.id) || (!!user.grade && (config.settings.extraProblemsPerDay ?? 10) > 0);
@@ -32,9 +33,8 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
 
   // Stars promised in her pending gifts stay hers but can't be spent: the server says what is available
   const availableBalance = user.available;
-  // What her history lists (a revoked purchase isn't shown, so it doesn't count)
-  const hasHistory = purchases.some(s => s.userId === user.id && (s.status === 'pending' || s.status === 'done'))
-    || gifts.some(t => (t.fromUserId === user.id || t.toUserId === user.id) && t.status === 'pending');
+  // The «📋» button shows when her history lists something: it counts exactly its rows (#47)
+  const hasHistory = kidHistory(user.id, { purchases, gifts, rewards, users }).length > 0;
 
   // The other kids, whom she can give stars
   const otherUsers = users.filter(u => u.id !== user.id);
