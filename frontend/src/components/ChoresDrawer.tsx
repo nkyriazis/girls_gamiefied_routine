@@ -33,15 +33,16 @@ function formatTimeRemaining(expiresAt: string): string {
     return `${minutes}λ`;
 }
 
-// Get status badge info
-function getStatusBadge(status: ChoreInstance['status'], kind: ChoreKind): { text: string; color: string } {
+// The card's status line. One waiting for a parent has none: its ⏳ line says it (and the owl points there), and
+// the two would say «Περιμένει γονιό» twice (#146).
+function getStatusBadge(status: ChoreInstance['status'], kind: ChoreKind): { text: string; color: string } | null {
     switch (status) {
         case 'available':
             return { text: 'Διαθέσιμο', color: '#4cc9f0' };
         case 'claimed':
             return { text: KIND_WORDS[kind].claimed, color: '#ffd60a' };
         case 'attempted':
-            return { text: WAITING, color: '#fb8500' };
+            return null;
         case 'confirmed':
             return { text: 'Ολοκληρώθηκε! ✓', color: '#06d6a0' };
         case 'rejected':
@@ -197,9 +198,11 @@ export const ChoresDrawer: React.FC<ChoresDrawerProps> = ({ isOpen, onClose, kin
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <div className="chore-status" style={{ color: badge.color }}>
-                                                            {badge.text}
-                                                        </div>
+                                                        {badge && (
+                                                            <div className="chore-status" style={{ color: badge.color }}>
+                                                                {badge.text}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
 
