@@ -1236,7 +1236,7 @@ export function startGroupGame(
 }
 
 /**
- * «Έξοδος» / «Επιστροφή στο Ταμπλό»: a running game is cancelled (deleted); a finished one is only
+ * «✕ Κλείσιμο» / «Επιστροφή στο Ταμπλό»: a running game is cancelled (deleted); a finished one is only
  * taken off the screens (dismissedAt), so its record stays.
  */
 export function closeGroupGame(gameId: string): void {
