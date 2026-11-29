@@ -38,7 +38,7 @@ export const KidHistory: React.FC<{
     } catch (err) {
       console.error(err);
       // 400: a parent decided on it meanwhile
-      refuse(err instanceof ApiError && err.status === 400 ? 'Αυτό το δώρο δεν ακυρώνεται πια.' : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
+      refuse(err instanceof ApiError && err.status === 400 ? 'Αυτό το δώρο αστεριών δεν ακυρώνεται πια.' : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
     }
   };
 
@@ -61,7 +61,7 @@ export const KidHistory: React.FC<{
       >
         <HelpScreen tour={historyTour(user.id)}>
         <div className="store-popup-header">
-          <h3>Δραστηριότητα</h3>
+          <h3>📋 Ιστορικό</h3>
           <button className="popup-close-btn" {...sound('close')} onClick={onClose}>✕</button>
         </div>
 
@@ -75,7 +75,7 @@ export const KidHistory: React.FC<{
         </AnimatePresence>
 
         {!hasHistory && (
-          <div className="empty-state">Καμία δραστηριότητα</div>
+          <div className="empty-state">Καμία αγορά ή δώρο αστεριών ακόμα.</div>
         )}
 
         {/* Gifts to her, waiting for a parent */}
@@ -92,7 +92,7 @@ export const KidHistory: React.FC<{
                       {format(new Date(gift.createdAt), 'd MMM HH:mm', { locale: el })}
                     </span>
                   </div>
-                  <div className="pending-status">⏳ Αναμονή έγκρισης</div>
+                  <div className="pending-status">⏳ Περιμένει γονιό</div>
                 </div>
               ))}
             </div>

@@ -48,7 +48,7 @@ export const Rewards: React.FC<{
   return (
     <div className="rewards-section">
       <div className="rewards-header">
-        <h3>Εξαργύρωση</h3>
+        <h3>Ανταμοιβές</h3>
         <div className="header-buttons">{actions}</div>
       </div>
       <div className="rewards-grid" {...help('store.rewards')}>

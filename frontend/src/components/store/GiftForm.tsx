@@ -61,13 +61,13 @@ export const GiftForm: React.FC<{
         {sent ? (
           <div className="gift-sent">
             <div className="success-icon">🎉</div>
-            <p>Το αίτημα μεταφοράς στάλθηκε.</p>
+            <p>Το δώρο αστεριών στάλθηκε!</p>
             <p className="success-hint">Περιμένει γονιό.</p>
           </div>
         ) : (
           <>
             <div className="store-popup-header">
-              <h3>🎁 Δώσε Αστέρια</h3>
+              <h3>🎁 Δώρο αστεριών</h3>
               <button className="popup-close-btn" {...sound('close')} onClick={onClose}>✕</button>
             </div>
 
@@ -134,7 +134,7 @@ export const GiftForm: React.FC<{
               </button>
 
               <p className="gift-hint">
-                Τα αστέρια θα δεσμευτούν μέχρι να εγκρίνει ο γονέας.
+                Τα αστέρια περιμένουν μέχρι να εγκρίνει το δώρο ένας γονιός.
               </p>
             </div>
           </>

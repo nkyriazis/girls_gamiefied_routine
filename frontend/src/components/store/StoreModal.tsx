@@ -105,7 +105,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           <div className={`store-content ${canEarn ? 'with-earn' : ''}`}>
             {canEarn && (
               <div className="earn-section" {...help('store.earn')}>
-                <h3>Κέρδισε αστέρια</h3>
+                <h3>✏️ Ασκήσεις</h3>
                 <UserExercises user={user} />
               </div>
             )}
@@ -117,7 +117,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
                   {...sound('open')}
                   onClick={() => setShowGift(true)}
                 >
-                  🎁 Δώσε Αστέρια
+                  🎁 Δώρο αστεριών
                 </button>
               )}
               {hasHistory && (
@@ -127,7 +127,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
                   {...sound(showHistory ? 'close' : 'open')}
                   onClick={() => setShowHistory(!showHistory)}
                 >
-                  📋 Δραστηριότητα
+                  📋 Ιστορικό
                 </button>
               )}
             </>} />
