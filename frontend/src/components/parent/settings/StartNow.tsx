@@ -14,7 +14,7 @@ export function StartNow() {
     const targets = targetsOf(config, users);
     const labelOf = (assignmentId: string) => targets.find(t => t.id === assignmentId)?.label ?? assignmentId;
     const said = (t: Target, result: TriggerResult) => {
-        if ('skipped' in result) return `Ήδη σε ρουτίνα: ${labelOf(routineRuns.find(r => r.id === result.runningId)?.routineId ?? t.id)}`;
+        if ('skipped' in result) return `Ήδη σε ρουτίνα: ${labelOf(routineRuns.find(r => r.id === result.runningId)?.kidRoutineId ?? t.id)}`;
         if ('nothingStarted' in result) return `Η ροή «${t.label}» δεν ξεκίνησε τίποτα${result.cycle ? ' (κύκλος)' : ''}`;
         return `Ξεκίνησε: ${t.label}`;
     };

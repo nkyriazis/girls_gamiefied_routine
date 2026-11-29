@@ -18,7 +18,7 @@ import { Store } from './store';
 export const LEGACY_IMPORT_KEY = 'legacy_import';
 
 const COLLECTIONS = [
-  'routineExecutions', 'taskExecutions', 'purchases', 'gifts',
+  'routineRuns', 'routineRunTasks', 'purchases', 'gifts',
   'deedInstances', 'exerciseSessions', 'exerciseAssignments'
 ] as const;
 
@@ -41,7 +41,7 @@ export interface LegacyData {
  */
 export function readLegacyState(file: string): StateSnapshot {
   const empty: StateSnapshot = {
-    userStars: {}, routineExecutions: [], taskExecutions: [], purchases: [],
+    userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [],
     gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   if (!existsSync(file)) return empty;

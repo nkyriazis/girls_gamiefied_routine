@@ -35,7 +35,7 @@ before(() => server.ready());
 const { store } = db;
 
 const EMPTY: StateSnapshot = {
-  userStars: {}, routineExecutions: [], taskExecutions: [], purchases: [], gifts: [],
+  userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
   deedInstances: [], exerciseSessions: [], exerciseAssignments: []
 };
 /** u1 ⭐ 100, u2 ⭐ 20, two purchases, nothing on screen. The purchases go in against their ids' order
@@ -90,14 +90,23 @@ test('the snapshot is in a fixed order: updating a record does not move it', asy
   assert.equal(now.version, opened.version);
 });
 
-test('things outside the snapshot do not move the version: tours played, the log, a routine on screen', async () => {
+// A routine run on screen: the run itself is history (in the snapshot), where it is on screen is not
+const RUN = { id: uuid(9), userId: 'u1', routineId: 'r', kidRoutineId: 'a1', startedAt: '2026-10-01T10:00:00.000Z', totalStars: 0 };
+const PLACE = { id: uuid(9), taskIndex: 0, taskStartedAt: '2026-10-01T10:00:00.000Z' };
+
+test('things outside the snapshot do not move the version: tours played, the log, a routine on screen and its close', async () => {
   scene();
+  store.routineRuns.put(RUN);
   const opened = await open();
   db.markHelpSeen(['store@u1']);
   db.logAction('X', { a: 1 });
-  store.routineRuns.put({ id: uuid(9), userId: 'u1', routineId: 'r', taskIndex: 0, taskStartedAt: '2026-10-01T10:00:00.000Z' });
+  store.routineRunPlaces.put(PLACE); // on screen
   assert.equal((await open()).version, opened.version);
-  store.routineRuns.deleteWhere('1');
+  store.routineRunPlaces.put({ ...PLACE, taskIndex: 1 }); // a step on (its task done is history: that moves it)
+  assert.equal((await open()).version, opened.version);
+  assert.equal(db.closeRoutine(uuid(9)), true); // closed: off screen, the run kept
+  assert.equal((await open()).version, opened.version);
+  assert.deepEqual(store.routineRuns.get(uuid(9)), RUN);
 });
 
 test('saving what was opened answers the same version, and the log says nothing changed', async () => {
@@ -132,7 +141,8 @@ test('the issue: a chore confirmed after the editor opened makes its save a 409 
 test('after reloading, the same change saves, and the log lists the balances it moved and what it ended', async () => {
   scene();
   store.flowRuns.put({ id: uuid(8), flowId: 'f', steps: [], stepIndex: 0, startedAt: '2026-10-01T10:00:00.000Z' });
-  store.routineRuns.put({ id: uuid(9), userId: 'u1', routineId: 'r', taskIndex: 0, taskStartedAt: '2026-10-01T10:00:00.000Z' });
+  store.routineRuns.put(RUN);
+  store.routineRunPlaces.put(PLACE);
   const opened = await open();
   // u2 20 → 25, u1 left out (→ 0), u3 new (0 → 5), and a purchase given
   const edited: StateSnapshot = {
@@ -152,7 +162,8 @@ test('after reloading, the same change saves, and the log lists the balances it 
     cleared: { flowRuns: 1, routineRuns: 1 },
   });
   assert.equal(store.flowRuns.count(), 0);
-  assert.equal(store.routineRuns.count(), 0);
+  assert.equal(store.routineRunPlaces.count(), 0);
+  assert.deepEqual(store.routineRuns.all(), [RUN], 'the run stays, as the snapshot saved has it');
 });
 
 test('a save without a version is not checked (scripts, curl), and is logged as api', async () => {
@@ -225,4 +236,30 @@ test('a snapshot in the store\'s old names, from before #146 or from slice 1 alo
   }
   // Both names at once is not guessed at: the schema refuses the old one
   assert.equal((await save('/api/admin/validate-state', { ...beforeStore({ ...today }), gifts: [] })).body.valid, false);
+});
+
+// #146 slice 3: a snapshot saved before the routines' rename names a routine run an execution
+// (`routineExecutions`) and a task done in it a task execution (`taskExecutions`, each with its `executionId`).
+// It saves in today's names, `routineRuns` and `routineRunTasks` with `runId`, every field as it was.
+test('a snapshot with routine executions and task executions saves as routine runs and their tasks', async () => {
+  scene();
+  const now = (await open()).state;
+  const run = { ...RUN, completedAt: '2026-10-01T10:05:00.000Z', totalStars: 15 };
+  const { kidRoutineId: _, ...oldRun } = run; // a snapshot from before has no kid's routine on a run
+  const task = { id: uuid(10), runId: uuid(9), taskId: 't1', duration: 30, isOnTime: true, completedAt: '2026-10-01T10:00:30.000Z' };
+  const { runId, ...taskRest } = task;
+  const { routineRuns: _r, routineRunTasks: _t, ...rest } = now;
+  const old = { ...rest, routineExecutions: [oldRun], taskExecutions: [{ ...taskRest, executionId: runId }] };
+  assert.deepEqual(await save('/api/admin/validate-state', old), { status: 200, body: { valid: true } });
+  store.replaceState(EMPTY);
+  assert.equal((await save('/api/admin/state', old)).status, 200);
+  const back = store.snapshot();
+  assert.deepEqual(back.routineRuns, [oldRun]);
+  assert.deepEqual(back.routineRunTasks, [task]);
+  assert.deepEqual(back.purchases, now.purchases, 'the rest as it was');
+  assert.deepEqual(Object.keys(back).sort(), Object.keys(EMPTY).sort(), "today's keys only");
+  assert.equal(db.runsOnScreen().length, 0, 'nothing of it on screen');
+  // And today's snapshot keeps a run's kid's routine
+  store.replaceState({ ...EMPTY, routineRuns: [run] });
+  assert.deepEqual(store.snapshot().routineRuns, [run]);
 });

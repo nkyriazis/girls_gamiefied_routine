@@ -2,7 +2,7 @@
 // in the three lists a routine lives in, and refuse what would strand a kid or a schedule.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { DataConfig, RoutineRun } from '@shared/types';
+import type { DataConfig, RoutineRunOnScreen } from '@shared/types';
 import { newId } from './model.ts';
 import {
     addTask, applyRoutine, dropsLockedKid, formatMinutes, kidNotes, moveTask, newRoutine, parseMinutes, removeRoutine, routineDraft,
@@ -53,7 +53,11 @@ const base = (): DataConfig => ({
     settings: { timezone: 'Europe/Athens' },
 });
 
-const run = (routineId: string, userId: string): RoutineRun => ({ id: `run-${routineId}`, userId, routineId, taskIndex: 1, taskStartedAt: '2026-10-07T18:00:00Z' });
+// A run on screen of a kid's routine (its id, as in config.routineAssignments)
+const run = (kidRoutineId: string, userId: string): RoutineRunOnScreen => ({
+    id: `run-${kidRoutineId}`, userId, routineId: base().routineAssignments.find(a => a.id === kidRoutineId)!.routineId, kidRoutineId,
+    startedAt: '2026-10-07T18:00:00Z', totalStars: 0, taskIndex: 1, taskStartedAt: '2026-10-07T18:00:00Z',
+});
 
 // --- ids ---
 

@@ -409,19 +409,19 @@ server.post<{ Body: PushBody }>('/api/hooks/push', { schema: { body: pushBody } 
 
 // What kids do on a running routine or flow (see "ROUTINES AND FLOWS ON SCREEN" in db.ts).
 // Each is idempotent, so two devices reporting the same action is harmless.
-server.post('/api/executions/:executionId/tasks/:taskId/complete', async (request, reply) => {
-  const { executionId, taskId } = request.params as { executionId: string, taskId: string };
-  const result = completeTask(executionId, taskId);
+server.post('/api/routine-runs/:runId/tasks/:taskId/complete', async (request, reply) => {
+  const { runId, taskId } = request.params as { runId: string, taskId: string };
+  const result = completeTask(runId, taskId);
   return result.success ? result : reply.code(409).send(result);
 });
 
 // A parent's «Τέλος» on /parent sends { by: 'parent' } (#63): the same close, and her lane says so.
-server.post<{ Body: CloseBody }>('/api/executions/:executionId/close', {
+server.post<{ Body: CloseBody }>('/api/routine-runs/:runId/close', {
   schema: { body: closeBody },
   preValidation: async (request) => { request.body ??= {}; }, // no body at all: the kids' close, as before
 }, async (request) => {
-  const { executionId } = request.params as { executionId: string };
-  return { success: closeRoutine(executionId, request.body.by) };
+  const { runId } = request.params as { runId: string };
+  return { success: closeRoutine(runId, request.body.by) };
 });
 
 server.post('/api/flow-runs/:runId/steps/:stepIndex/dismiss', async (request) => {

@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import {
-  AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineExecution, RoutineRun, Exercise, ExerciseAnswer, ExerciseAssignment,
+  AppState, Deed, DeedInstance, ConfigSaveSource, ConfigTask, ConfigUser, DataConfig, FlowRun, FlowStep, RoutineRun, RoutineRunOnScreen, Exercise, ExerciseAnswer, ExerciseAssignment,
   ExerciseAssignmentWithExercise, ExerciseCategoryDef, ExerciseSession, ExerciseSummary, HISTORY_DAYS, HistoryEntry, HistoryPage, LAST_REWARDS_GIVEN,
   Forgiveness, ProblemExercise, ProblemReading, ProblemStep, ProblemStepAnswer, Purchase, Gift, StateSnapshot, ActionLog, TriggerResult, User
 } from '../../shared/types';
@@ -64,7 +64,7 @@ export async function appState(): Promise<AppState> {
     exerciseSessions: exerciseSessionsOnScreen(),
     exerciseAssignments: await todaysAssignments(),
     flowRuns: flowRunsView(),
-    routineRuns: routineRunsView(),
+    routineRuns: runsOnScreen(),
     helpSeen: store.helpSeen.all().map(h => h.id),
     lessons: lessonSummaries(),
     lessonRuns: lessonRuns()
@@ -276,29 +276,29 @@ function startRoutine(assignmentId: string, flowRunId?: string): { started: bool
   const assignment = config().routineAssignments.find(a => a.id === assignmentId);
   if (!assignment) return { started: false, id: '' };
   closeStaleRoutines(assignment.userId);
-  const [running] = store.routineRuns.all('userId = ?', assignment.userId);
+  const [running] = runsOnScreen('userId = ?', assignment.userId);
   if (running) return { started: false, id: running.id };
   if (flowRunId) {
     const done = finishedToday(assignment.userId, assignment.routineId);
     if (done) {
-      logAction('FLOW_ROUTINE_SKIPPED', { assignmentId, userId: assignment.userId, flowRunId, reason: 'done-today', executionId: done.id });
+      logAction('FLOW_ROUTINE_SKIPPED', { assignmentId, userId: assignment.userId, flowRunId, reason: 'done-today', runId: done.id });
       return { started: false, id: done.id };
     }
   }
 
   const now = new Date().toISOString();
   const id = randomUUID();
-  store.routineExecutions.put({ id, userId: assignment.userId, routineId: assignment.routineId, startedAt: now, totalStars: 0 });
-  store.routineRuns.put({ id, userId: assignment.userId, routineId: assignmentId, taskIndex: 0, taskStartedAt: now, flowRunId });
+  store.routineRuns.put({ id, userId: assignment.userId, routineId: assignment.routineId, kidRoutineId: assignmentId, startedAt: now, totalStars: 0 });
+  store.routineRunPlaces.put({ id, taskIndex: 0, taskStartedAt: now, flowRunId });
   return { started: true, id };
 }
 
-// Her execution of a routine (the routine's id, not the assignment's) started today
+// Her run of a routine (the routine's id, not the kid's routine's: any kid's routine of it) started today
 // in settings.timezone, as closeStaleRoutines counts days, and finished (every task done).
 // A start she left with ✕ doesn't count. The latest, if she did it more than once.
-function finishedToday(userId: string, routineId: string): RoutineExecution | undefined {
+function finishedToday(userId: string, routineId: string): RoutineRun | undefined {
   const timezone = config().settings?.timezone || 'Europe/Athens';
-  const done = store.routineExecutions.all(
+  const done = store.routineRuns.all(
     'userId = ? AND routineId = ? AND completedAt IS NOT NULL AND startedAt >= ?',
     userId, routineId, dayStart(timezone));
   return done[done.length - 1];
@@ -374,7 +374,7 @@ function endFlow(run: FlowRun): void {
 function childClosed(runId: string): void {
   const run = store.flowRuns.get(runId);
   if (!run || starting.has(runId) || run.steps[run.stepIndex]?.type === 'alarm') return;
-  const waiting = store.routineRuns.all('flowRunId = ?', runId).length + store.flowRuns.all('parentRunId = ?', runId).length;
+  const waiting = store.routineRunPlaces.all('flowRunId = ?', runId).length + store.flowRuns.all('parentRunId = ?', runId).length;
   if (waiting === 0) enterStep(run, run.stepIndex + 1);
 }
 
@@ -418,17 +418,18 @@ export function dismissAlarm(runId: string, stepIndex: number): boolean {
  */
 export function closeRoutine(runId: string, by: 'kid' | 'parent' = 'kid'): boolean {
   const run = store.transaction(() => {
-    const run = store.routineRuns.get(runId);
+    const [run] = runsOnScreen('id = ?', runId);
     if (run) endRoutine(run, 'ROUTINE_CLOSED');
     return run;
   });
-  if (run && by === 'parent' && !run.finishedAt) sync.notify({ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId, userId: run.userId, routineId: run.routineId } });
+  if (run && by === 'parent' && !run.completedAt) sync.notify({ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId, userId: run.userId, kidRoutineId: run.kidRoutineId } });
   return !!run;
 }
 
-function endRoutine(run: Omit<RoutineRun, 'totalStars'>, logType: string): void {
-  store.routineRuns.deleteWhere('id = ?', run.id);
-  logAction(logType, { runId: run.id, userId: run.userId, finished: !!run.finishedAt });
+// The run leaves the screen (its place goes); the run itself stays, as history.
+function endRoutine(run: RoutineRunOnScreen, logType: string): void {
+  store.routineRunPlaces.deleteWhere('id = ?', run.id);
+  logAction(logType, { runId: run.id, userId: run.userId, finished: !!run.completedAt });
   if (run.flowRunId) childClosed(run.flowRunId);
 }
 
@@ -441,11 +442,8 @@ export function closeStaleRoutines(userId?: string): number {
   return store.transaction(() => {
     const timezone = config().settings?.timezone || 'Europe/Athens';
     const today = localDateStr(timezone);
-    const runs = userId ? store.routineRuns.all('userId = ?', userId) : store.routineRuns.all();
-    const stale = runs.filter(run => {
-      const startedAt = store.routineExecutions.get(run.id)?.startedAt ?? run.taskStartedAt;
-      return localDateStr(timezone, new Date(startedAt)) < today;
-    });
+    const runs = userId ? runsOnScreen('userId = ?', userId) : runsOnScreen();
+    const stale = runs.filter(run => localDateStr(timezone, new Date(run.startedAt)) < today);
     stale.forEach(run => endRoutine(run, 'ROUTINE_CLOSED_STALE'));
     return stale.length;
   });
@@ -485,9 +483,18 @@ function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
   return users.map(u => u.id).filter(id => kids.has(id));
 }
 
-/** Routine runs as clients render them, with the stars earned so far. */
-function routineRunsView(): RoutineRun[] {
-  return store.routineRuns.all().map(run => ({ ...run, totalStars: store.routineExecutions.get(run.id)?.totalStars ?? 0 }));
+/**
+ * The routine runs on screen (each with its place), in the order they came on screen, optionally only those
+ * matching an SQL condition on routine_runs (`userId = ?`, `id = ?`). What clients render (AppState.routineRuns).
+ */
+export function runsOnScreen(where = '1', ...params: (string | number)[]): RoutineRunOnScreen[] {
+  const places = new Map(store.routineRunPlaces.all().map(p => [p.id, p]));
+  if (!places.size) return [];
+  const runs = new Map(store.routineRuns.all(`id IN (SELECT id FROM routine_run_places) AND (${where})`, ...params).map(r => [r.id, r]));
+  return [...places.values()].flatMap(({ id, ...place }) => {
+    const run = runs.get(id);
+    return run?.kidRoutineId ? [{ ...run, kidRoutineId: run.kidRoutineId, ...place }] : [];
+  });
 }
 
 export type TaskCompletion =
@@ -501,10 +508,9 @@ export type TaskCompletion =
  */
 export function completeTask(runId: string, taskId: string): TaskCompletion {
   return store.transaction(() => {
-    const run = store.routineRuns.get(runId);
-    const execution = store.routineExecutions.get(runId);
-    if (!run || !execution || run.finishedAt) return { success: false, error: 'Routine is not running' };
-    const tasks = assignmentTasks(run.routineId);
+    const [run] = runsOnScreen('id = ?', runId);
+    if (!run || run.completedAt) return { success: false, error: 'Routine is not running' };
+    const tasks = assignmentTasks(run.kidRoutineId);
     const task = tasks[run.taskIndex];
     if (!task || task.id !== taskId) return { success: false, error: 'Not the current task' };
 
@@ -512,16 +518,13 @@ export function completeTask(runId: string, taskId: string): TaskCompletion {
     const duration = Math.round((now.getTime() - new Date(run.taskStartedAt).getTime()) / 1000);
     const isOnTime = duration <= task.durationSeconds;
     const stars = isOnTime ? (task.stars || 0) : (task.lateStars ?? 0);
-    store.taskExecutions.put({ id: randomUUID(), executionId: runId, taskId, duration, isOnTime, completedAt: now.toISOString() });
+    store.routineRunTasks.put({ id: randomUUID(), runId, taskId, duration, isOnTime, completedAt: now.toISOString() });
     const last = run.taskIndex + 1 >= tasks.length;
-    store.routineExecutions.put({
-      ...execution, totalStars: (execution.totalStars || 0) + stars, ...(last ? { completedAt: now.toISOString() } : {})
-    });
-    store.routineRuns.put(last
-      ? { ...run, finishedAt: now.toISOString() }
-      : { ...run, taskIndex: run.taskIndex + 1, taskStartedAt: now.toISOString() });
-    if (stars > 0) awardStars(execution.userId, stars);
-    logAction('TASK_COMPLETE', { executionId: runId, taskId, starsAwarded: stars, userId: execution.userId, duration, isOnTime });
+    const { taskIndex, taskStartedAt, flowRunId, ...stored } = run;
+    store.routineRuns.put({ ...stored, totalStars: (run.totalStars || 0) + stars, ...(last ? { completedAt: now.toISOString() } : {}) });
+    if (!last) store.routineRunPlaces.put({ id: runId, taskIndex: taskIndex + 1, taskStartedAt: now.toISOString(), flowRunId });
+    if (stars > 0) awardStars(run.userId, stars);
+    logAction('TASK_COMPLETE', { runId, taskId, starsAwarded: stars, userId: run.userId, duration, isOnTime });
     return { success: true, starsAwarded: stars };
   });
 }
@@ -791,7 +794,7 @@ export function replaceState(state: StateSnapshot, { version, source = 'api' }: 
       // Nothing written; logged after the transaction (a throw in it would roll the entry back too)
       return { stale: current };
     }
-    const cleared = { flowRuns: store.flowRuns.count(), routineRuns: store.routineRuns.count() };
+    const cleared = { flowRuns: store.flowRuns.count(), routineRuns: store.routineRunPlaces.count() };
     store.replaceState(state);
     const after = store.snapshot();
     const kids = [...new Set([...Object.keys(before.userStars), ...Object.keys(after.userStars)])];

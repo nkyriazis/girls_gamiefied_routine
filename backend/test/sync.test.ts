@@ -112,7 +112,7 @@ test('the store reports every runtime-state write, and only those', () => {
   store.purchases.deleteWhere('id = ?', uuid(1)); expect(1, 'delete');
   store.appendLog({ id: uuid(2), timestamp: 't', type: 'X', details: {} }); expect(0, 'action log');
   store.replaceState({
-    userStars: {}, routineExecutions: [], taskExecutions: [], purchases: [], gifts: [],
+    userStars: {}, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
     deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   assert.ok(changes > 0, 'replaceState');

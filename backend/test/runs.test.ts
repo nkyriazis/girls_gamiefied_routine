@@ -67,12 +67,13 @@ if (change?.type !== 'updated') throw new Error(`test config rejected: ${JSON.st
 const { store } = db;
 
 const flowRun = (flowId: string) => store.flowRuns.all('flowId = ?', flowId)[0];
-const routineRun = (userId: string) => store.routineRuns.all('userId = ?', userId)[0];
+// Her routine run on screen (its run and its place), as clients get it
+const routineRun = (userId: string) => db.runsOnScreen('userId = ?', userId)[0];
 function reset() {
   store.flowRuns.deleteWhere('1');
-  store.routineRuns.deleteWhere('1');
-  store.routineExecutions.deleteWhere('1'); // a flow skips a routine finished today (#58)
-  store.taskExecutions.deleteWhere('1');
+  store.routineRunPlaces.deleteWhere('1');
+  store.routineRuns.deleteWhere('1'); // a flow skips a routine finished today (#58)
+  store.routineRunTasks.deleteWhere('1');
 }
 
 test('a flow runs on the server: alarms, parallel routines, sub-flows, then it ends', () => {
@@ -81,7 +82,7 @@ test('a flow runs on the server: alarms, parallel routines, sub-flows, then it e
   assert.equal(flowRun('both').stepIndex, 0);
   assert.equal(flowRun('f1').parentRunId, flowRun('both').id);
   assert.equal(flowRun('f1').stepIndex, 0); // alarm, waiting
-  assert.equal(store.routineRuns.count(), 0);
+  assert.equal(store.routineRunPlaces.count(), 0);
 
   // Triggering it again restarts it (no duplicates)
   const firstId = flowRun('both').id;
@@ -102,9 +103,9 @@ test('a flow runs on the server: alarms, parallel routines, sub-flows, then it e
   assert.deepEqual(db.completeTask(run.id, 't1'), { success: false, error: 'Not the current task' }, 'double tap');
   assert.equal(routineRun('u1').taskIndex, 1);
   assert.deepEqual(db.completeTask(run.id, 't2'), { success: true, starsAwarded: 5 });
-  assert.ok(routineRun('u1').finishedAt);
-  assert.ok(store.routineExecutions.get(run.id)?.completedAt);
-  assert.equal(store.routineExecutions.get(run.id)?.totalStars, 15);
+  assert.ok(routineRun('u1').completedAt);
+  assert.equal(store.routineRuns.get(run.id)?.totalStars, 15);
+  assert.deepEqual(store.routineRunTasks.all('runId = ?', run.id).map(t => [t.taskId, t.isOnTime]), [['t1', true], ['t2', true]]);
 
   // The finished routine stays on screen (reward) until a client closes it
   assert.ok(flowRun('f1'));
@@ -124,7 +125,7 @@ test('a user has one routine at a time; a late task earns lateStars', () => {
   assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'assignment', id: 'a1' });
   const run = routineRun('u1');
   assert.deepEqual(db.triggerAction('a1'), { success: true, skipped: true, type: 'assignment', id: 'a1', runningId: run.id });
-  store.routineRuns.put({ ...run, taskStartedAt: new Date(Date.now() - 120_000).toISOString() });
+  store.routineRunPlaces.put({ ...store.routineRunPlaces.get(run.id)!, taskStartedAt: new Date(Date.now() - 120_000).toISOString() });
   assert.deepEqual(db.completeTask(run.id, 't1'), { success: true, starsAwarded: 1 });
 });
 
@@ -186,7 +187,7 @@ test('#121: a step whose sub-flow starts itself still starts its other actions',
   db.triggerAction('cycle');
   db.dismissAlarm(flowRun('cycle').id, 0);
   // cycle-b: its own start is refused, its routine starts, and it waits for that routine
-  assert.equal(routineRun('u2').routineId, 'a2');
+  assert.equal(routineRun('u2').kidRoutineId, 'a2');
   assert.equal(flowRun('cycle-b').parentRunId, flowRun('cycle').id);
   assert.deepEqual(cycles(since).map(c => c.flowId), ['cycle-b']);
   db.closeRoutine(routineRun('u2').id);
@@ -220,6 +221,7 @@ test('runs are in the client state and in the database (a restart resumes them)'
 
   const reopened = new Store(process.env.DB_FILE!); // what a restarted server reads
   assert.deepEqual(reopened.routineRuns.all(), store.routineRuns.all());
+  assert.deepEqual(reopened.routineRunPlaces.all(), store.routineRunPlaces.all());
   assert.deepEqual(reopened.flowRuns.all(), store.flowRuns.all());
   reopened.close();
 });
@@ -229,7 +231,7 @@ test('a routine left open on an earlier day is closed: on the next trigger and b
   const yesterday = new Date(Date.now() - 36 * 3600_000).toISOString();
   const backdate = (userId: string) => {
     const run = routineRun(userId);
-    store.routineExecutions.put({ ...store.routineExecutions.get(run.id)!, startedAt: yesterday });
+    store.routineRuns.put({ ...store.routineRuns.get(run.id)!, startedAt: yesterday });
     return run;
   };
 
@@ -305,13 +307,13 @@ test('she is in her routine and dismisses her alarm: her routine goes on, nothin
   db.triggerAction('a1');
   const mine = routineRun('u1').id;
   db.completeTask(mine, 't1');
-  const executions = store.routineExecutions.count();
+  const runs = store.routineRuns.count();
   db.triggerAction('f1');
   assert.equal(db.dismissAlarm(flowRun('f1').id, 0), true);
-  assert.equal(store.routineRuns.count(), 1);
+  assert.equal(store.routineRunPlaces.count(), 1);
   assert.equal(routineRun('u1').id, mine, 'the same run, not a second one');
   assert.equal(routineRun('u1').taskIndex, 1, 'where she was');
-  assert.equal(store.routineExecutions.count(), executions, 'no second execution');
+  assert.equal(store.routineRuns.count(), runs, 'no second run');
   assert.equal(flowRun('f1'), undefined, 'the flow moved on and ended');
 });
 
@@ -325,7 +327,7 @@ test('#121: rr (her routine, then rr): her ✕ starts it over with her routine; 
     const run = flowRun('rr');
     db.closeRoutine(routineRun('u1').id); // ✕
     assert.notEqual(flowRun('rr').id, run.id, 'rr started over');
-    assert.equal(routineRun('u1').routineId, 'a1', 'with her routine again');
+    assert.equal(routineRun('u1').kidRoutineId, 'a1', 'with her routine again');
   }
   assert.deepEqual(cycles(since), []);
   const run = routineRun('u1');
@@ -348,7 +350,7 @@ function doneByHand() {
   db.completeTask(run.id, 't2');
   db.closeRoutine(run.id);
 }
-const executionsOf = (userId: string) => store.routineExecutions.all('userId = ?', userId).length;
+const runsOf = (userId: string) => store.routineRuns.all('userId = ?', userId).length;
 const starsOf = (userId: string) => db.usersWithStars().find(u => u.id === userId)!.stars;
 const skips = () => store.recentLogs(50).filter(l => l.type === 'FLOW_ROUTINE_SKIPPED').map(l => l.details);
 
@@ -361,7 +363,7 @@ test('#58: her flow reaches a routine she finished today: her alarm rings, dismi
   assert.ok(flowRun('f1'), 'her alarm rings: an alarm is never hidden (#25)');
   assert.equal(db.dismissAlarm(flowRun('f1').id, 0), true);
   assert.equal(routineRun('u1'), undefined, 'the routine does not start again');
-  assert.equal(executionsOf('u1'), 1, 'no second execution');
+  assert.equal(runsOf('u1'), 1, 'no second run');
   assert.equal(starsOf('u1'), stars, 'no second stars');
   assert.equal(flowRun('f1'), undefined, 'the flow moved on and ended');
   const [skip, ...more] = skips().slice(before) as { userId: string; reason: string }[];
@@ -377,7 +379,7 @@ test('#58: a flow for both kids with one done: the alarm names both, only the ot
   db.dismissAlarm(flowRun('together').id, 0);
   assert.equal(routineRun('u1'), undefined);
   assert.ok(routineRun('u2'));
-  assert.equal(executionsOf('u1'), 1);
+  assert.equal(runsOf('u1'), 1);
   db.closeRoutine(routineRun('u2').id);
   assert.equal(flowRun('together'), undefined);
 });
@@ -385,12 +387,12 @@ test('#58: a flow for both kids with one done: the alarm names both, only the ot
 test('#58: finished yesterday does not count: her flow starts it again', () => {
   reset();
   doneByHand();
-  const [execution] = store.routineExecutions.all('userId = ?', 'u1');
-  store.routineExecutions.put({ ...execution, startedAt: new Date(Date.now() - 36 * 3600_000).toISOString() });
+  const [done] = store.routineRuns.all('userId = ?', 'u1');
+  store.routineRuns.put({ ...done, startedAt: new Date(Date.now() - 36 * 3600_000).toISOString() });
   db.triggerAction('f1');
   db.dismissAlarm(flowRun('f1').id, 0);
   assert.ok(routineRun('u1'));
-  assert.equal(executionsOf('u1'), 2);
+  assert.equal(runsOf('u1'), 2);
 });
 
 test('#58: started today but left unfinished (✕) does not count: her flow starts it', () => {
@@ -401,14 +403,14 @@ test('#58: started today but left unfinished (✕) does not count: her flow star
   db.triggerAction('f1');
   db.dismissAlarm(flowRun('f1').id, 0);
   assert.ok(routineRun('u1'));
-  assert.equal(executionsOf('u1'), 2);
+  assert.equal(runsOf('u1'), 2);
 });
 
 test('#58: a routine started by itself (push, its own schedule, «Ξεκίνα τώρα») still starts after she finished it', () => {
   reset();
   doneByHand();
   assert.deepEqual(db.triggerAction('a1'), { success: true, type: 'assignment', id: 'a1' });
-  assert.equal(executionsOf('u1'), 2);
+  assert.equal(runsOf('u1'), 2);
 });
 
 test('#58: "today" begins at local midnight in settings.timezone', () => {
@@ -438,7 +440,7 @@ test('#63: a parent ends her routine: the same close, and the kids\' screens hea
   assert.equal(db.closeRoutine(run.id, 'parent'), true);
   assert.equal(routineRun('u1'), undefined);
   assert.equal(flowRun('f1'), undefined, 'her flow moved on, as after her ✕');
-  assert.deepEqual(events, [{ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId: run.id, userId: 'u1', routineId: 'a1' } }]);
+  assert.deepEqual(events, [{ type: 'ROUTINE_ENDED_BY_PARENT', payload: { runId: run.id, userId: 'u1', kidRoutineId: 'a1' } }]);
   assert.equal(db.closeRoutine(run.id, 'parent'), false, 'a second tap, or her ✕ racing it, is a no-op');
   assert.equal(events.length, 1, 'and says nothing');
   stop();
@@ -451,4 +453,44 @@ test('#63: her own ✕ (or the reward closing) says nothing more than the new st
   db.closeRoutine(routineRun('u1').id);
   assert.deepEqual(events, []);
   stop();
+});
+
+// #146 slice 3: a routine run is one row from its start to its close (routine_runs); where it is on screen is
+// its place (routine_run_places), which a close removes. The guards that leaned on the run leaving the
+// screen hold: a task on a closed run pays nothing, a second close is a no-op, and the flow moves on.
+test('a routine run is one row, kept as history after its close; a task on a closed run pays nothing', () => {
+  reset();
+  db.triggerAction('f1');
+  db.dismissAlarm(flowRun('f1').id, 0);
+  const run = routineRun('u1');
+  assert.deepEqual([run.routineId, run.kidRoutineId, run.userId, run.totalStars, run.flowRunId],
+    ['r', 'a1', 'u1', 0, flowRun('f1').id], 'the routine and the kid\'s routine, each under its own name');
+  db.completeTask(run.id, 't1');
+  const stars = starsOf('u1');
+
+  assert.equal(db.closeRoutine(run.id), true, 'her ✕');
+  assert.equal(flowRun('f1'), undefined, 'the flow moved on after the close');
+  assert.equal(store.routineRunPlaces.get(run.id), undefined, 'off screen');
+  const { taskIndex: _i, taskStartedAt: _t, flowRunId: _f, ...history } = { ...run, totalStars: 10 };
+  assert.deepEqual(store.routineRuns.get(run.id), history, 'the run stays, as history');
+  assert.equal(store.snapshot().routineRuns.slice(-1)[0]?.id, run.id);
+
+  assert.deepEqual(db.completeTask(run.id, 't2'), { success: false, error: 'Routine is not running' }, 'a task on a closed run');
+  assert.equal(starsOf('u1'), stars, 'pays nothing');
+  assert.equal(store.routineRunTasks.all('runId = ?', run.id).length, 1, 'and records nothing');
+  assert.equal(db.closeRoutine(run.id), false, 'a second close is a no-op');
+  assert.equal(db.closeRoutine(run.id, 'parent'), false, 'a parent\'s too');
+});
+
+test('a kid has one routine on screen: the database refuses a second place for her', () => {
+  reset();
+  db.triggerAction('a1');
+  const other = '00000000-0000-4000-8000-000000000099';
+  store.routineRuns.put({ id: other, userId: 'u1', routineId: 'r', kidRoutineId: 'a1', startedAt: new Date().toISOString(), totalStars: 0 });
+  assert.throws(() => store.routineRunPlaces.put({ id: other, taskIndex: 0, taskStartedAt: new Date().toISOString() }), /one routine on screen/);
+  db.triggerAction('a2');
+  assert.equal(store.routineRunPlaces.count(), 2, 'another kid\'s is fine');
+  const mine = routineRun('u1');
+  store.routineRunPlaces.put({ id: mine.id, taskIndex: 1, taskStartedAt: mine.taskStartedAt });
+  assert.equal(routineRun('u1').taskIndex, 1, 'and her own place moves');
 });

@@ -78,11 +78,11 @@ export const api = {
   pushNow: (id: string) => post<TriggerResult>('/hooks/push', { id }, 'Failed to push'),
 
   // Running routines and flows: report what the kid did; the server moves them on.
-  completeTask: (executionId: string, taskId: string) =>
-    post<{ success: boolean, starsAwarded: number }>(`/executions/${executionId}/tasks/${taskId}/complete`, {}, 'Failed to complete task'),
-  closeRoutine: (executionId: string) => post(`/executions/${executionId}/close`, {}, 'Failed to close routine'),
+  completeTask: (runId: string, taskId: string) =>
+    post<{ success: boolean, starsAwarded: number }>(`/routine-runs/${runId}/tasks/${taskId}/complete`, {}, 'Failed to complete task'),
+  closeRoutine: (runId: string) => post(`/routine-runs/${runId}/close`, {}, 'Failed to close routine'),
   // A parent's «Τέλος» on /parent (#63): the same close; the kids' screens hear it was a parent's
-  endRoutine: (executionId: string) => post(`/executions/${executionId}/close`, { by: 'parent' }, 'Failed to end routine'),
+  endRoutine: (runId: string) => post(`/routine-runs/${runId}/close`, { by: 'parent' }, 'Failed to end routine'),
   dismissAlarm: (runId: string, stepIndex: number) => post(`/flow-runs/${runId}/steps/${stepIndex}/dismiss`, {}, 'Failed to dismiss alarm'),
 
   // Stars and rewards

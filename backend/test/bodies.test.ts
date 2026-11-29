@@ -13,7 +13,9 @@ const icon = { type: 'emoji' as const, value: 'x' };
 const cfg: DataConfig = {
   schemaVersion: 2,
   users: [{ id: 'u1', name: 'Ηλέκτρα', avatar: icon, color: 'red' }, { id: 'u2', name: 'Ιφιγένεια', avatar: icon, color: 'blue' }],
-  tasks: [], routines: [], routineTasks: [], routineAssignments: [], flows: [], schedules: [],
+  tasks: [{ id: 't1', title: 'Δόντια', icon, stars: 10 }], routines: [{ id: 'r', title: 'Πρωί', themeColor: 'red', icon }],
+  routineTasks: [{ id: 'rt1', routineId: 'r', taskId: 't1', order: 1, durationSeconds: 60 }],
+  routineAssignments: [{ id: 'a1', userId: 'u1', routineId: 'r' }], flows: [], schedules: [],
   rewards: [{ id: 'park', title: 'Park', cost: 10, icon }],
   deeds: [{ id: 'dishes', title: 'Πλύσιμο Πιάτων', icon, defaultStars: 10, availabilityCron: '0 18 * * *', expirationHours: 4 }],
   settings: { timezone: 'Europe/Athens' }
@@ -47,7 +49,7 @@ const GAME = uuid(4);
  *  her daily exercise (a pool item) not answered yet, and a running group game. */
 function scene() {
   store.replaceState({
-    userStars: { u1: 100, u2: 20 }, routineExecutions: [], taskExecutions: [], purchases: [], gifts: [],
+    userStars: { u1: 100, u2: 20 }, routineRuns: [], routineRunTasks: [], purchases: [], gifts: [],
     deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   const now = Date.now();
@@ -192,7 +194,7 @@ test('an answer must be there (any JSON value), and the other bodies name what t
   await refused('POST', '/api/help/seen', '{"tourIds":[]}');
   await refused('POST', '/api/help/reset', '{"userId":5}');
   await refused('POST', '/api/hooks/push', '{"id":""}');
-  await refused('POST', '/api/executions/x/close', '{"by":"teacher"}');
+  await refused('POST', '/api/routine-runs/x/close', '{"by":"teacher"}');
   await refused('POST', '/api/admin/validate-cron', '{"cron":5}', 400, /^body\/cron must be string$/);
   // «Δείξε μου» on a problem names the step on screen (#68)
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`, '{"step":"1"}', 400, /^body\/step must be integer$/);
@@ -235,9 +237,9 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   await ok('POST', '/api/help/reset', {});
   await ok('POST', '/api/help/reset'); // no body at all: every tour
   assert.equal(store.helpSeen.count(), 0);
-  await ok('POST', '/api/executions/x/close', {}); // the kids' ✕ (no such run here: a no-op)
-  await ok('POST', '/api/executions/x/close'); // no body at all: the same
-  await ok('POST', '/api/executions/x/close', { by: 'parent' }); // a parent's «Τέλος» (#63)
+  await ok('POST', '/api/routine-runs/x/close', {}); // the kids' ✕ (no such run here: a no-op)
+  await ok('POST', '/api/routine-runs/x/close'); // no body at all: the same
+  await ok('POST', '/api/routine-runs/x/close', { by: 'parent' }); // a parent's «Τέλος» (#63)
   assert.deepEqual(await ok('POST', '/api/admin/validate-cron', { cron: '0 7 * * 1-5' }), { error: null }); // the forms' raw cron field (#89)
 });
 
@@ -260,4 +262,22 @@ test("a refused exercises save says what is wrong in a line, not AJV's JSON (#31
   assert.equal(res.status, 400);
   assert.equal(res.body.error, 'Exercises validation failed: /exercises/0/correctIndex must be integer');
   assert.equal(readFileSync(process.env.EXERCISES_FILE!, 'utf-8'), file);
+});
+
+// #146 slice 3: a routine run's routes are /api/routine-runs/…; the old /api/executions/… answer 404 and
+// change nothing (a kiosk on an old bundle can't complete a task or close a routine until it reloads)
+test('the routine run routes go by the run, and the old /api/executions ones are gone', async () => {
+  scene();
+  db.triggerAction('a1');
+  const runId = db.runsOnScreen('userId = ?', 'u1')[0].id;
+  const stars = store.getStars('u1');
+  for (const url of [`/api/executions/${runId}/tasks/t1/complete`, `/api/executions/${runId}/close`]) {
+    assert.equal((await call('POST', url, '{}')).status, 404, url);
+  }
+  assert.equal(store.getStars('u1'), stars, 'paid nothing');
+  assert.equal(db.runsOnScreen('userId = ?', 'u1')[0]?.taskIndex, 0, 'still on her first task');
+  assert.equal((await call('POST', `/api/routine-runs/${runId}/tasks/t1/complete`, '{}')).status, 200);
+  assert.equal(store.getStars('u1'), stars + 10);
+  assert.deepEqual((await call('POST', `/api/routine-runs/${runId}/close`, '{}')).body, { success: true });
+  assert.deepEqual(db.runsOnScreen(), []);
 });

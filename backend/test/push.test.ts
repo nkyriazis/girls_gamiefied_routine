@@ -41,7 +41,7 @@ const { store } = db;
 before(() => server.ready());
 beforeEach(() => {
   store.flowRuns.deleteWhere('1');
-  store.routineRuns.deleteWhere('1');
+  store.routineRunPlaces.deleteWhere('1');
   store.logs.deleteWhere('1');
 });
 
@@ -49,7 +49,7 @@ const post = async (url: string, body: unknown) => {
   const res = await server.inject({ method: 'POST', url, payload: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
   return { status: res.statusCode, body: res.json() as Record<string, unknown> };
 };
-const running = () => store.routineRuns.all('1').map(r => r.routineId).sort();
+const running = () => db.runsOnScreen().map(r => r.kidRoutineId).sort();
 const logged = (type: string) => store.logs.all('type = ?', type);
 
 test('push starts the routine named, and not the other kid’s routine due at the same minute', async () => {
@@ -83,7 +83,7 @@ test('push starts its target now, whatever its schedule says: no simulated time,
 
 test('a kid already in a routine keeps it: the push answers skipped, with the run on screen', async () => {
   await post('/api/hooks/push', { id: 'a1' });
-  const [run] = store.routineRuns.all('1');
+  const [run] = db.runsOnScreen();
   const res = await post('/api/hooks/push', { id: 'a1' });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { success: true, skipped: true, type: 'assignment', id: 'a1', runningId: run.id });

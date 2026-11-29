@@ -1,4 +1,4 @@
-import type { ConfigRoutine, ConfigTask, DataConfig, RoutineAssignment, RoutineRun, RoutineTask } from '@shared/types';
+import type { ConfigRoutine, ConfigTask, DataConfig, RoutineAssignment, RoutineRunOnScreen, RoutineTask } from '@shared/types';
 import { describeCron } from '../cron.ts';
 import { asFormIcon, newId, THEME_COLORS, uniqueId } from './model.ts';
 
@@ -165,12 +165,12 @@ export interface KidNote { userId: string; text: string; locked: boolean }
 // One line per kid who has the routine in the draft: when it starts for her, or that nothing starts it.
 // `locked`: she can't be unticked, because a schedule or a flow starts it (they name her assignment: remove
 // that first) or she is in it on screen now (her run would be left without its routine).
-export function kidNotes(config: DataConfig, runs: RoutineRun[], draft: RoutineDraft): KidNote[] {
+export function kidNotes(config: DataConfig, runs: RoutineRunOnScreen[], draft: RoutineDraft): KidNote[] {
     const kids = [...config.users.map(u => u.id).filter(id => draft.kids.includes(id)), ...draft.kids.filter(id => !config.users.some(u => u.id === id))];
     return kids.map(userId => {
         const name = config.users.find(u => u.id === userId)?.name ?? userId;
         const ids = assignmentsOf(config, draft.id).filter(a => a.userId === userId).map(a => a.id);
-        const running = runs.some(r => ids.includes(r.routineId));
+        const running = runs.some(r => ids.includes(r.kidRoutineId));
         const schedules = config.schedules.filter(s => s.type === 'routine' && ids.includes(s.targetId));
         const flows = [...new Set(ids.flatMap(id => flowsStarting(config, id)))];
         const sentences: string[] = [];
@@ -194,13 +194,13 @@ export function kidNotes(config: DataConfig, runs: RoutineRun[], draft: RoutineD
 
 // Whether the draft unticks a kid who can't be unticked now, by the live config and runs (a schedule
 // or a run may have come since the sheet opened, when her chip was still free).
-export function dropsLockedKid(config: DataConfig, runs: RoutineRun[], draft: RoutineDraft): boolean {
+export function dropsLockedKid(config: DataConfig, runs: RoutineRunOnScreen[], draft: RoutineDraft): boolean {
     return kidNotes(config, runs, routineDraft(config, draft.id)).some(n => n.locked && !draft.kids.includes(n.userId));
 }
 
 // Why the routine can't be deleted now, or null: a kid can't lose it. The sheet shows why above, in
 // her note (kidNotes), so this names the kids.
-export function routineLock(config: DataConfig, runs: RoutineRun[], routineId: string): string | null {
+export function routineLock(config: DataConfig, runs: RoutineRunOnScreen[], routineId: string): string | null {
     const locked = kidNotes(config, runs, routineDraft(config, routineId)).filter(n => n.locked);
     const names = locked.map(n => config.users.find(u => u.id === n.userId)?.name ?? n.userId);
     return locked.length ? `Δεν διαγράφεται ακόμα. Πρώτα να μπορούν να βγουν από αυτήν: ${names.join(', ')} (δες πιο πάνω γιατί).` : null;
@@ -208,9 +208,9 @@ export function routineLock(config: DataConfig, runs: RoutineRun[], routineId: s
 
 // The kids who have this routine on screen now. Its task list is then locked: the run counts tasks by
 // position (taskIndex), so a task added, removed or moved would put her on another task or past the end.
-export function runningKids(config: DataConfig, runs: RoutineRun[], routineId: string): string[] {
+export function runningKids(config: DataConfig, runs: RoutineRunOnScreen[], routineId: string): string[] {
     const ids = assignmentsOf(config, routineId).map(a => a.id);
-    return [...new Set(runs.filter(r => ids.includes(r.routineId)).map(r => r.userId))];
+    return [...new Set(runs.filter(r => ids.includes(r.kidRoutineId)).map(r => r.userId))];
 }
 
 // The routines a task is in, by title

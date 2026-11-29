@@ -77,17 +77,9 @@ export interface FlowRun {
   userIds?: string[];
 }
 
-// A routine on screen for a user (server state), at most one per user.
-export interface RoutineRun {
-  id: string; // the RoutineExecution id
-  userId: string;
-  routineId: string; // routine assignment id (User.routines[].id)
-  taskIndex: number;
-  taskStartedAt: string;
-  finishedAt?: string; // all tasks done; the reward shows until a client closes it
-  flowRunId?: string; // the flow run waiting for this routine
-  totalStars?: number; // stars earned so far (from the execution; not stored on the run)
-}
+// A routine run on screen (server state, AppState.routineRuns), at most one per kid: the run (its row in
+// routine_runs, RoutineRun) and where it is on screen (its row in routine_run_places, RoutineRunPlace).
+export type RoutineRunOnScreen = RoutineRun & { kidRoutineId: string } & Omit<RoutineRunPlace, 'id'>;
 
 // What starting a routine assignment, a flow or 'alarm' answers (POST /api/hooks/push, «Ξεκίνα τώρα»).
 // A kid already in a routine keeps it: skipped, with the run on screen (runningId, a RoutineRun id).
@@ -374,18 +366,31 @@ export interface ExerciseSession {
 
 // --- Runtime history (persisted in the backend database) ---
 
-export interface RoutineExecution {
+// One go at a kid's routine, from its start to its close (GLOSSARY.md: Routine run): on screen while it runs
+// (with its RoutineRunPlace), history after. Kept for good, as is each task done in it (RoutineRunTask).
+export interface RoutineRun {
   id: string;
   userId: string;
-  routineId: string;
+  routineId: string; // the routine (ConfigRoutine.id)
+  kidRoutineId?: string; // the kid's routine it was started as (absent on runs from before #146 slice 3)
   startedAt: string;
-  totalStars: number;
-  completedAt?: string;
+  totalStars: number; // stars earned so far
+  completedAt?: string; // every task done; the reward shows until a screen closes it
 }
 
-export interface TaskExecution {
+// Where a routine run on screen is: its current task, since when, and the flow run waiting for it. Its row
+// goes when the run closes; the run stays.
+export interface RoutineRunPlace {
+  id: string; // the run's (RoutineRun.id)
+  taskIndex: number;
+  taskStartedAt: string;
+  flowRunId?: string; // the flow run waiting for this routine
+}
+
+// A task done in a routine run
+export interface RoutineRunTask {
   id: string;
-  executionId: string;
+  runId: string;
   taskId: string;
   duration: number; // seconds
   isOnTime: boolean;
@@ -411,8 +416,8 @@ export interface HelpSeen {
 // state editor and by the one-time import from state.json.
 export interface StateSnapshot {
   userStars: Record<string, number>;
-  routineExecutions: RoutineExecution[];
-  taskExecutions: TaskExecution[];
+  routineRuns: RoutineRun[];
+  routineRunTasks: RoutineRunTask[];
   purchases: Purchase[];
   gifts: Gift[];
   deedInstances: DeedInstance[];
@@ -588,7 +593,7 @@ export interface AppState {
   exerciseSessions: ExerciseSession[]; // running group games, then those finished in the last 30 minutes and not closed
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
   flowRuns: FlowRun[];
-  routineRuns: RoutineRun[];
+  routineRuns: RoutineRunOnScreen[];
   helpSeen: string[]; // help tours already played (see HelpSeen)
   // The lessons library (shared/lessons.ts): what each lesson is, not its text (GET /api/lessons/:id), and
   // each kid's place in the ones she opened. Bounded by the library's size, which a parent keeps.
@@ -639,7 +644,7 @@ export type ServerEvent =
   | { type: 'DEED_REJECTED'; payload: DeedEventPayload }
   | { type: 'DEED_EXPIRED'; payload: DeedEventPayload }
   // A parent ended a kid's routine from /parent (#63): her lane on the kids' screens says so.
-  // Sent before the STATE without the run; routineId is the run's (as RoutineRun.routineId).
-  | { type: 'ROUTINE_ENDED_BY_PARENT'; payload: { runId: string; userId: string; routineId: string } };
+  // Sent before the STATE without the run; kidRoutineId is the run's (as RoutineRun.kidRoutineId).
+  | { type: 'ROUTINE_ENDED_BY_PARENT'; payload: { runId: string; userId: string; kidRoutineId: string } };
 
 export type ServerMessage = { type: 'STATE'; payload: AppState } | { type: 'HEARTBEAT' } | ServerEvent;

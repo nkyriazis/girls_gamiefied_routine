@@ -11,6 +11,25 @@ function openStore() {
   return { file, store: new Store(file) };
 }
 
+/** Undo #146's routines migration (slice 3) on a closed database with no runs: an execution and, while on screen,
+ * a routine run (one per kid), as two tables under one id; the tasks done as task_executions. */
+function beforeRuns(raw: DatabaseSync): void {
+  raw.exec(`DROP TABLE routine_run_places; DROP TABLE routine_runs;
+    CREATE TABLE routine_executions (
+      id TEXT PRIMARY KEY, userId TEXT NOT NULL, routineId TEXT NOT NULL,
+      startedAt TEXT NOT NULL, totalStars INTEGER NOT NULL, completedAt TEXT
+    );
+    CREATE INDEX routine_executions_user ON routine_executions (userId);
+    CREATE TABLE routine_runs (
+      id TEXT PRIMARY KEY, userId TEXT NOT NULL UNIQUE, routineId TEXT NOT NULL, taskIndex INTEGER NOT NULL,
+      taskStartedAt TEXT NOT NULL, finishedAt TEXT, flowRunId TEXT
+    );
+    DROP INDEX routine_run_tasks_run;
+    ALTER TABLE routine_run_tasks RENAME COLUMN runId TO executionId;
+    ALTER TABLE routine_run_tasks RENAME TO task_executions;
+    CREATE INDEX task_executions_execution ON task_executions (executionId);`);
+}
+
 /** Undo #146's store migration (slice 2) on a closed database: the purchases' and gifts' tables by their old names. */
 function beforeStore(raw: DatabaseSync): void {
   raw.exec('ALTER TABLE purchases RENAME TO spendings; ALTER TABLE gifts RENAME TO star_transfers;');
@@ -110,7 +129,7 @@ test('records round-trip exactly, including optional, boolean and JSON fields', 
   };
   store.deedInstances.put(chore);
   store.exerciseSessions.put(session);
-  store.taskExecutions.put({ id: uuid(3), executionId: uuid(4), taskId: 't', duration: 0, isOnTime: false, completedAt: 'z' });
+  store.routineRunTasks.put({ id: uuid(3), runId: uuid(4), taskId: 't', duration: 0, isOnTime: false, completedAt: 'z' });
   // A problem with a step shown worked (#68), and a row with none: no `shown` at all, as rows from before
   const shown: ExerciseAssignment = {
     id: uuid(5), userId: 'u1', exerciseId: 'p', date: '2026-10-08', status: 'completed', attempts: 9, assignedAt: 'a',
@@ -125,7 +144,7 @@ test('records round-trip exactly, including optional, boolean and JSON fields', 
 
   assert.deepEqual(store.deedInstances.get(uuid(1)), chore);
   assert.deepEqual(store.exerciseSessions.get(uuid(2)), session);
-  assert.equal(store.taskExecutions.get(uuid(3))?.isOnTime, false);
+  assert.equal(store.routineRunTasks.get(uuid(3))?.isOnTime, false);
   assert.deepEqual(store.exerciseAssignments.get(uuid(5)), shown);
   assert.deepEqual(store.exerciseAssignments.get(uuid(6)), plain);
   assert.deepEqual(store.exerciseAssignments.get(uuid(7)), retry);
@@ -140,10 +159,11 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   // Back to the version before the column, as piserve's database is
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
-  // (four migrations back: #136's column, the lessons' table after it, #146's deeds and its store)
+  // (five migrations back: #136's column, the lessons' table after it, #146's deeds, its store and its routines)
+  beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 4}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; PRAGMA user_version = ${version - 5}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -160,9 +180,10 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 3}`);
+  raw.exec(`DROP TABLE lesson_runs; PRAGMA user_version = ${version - 4}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -181,9 +202,10 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`PRAGMA user_version = ${version - 2}`);
+  raw.exec(`PRAGMA user_version = ${version - 3}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -216,8 +238,9 @@ test('a database from before the store slice moves its purchases and gifts row b
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeRuns(raw);
   beforeStore(raw);
-  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  raw.exec(`PRAGMA user_version = ${version - 2}`);
   const rowids = OLD_STORE.write(raw);
   raw.close();
 
@@ -246,6 +269,94 @@ test('a database from before the store slice moves its purchases and gifts row b
   assert.deepEqual(after.prepare(`SELECT id, rowid FROM purchases WHERE id != '${uuid(13)}' ORDER BY rowid`).all(), rowids.purchases, 'each purchase keeps its rowid');
   assert.deepEqual(after.prepare('SELECT id, rowid FROM gifts ORDER BY rowid').all(), rowids.gifts, 'each gift keeps its rowid');
   assert.equal((after.prepare('SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN (?, ?)').get(...OLD_STORE.tables) as { n: number }).n, 0, 'the old tables are gone');
+  after.close();
+});
+
+// #146 (routines): a routine run is one row of routine_runs from its start to its close. piserve's database holds
+// each run as an execution (routine_executions: the routine's id, the stars, completedAt) plus, while it is on
+// screen, a row of routine_runs under the same id (its routineId the kid's routine's, finishedAt, the task on
+// screen, the flow waiting). After the migration: every run in routine_runs, every field as it was, in its rowid
+// (the snapshot reads by rowid, #98), the kid's routine kept for the one on screen; its place in
+// routine_run_places; the tasks done in routine_run_tasks with runId; and the log names the run `runId`.
+const OLD_RUNS = {
+  executions: [
+    // finished; left with ✕ (no completedAt); on screen, her second task (inserted against their ids' order)
+    { id: uuid(32), userId: 'u1', routineId: 'r-morning', startedAt: '2026-11-01T06:00:00.000Z', totalStars: 30, completedAt: '2026-11-01T06:20:00.000Z' },
+    { id: uuid(31), userId: 'u2', routineId: 'r-evening', startedAt: '2026-11-01T18:00:00.000Z', totalStars: 5, completedAt: null },
+    { id: uuid(33), userId: 'u1', routineId: 'r-morning', startedAt: '2026-11-02T06:00:00.000Z', totalStars: 10, completedAt: null },
+  ],
+  // The run on screen, and one with no execution (can't happen: both were written in one transaction), dropped
+  onScreen: [
+    { id: uuid(33), userId: 'u1', routineId: 'u1-assign-morning', taskIndex: 1, taskStartedAt: '2026-11-02T06:05:00.000Z', finishedAt: null, flowRunId: uuid(40) },
+    { id: uuid(39), userId: 'u2', routineId: 'u2-assign-morning', taskIndex: 0, taskStartedAt: '2026-11-02T06:00:00.000Z', finishedAt: null, flowRunId: null },
+  ],
+  tasks: [
+    { id: uuid(35), executionId: uuid(32), taskId: 't-brush', duration: 100, isOnTime: 1, completedAt: '2026-11-01T06:02:00.000Z' },
+    { id: uuid(34), executionId: uuid(33), taskId: 't-brush', duration: 300, isOnTime: 0, completedAt: '2026-11-02T06:05:00.000Z' },
+  ],
+  logs: [
+    { id: 'r1', timestamp: '2026-11-01T06:02:00.000Z', type: 'TASK_COMPLETE', details: { executionId: uuid(32), taskId: 't-brush', starsAwarded: 10, userId: 'u1', duration: 100, isOnTime: true } },
+    { id: 'r2', timestamp: '2026-11-02T06:00:00.000Z', type: 'FLOW_ROUTINE_SKIPPED', details: { assignmentId: 'u1-assign-morning', userId: 'u1', flowRunId: uuid(40), reason: 'done-today', executionId: uuid(32) } },
+    { id: 'r3', timestamp: '2026-11-02T06:01:00.000Z', type: 'ROUTINE_CLOSED', details: { runId: uuid(31), userId: 'u2', finished: false } },
+    { id: 'r4', timestamp: '2026-11-02T06:02:00.000Z', type: 'X', details: { executionId: 'not a run of ours' } },
+    // As an older release logged it: the run she was in
+    { id: 'r5', timestamp: '2026-11-02T06:03:00.000Z', type: 'TRIGGER_ROUTINE_SKIPPED', details: { id: 'u1-assign-morning', userId: 'u1', routineId: 'r-morning', source: 'schedule:s1', existingExecutionId: uuid(33) } },
+  ],
+  /** Write them into a database taken back before the routines slice; the executions' ids and rowids, in rowid order. */
+  write(raw: DatabaseSync) {
+    const run = raw.prepare('INSERT INTO routine_executions (id, userId, routineId, startedAt, totalStars, completedAt) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const r of OLD_RUNS.executions) run.run(...Object.values(r));
+    const screen = raw.prepare('INSERT INTO routine_runs (id, userId, routineId, taskIndex, taskStartedAt, finishedAt, flowRunId) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    for (const r of OLD_RUNS.onScreen) screen.run(...Object.values(r));
+    const task = raw.prepare('INSERT INTO task_executions (id, executionId, taskId, duration, isOnTime, completedAt) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const t of OLD_RUNS.tasks) task.run(...Object.values(t));
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    for (const l of OLD_RUNS.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+    return raw.prepare('SELECT id, rowid FROM routine_executions ORDER BY rowid').all();
+  },
+};
+
+test('a database from before the routines slice moves each run to one row of routine_runs, its place and tasks and log following', () => {
+  const { file, store } = openStore();
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  beforeRuns(raw);
+  raw.exec(`PRAGMA user_version = ${version - 1}`);
+  const rowids = OLD_RUNS.write(raw);
+  raw.close();
+
+  const reopened = new Store(file);
+  const [finished, left, onScreen] = OLD_RUNS.executions;
+  const noNulls = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null));
+  assert.deepEqual(reopened.routineRuns.all().map(r => ({ ...r })), [
+    noNulls(finished), noNulls(left), { ...noNulls(onScreen), kidRoutineId: 'u1-assign-morning' },
+  ], 'every run, every field, in rowid order; the one on screen knows its kid\'s routine');
+  assert.deepEqual(reopened.routineRunPlaces.all().map(p => ({ ...p })),
+    [{ id: uuid(33), taskIndex: 1, taskStartedAt: '2026-11-02T06:05:00.000Z', flowRunId: uuid(40) }], 'its place on screen; the orphan dropped');
+  assert.deepEqual(reopened.routineRunTasks.all().map(t => ({ ...t })), [
+    { id: uuid(35), runId: uuid(32), taskId: 't-brush', duration: 100, isOnTime: true, completedAt: '2026-11-01T06:02:00.000Z' },
+    { id: uuid(34), runId: uuid(33), taskId: 't-brush', duration: 300, isOnTime: false, completedAt: '2026-11-02T06:05:00.000Z' },
+  ]);
+  assert.deepEqual(reopened.snapshot().routineRuns.map(r => r.id), OLD_RUNS.executions.map(r => r.id));
+  const [r1, r2, r3, r4, r5] = OLD_RUNS.logs;
+  assert.deepEqual(reopened.recentLogs(10).reverse(), [
+    { ...r1, details: { runId: uuid(32), taskId: 't-brush', starsAwarded: 10, userId: 'u1', duration: 100, isOnTime: true } },
+    { ...r2, details: { assignmentId: 'u1-assign-morning', userId: 'u1', flowRunId: uuid(40), reason: 'done-today', runId: uuid(32) } },
+    r3, r4, // not about an execution: as they were
+    { ...r5, details: { id: 'u1-assign-morning', userId: 'u1', routineId: 'r-morning', source: 'schedule:s1', runId: uuid(33) } },
+  ]);
+  // One routine on screen per kid, as routine_runs.userId was UNIQUE before
+  reopened.routineRuns.put({ id: uuid(36), userId: 'u1', routineId: 'r-evening', startedAt: 's', totalStars: 0 });
+  assert.throws(() => reopened.routineRunPlaces.put({ id: uuid(36), taskIndex: 0, taskStartedAt: 's' }), /one routine on screen/);
+  reopened.routineRuns.put({ id: uuid(37), userId: 'u2', routineId: 'r-evening', startedAt: 's', totalStars: 0 });
+  reopened.routineRunPlaces.put({ id: uuid(37), taskIndex: 0, taskStartedAt: 's' });
+  assert.equal(reopened.routineRunPlaces.count(), 2);
+  reopened.close();
+  const after = new DatabaseSync(file);
+  assert.deepEqual(after.prepare(`SELECT id, rowid FROM routine_runs WHERE id IN (?, ?, ?) ORDER BY rowid`).all(...OLD_RUNS.executions.map(r => r.id)),
+    rowids, 'each run keeps its rowid');
+  assert.equal((after.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('routine_executions', 'task_executions')").get() as { n: number }).n, 0, 'the old tables are gone');
   after.close();
 });
 
@@ -307,24 +418,26 @@ test('recentLogs returns the newest entries first', () => {
 test('replaceState swaps all runtime state but keeps the log', () => {
   const { store } = openStore();
   store.setStars('old', 1);
-  store.routineExecutions.put({ id: uuid(9), userId: 'old', routineId: 'r', startedAt: 's', totalStars: 0 });
+  store.routineRuns.put({ id: uuid(9), userId: 'old', routineId: 'r', startedAt: 's', totalStars: 0 });
+  store.routineRunPlaces.put({ id: uuid(9), taskIndex: 0, taskStartedAt: 's' });
   store.appendLog({ id: 'l1', timestamp: 't', type: 'X', details: null });
 
   const state: StateSnapshot = {
     userStars: { u1: 7 },
-    routineExecutions: [{ id: uuid(1), userId: 'u1', routineId: 'r', startedAt: 's', totalStars: 7, completedAt: 'c' }],
-    taskExecutions: [], purchases: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
+    routineRuns: [{ id: uuid(1), userId: 'u1', routineId: 'r', kidRoutineId: 'a1', startedAt: 's', totalStars: 7, completedAt: 'c' }],
+    routineRunTasks: [], purchases: [], gifts: [], deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   };
   store.replaceState(state);
   assert.deepEqual(store.snapshot(), state);
+  assert.equal(store.routineRunPlaces.count(), 0, 'nothing stays on screen');
   assert.equal(store.logs.count(), 1);
 });
 
 test('constraint violations other than a duplicate id are errors, not silently dropped', () => {
   const { store } = openStore();
-  const broken = { id: uuid(1), userId: 'u1' } as unknown as Parameters<typeof store.routineExecutions.put>[0];
-  assert.throws(() => store.routineExecutions.insertNew(broken), /NOT NULL/);
-  assert.throws(() => store.routineExecutions.put(broken), /NOT NULL/);
+  const broken = { id: uuid(1), userId: 'u1' } as unknown as Parameters<typeof store.routineRuns.put>[0];
+  assert.throws(() => store.routineRuns.insertNew(broken), /NOT NULL/);
+  assert.throws(() => store.routineRuns.put(broken), /NOT NULL/);
 });
 
 test('help tours played are remembered once, and survive a state replace', () => {

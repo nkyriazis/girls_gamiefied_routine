@@ -3,7 +3,7 @@
   "title": "State Schema",
   "description": "Schema for state.json runtime state file",
   "type": "object",
-  "required": ["userStars", "routineExecutions", "taskExecutions", "purchases", "exerciseSessions"],
+  "required": ["userStars", "routineRuns", "routineRunTasks", "purchases", "exerciseSessions"],
   "additionalProperties": false,
   "properties": {
     "exerciseSessions": {
@@ -185,9 +185,9 @@
       },
       "additionalProperties": false
     },
-    "routineExecutions": {
+    "routineRuns": {
       "type": "array",
-      "description": "History of routine execution sessions",
+      "description": "Routine runs: every go at a kid's routine, from its start to its close (GLOSSARY.md: Routine run)",
       "items": {
         "type": "object",
         "required": ["id", "userId", "routineId", "startedAt", "totalStars"],
@@ -196,7 +196,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the execution"
+            "description": "UUID of the run"
           },
           "userId": {
             "type": "string",
@@ -205,6 +205,10 @@
           "routineId": {
             "type": "string",
             "description": "Reference to routine ID"
+          },
+          "kidRoutineId": {
+            "type": "string",
+            "description": "The kid's routine it was started as (absent on runs from before #146 slice 3)"
           },
           "startedAt": {
             "type": "string",
@@ -222,23 +226,23 @@
         }
       }
     },
-    "taskExecutions": {
+    "routineRunTasks": {
       "type": "array",
-      "description": "History of individual task completions",
+      "description": "The tasks done in each routine run",
       "items": {
         "type": "object",
-        "required": ["id", "executionId", "taskId", "duration", "isOnTime", "completedAt"],
+        "required": ["id", "runId", "taskId", "duration", "isOnTime", "completedAt"],
         "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "UUID of the task execution"
+            "description": "UUID of the task done"
           },
-          "executionId": {
+          "runId": {
             "type": "string",
             "pattern": "^[a-f0-9-]{36}$",
-            "description": "Reference to routine execution ID"
+            "description": "Reference to the routine run's ID"
           },
           "taskId": {
             "type": "string",
