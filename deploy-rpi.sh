@@ -45,6 +45,9 @@ print_rollback() {
     echo -n "$ROLLBACK"
     echo "   $COMPOSE up -d"
     echo "   (If this release changed the database, stop the backend and restore routine.db from $DEPLOY_BACKUP first.)"
+    echo "   (If it moved data.json to a new format, the old file is in backend/ as data.json.pre-v<N>-<stamp>: stop the"
+    echo "    backend and copy the newest one back over backend/data.json first, keeping the database; the older image"
+    echo "    refuses the new format.)"
 }
 
 # Run by the EXIT trap once the backend is stopped. Before `up -d` the backend is still the old
