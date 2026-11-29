@@ -35,7 +35,7 @@ before(() => server.ready());
 const { store } = db;
 
 const EMPTY: StateSnapshot = {
-  userStars: {}, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
+  userStars: {}, routineExecutions: [], taskExecutions: [], purchases: [], gifts: [],
   deedInstances: [], exerciseSessions: [], exerciseAssignments: []
 };
 /** u1 ⭐ 100, u2 ⭐ 20, two purchases, nothing on screen. The purchases go in against their ids' order
@@ -44,7 +44,7 @@ function scene() {
   store.replaceState({
     ...EMPTY,
     userStars: { u1: 100, u2: 20 },
-    spendings: [
+    purchases: [
       { id: uuid(2), userId: 'u2', rewardId: 'park', cost: 10, createdAt: '2026-10-01T11:00:00.000Z', status: 'pending' },
       { id: uuid(1), userId: 'u1', rewardId: 'park', cost: 10, createdAt: '2026-10-01T10:00:00.000Z', status: 'pending' },
     ],
@@ -81,12 +81,12 @@ test('the snapshot is in a fixed order: updating a record does not move it', asy
   scene();
   const opened = await open();
   // The first one inserted: a write that moved it (delete and insert again) would put it last
-  const first = store.spendings.get(uuid(2))!;
-  store.spendings.put({ ...first, status: 'done', resolvedAt: '2026-10-02T10:00:00.000Z' });
-  store.spendings.put(first); // back as it was
+  const first = store.purchases.get(uuid(2))!;
+  store.purchases.put({ ...first, status: 'done', resolvedAt: '2026-10-02T10:00:00.000Z' });
+  store.purchases.put(first); // back as it was
   store.setStars('u1', 100); // the same balance, written again
   const now = await open();
-  assert.deepEqual(now.state.spendings.map(s => s.id), [uuid(2), uuid(1)]); // as inserted, not by id
+  assert.deepEqual(now.state.purchases.map(s => s.id), [uuid(2), uuid(1)]); // as inserted, not by id
   assert.equal(now.version, opened.version);
 });
 
@@ -138,7 +138,7 @@ test('after reloading, the same change saves, and the log lists the balances it 
   const edited: StateSnapshot = {
     ...opened.state,
     userStars: { u2: 25, u3: 5 },
-    spendings: opened.state.spendings.map(s => (s.id === uuid(1) ? { ...s, status: 'done' as const } : s)),
+    purchases: opened.state.purchases.map(s => (s.id === uuid(1) ? { ...s, status: 'done' as const } : s)),
   };
   const res = await save(`/api/admin/state?version=${opened.version}&source=advanced`, edited);
   assert.equal(res.status, 200);
@@ -148,7 +148,7 @@ test('after reloading, the same change saves, and the log lists the balances it 
   assert.deepEqual(newest('STATE_REPLACED')?.details, {
     source: 'advanced',
     stars: { u1: [100, 0], u2: [20, 25], u3: [0, 5] },
-    changed: ['userStars', 'spendings'],
+    changed: ['userStars', 'purchases'],
     cleared: { flowRuns: 1, routineRuns: 1 },
   });
   assert.equal(store.flowRuns.count(), 0);
@@ -194,7 +194,35 @@ test('a snapshot from before #146 (its deeds named as chores) validates and save
   const res = await save('/api/admin/state', old);
   assert.equal(res.status, 200);
   assert.deepEqual(store.snapshot().deedInstances, [deed]);
-  assert.deepEqual(store.snapshot().spendings, now.spendings, 'the rest as it was');
+  assert.deepEqual(store.snapshot().purchases, now.purchases, 'the rest as it was');
   // A snapshot with both names is not guessed at: the schema refuses the old one
   assert.equal((await save('/api/admin/validate-state', { ...beforeDeeds(now), deedInstances: [] })).body.valid, false);
+});
+
+// #146 (store): a snapshot saved before the store's rename names its purchases `spendings` and its gifts
+// `starTransfers`; one saved before slice 1 also names its deeds as chores. Either saves in today's names.
+/** A snapshot in the store's names before #146's slice 2: `spendings` and `starTransfers`. */
+function beforeStore(state: Record<string, unknown>): Record<string, unknown> {
+  const { purchases, gifts, ...rest } = state;
+  return { ...rest, spendings: purchases, starTransfers: gifts };
+}
+
+test('a snapshot in the store\'s old names, from before #146 or from slice 1 alone, saves in today\'s names', async () => {
+  scene();
+  const now = (await open()).state;
+  const gift = { id: uuid(8), fromUserId: 'u1', toUserId: 'u2', amount: 5, createdAt: '2026-10-01T12:00:00.000Z', status: 'approved' as const, resolvedAt: '2026-10-01T13:00:00.000Z' };
+  const deed = { id: uuid(7), deedId: 'school-lunch', status: 'attempted' as const, availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c', attemptedAt: 'd' };
+  const today = { ...now, gifts: [gift], deedInstances: [deed] };
+  for (const [what, old] of [['before #146', beforeStore(beforeDeeds(today))], ['slice 1 alone', beforeStore({ ...today })]] as const) {
+    assert.deepEqual(await save('/api/admin/validate-state', old), { status: 200, body: { valid: true } }, what);
+    store.replaceState(EMPTY);
+    assert.equal((await save('/api/admin/state', old)).status, 200, what);
+    const back = store.snapshot();
+    assert.deepEqual(back.purchases, now.purchases, `${what}: every purchase, every field`);
+    assert.deepEqual(back.gifts, [gift], `${what}: the gift`);
+    assert.deepEqual(back.deedInstances, [deed], `${what}: the deed`);
+    assert.deepEqual(Object.keys(back).sort(), Object.keys(EMPTY).sort(), `${what}: today's keys only`);
+  }
+  // Both names at once is not guessed at: the schema refuses the old one
+  assert.equal((await save('/api/admin/validate-state', { ...beforeStore({ ...today }), gifts: [] })).body.valid, false);
 });

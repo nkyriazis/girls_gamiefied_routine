@@ -5,7 +5,7 @@ import { api, ApiError } from '../../api';
 import { sfx, sound } from '../../sound/sfx';
 import { help } from '../../help/anchors';
 import { HelpScreen } from '../../help/HelpProvider';
-import { transferTour } from './GiftForm.help';
+import { giftTour } from './GiftForm.help';
 
 // The gift form, a popup over a kid's own screen: to which kid, how many of her available stars, send.
 // The stars stay hers, promised, until a parent approves. The popup's frame is the store's (StoreModal.tsx).
@@ -17,66 +17,66 @@ export const GiftForm: React.FC<{
   onClose: () => void;
 }> = ({ user, others, refusal, refuse, onClose }) => {
   const availableBalance = user.available;
-  const [transferAmount, setTransferAmount] = useState<number>(1);
-  const [selectedRecipient, setSelectedRecipient] = useState<string>('');
-  const [isTransferring, setIsTransferring] = useState(false);
-  const [transferSuccess, setTransferSuccess] = useState(false);
+  const [amount, setAmount] = useState<number>(1);
+  const [recipient, setRecipient] = useState<string>('');
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState(false);
 
-  const handleTransfer = async () => {
-    if (!selectedRecipient || transferAmount <= 0 || transferAmount > availableBalance) return;
+  const handleSend = async () => {
+    if (!recipient || amount <= 0 || amount > availableBalance) return;
 
-    setIsTransferring(true);
+    setIsSending(true);
 
     try {
-      await api.createTransfer(user.id, selectedRecipient, transferAmount);
+      await api.createGift(user.id, recipient, amount);
       sfx('send');
-      setTransferSuccess(true);
+      setSent(true);
 
       setTimeout(onClose, 2000);
     } catch (err) {
       console.error(err);
       refuse(err instanceof ApiError && err.status === 400 ? 'Δεν έχεις αρκετά διαθέσιμα αστέρια' : 'Κάτι πήγε στραβά. Δοκίμασε ξανά.');
     } finally {
-      setIsTransferring(false);
+      setIsSending(false);
     }
   };
 
   return (
     <motion.div
-      className="activity-popup-overlay"
+      className="store-popup-overlay"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       {...sound('close')}
-      onClick={() => !isTransferring && onClose()}
+      onClick={() => !isSending && onClose()}
     >
       <motion.div
-        className="activity-popup transfer-dialog"
+        className="store-popup gift-form"
         initial={{ scale: 0.8, y: 50 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.8, y: 50 }}
         onClick={e => e.stopPropagation()}
       >
-        <HelpScreen tour={transferSuccess ? null : transferTour(user.id)}>
-        {transferSuccess ? (
-          <div className="transfer-success">
+        <HelpScreen tour={sent ? null : giftTour(user.id)}>
+        {sent ? (
+          <div className="gift-sent">
             <div className="success-icon">🎉</div>
             <p>Το αίτημα μεταφοράς στάλθηκε.</p>
             <p className="success-hint">Περιμένει γονιό.</p>
           </div>
         ) : (
           <>
-            <div className="activity-popup-header">
+            <div className="store-popup-header">
               <h3>🎁 Δώσε Αστέρια</h3>
               <button className="popup-close-btn" {...sound('close')} onClick={onClose}>✕</button>
             </div>
 
-            <div className="transfer-form">
-              <div className="form-field" {...help('transfer.to')}>
+            <div className="gift-fields">
+              <div className="form-field" {...help('gift.to')}>
                 <label>Προς:</label>
                 <select
-                  value={selectedRecipient}
-                  onChange={(e) => setSelectedRecipient(e.target.value)}
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
                 >
                   <option value="">Επέλεξε παραλήπτη</option>
                   {others.map(u => (
@@ -87,12 +87,12 @@ export const GiftForm: React.FC<{
 
               <div className="form-field">
                 <label>Ποσό:</label>
-                <div className="amount-input" {...help('transfer.amount')}>
+                <div className="amount-input" {...help('gift.amount')}>
                   <button
                     className="amount-btn"
                     {...sound('unselect')}
-                    onClick={() => setTransferAmount(Math.max(1, transferAmount - 1))}
-                    disabled={transferAmount <= 1}
+                    onClick={() => setAmount(Math.max(1, amount - 1))}
+                    disabled={amount <= 1}
                   >
                     -
                   </button>
@@ -100,14 +100,14 @@ export const GiftForm: React.FC<{
                     type="number"
                     min="1"
                     max={availableBalance}
-                    value={transferAmount}
-                    onChange={(e) => setTransferAmount(Math.min(availableBalance, Math.max(1, parseInt(e.target.value) || 1)))}
+                    value={amount}
+                    onChange={(e) => setAmount(Math.min(availableBalance, Math.max(1, parseInt(e.target.value) || 1)))}
                   />
                   <button
                     className="amount-btn"
                     {...sound('select')}
-                    onClick={() => setTransferAmount(Math.min(availableBalance, transferAmount + 1))}
-                    disabled={transferAmount >= availableBalance}
+                    onClick={() => setAmount(Math.min(availableBalance, amount + 1))}
+                    disabled={amount >= availableBalance}
                   >
                     +
                   </button>
@@ -125,15 +125,15 @@ export const GiftForm: React.FC<{
               </AnimatePresence>
 
               <button
-                className="send-transfer-btn"
-                {...help('transfer.send')}
-                onClick={handleTransfer}
-                disabled={!selectedRecipient || transferAmount <= 0 || transferAmount > availableBalance || isTransferring}
+                className="gift-send-btn"
+                {...help('gift.send')}
+                onClick={handleSend}
+                disabled={!recipient || amount <= 0 || amount > availableBalance || isSending}
               >
-                {isTransferring ? 'Αποστολή...' : `Στείλε ⭐ ${transferAmount}`}
+                {isSending ? 'Αποστολή...' : `Στείλε ⭐ ${amount}`}
               </button>
 
-              <p className="transfer-hint">
+              <p className="gift-hint">
                 Τα αστέρια θα δεσμευτούν μέχρι να εγκρίνει ο γονέας.
               </p>
             </div>
@@ -143,18 +143,18 @@ export const GiftForm: React.FC<{
       </motion.div>
 
       <style>{`
-        /* The frame (.activity-popup, StoreModal.tsx) is styled after this sheet: a narrower form wins by being more specific */
-        .activity-popup.transfer-dialog {
+        /* The frame (.store-popup, StoreModal.tsx) is styled after this sheet: a narrower form wins by being more specific */
+        .store-popup.gift-form {
           max-width: 400px;
         }
 
-        .transfer-form {
+        .gift-fields {
           display: flex;
           flex-direction: column;
           gap: 1rem;
         }
 
-        .transfer-form .store-refusal {
+        .gift-fields .store-refusal {
           text-align: center;
         }
 
@@ -235,7 +235,7 @@ export const GiftForm: React.FC<{
           color: #888;
         }
 
-        .send-transfer-btn {
+        .gift-send-btn {
           background: linear-gradient(135deg, #a55eea, #8854d0);
           border: none;
           color: white;
@@ -248,24 +248,24 @@ export const GiftForm: React.FC<{
           margin-top: 0.5rem;
         }
 
-        .send-transfer-btn:hover:not(:disabled) {
+        .gift-send-btn:hover:not(:disabled) {
           transform: scale(1.02);
           box-shadow: 0 4px 12px rgba(165, 94, 234, 0.4);
         }
 
-        .send-transfer-btn:disabled {
+        .gift-send-btn:disabled {
           opacity: 0.5;
           cursor: not-allowed;
         }
 
-        .transfer-hint {
+        .gift-hint {
           font-size: 0.85rem;
           color: #888;
           text-align: center;
           margin: 0;
         }
 
-        .transfer-success {
+        .gift-sent {
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -278,7 +278,7 @@ export const GiftForm: React.FC<{
           font-size: 4rem;
         }
 
-        .transfer-success p {
+        .gift-sent p {
           margin: 0;
           color: #ccc;
         }

@@ -9,8 +9,8 @@ import type { InboxItem } from './useInbox';
 // One thing waiting for a parent: what it is, who asked, and the two answers.
 export function InboxCard({ item }: { item: InboxItem }) {
     switch (item.kind) {
-        case 'transfer': return <TransferCard item={item} />;
-        case 'spending': return <SpendingCard item={item} />;
+        case 'gift': return <GiftCard item={item} />;
+        case 'purchase': return <PurchaseCard item={item} />;
         case 'deed': return <DeedCard item={item} />;
     }
 }
@@ -34,26 +34,26 @@ function Card({ icon, kind, title, who, stars, at, children }: {
     );
 }
 
-function TransferCard({ item: { transfer: t, from, to, at } }: { item: Extract<InboxItem, { kind: 'transfer' }> }) {
+function GiftCard({ item: { gift: t, from, to, at } }: { item: Extract<InboxItem, { kind: 'gift' }> }) {
     const { run } = useFeedback();
     return (
         <Card icon="🎁" kind="Δώρο αστεριών" at={at} stars={<Stars value={t.amount} />}
             title={`${from?.name ?? t.fromUserId} → ${to?.name ?? t.toUserId}`}
             who={from && to && <><Avatar icon={from.avatar} color={from.color} size={24} /> → <Avatar icon={to.avatar} color={to.color} size={24} /></>}>
-            <ConfirmButton onConfirm={() => run(() => api.rejectTransfer(t.id), 'Η μεταφορά απορρίφθηκε')}>Απόρριψη</ConfirmButton>
-            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveTransfer(t.id), 'Η μεταφορά εγκρίθηκε')}>Έγκριση</button>
+            <ConfirmButton onConfirm={() => run(() => api.rejectGift(t.id), 'Η μεταφορά απορρίφθηκε')}>Απόρριψη</ConfirmButton>
+            <button type="button" className="p-btn primary" onClick={() => run(() => api.approveGift(t.id), 'Η μεταφορά εγκρίθηκε')}>Έγκριση</button>
         </Card>
     );
 }
 
-function SpendingCard({ item: { spending: s, user, reward, at } }: { item: Extract<InboxItem, { kind: 'spending' }> }) {
+function PurchaseCard({ item: { purchase: s, user, reward, at } }: { item: Extract<InboxItem, { kind: 'purchase' }> }) {
     const { run } = useFeedback();
     return (
         <Card icon={reward ? <SmartIcon value={reward.icon} size={44} /> : '🎀'} kind="Εξαργύρωση" at={at}
             title={reward?.title ?? s.rewardId} stars={<Stars value={s.cost} />}
             who={user && <><Avatar icon={user.avatar} color={user.color} size={24} /> {user.name}</>}>
-            <ConfirmButton onConfirm={() => run(() => api.revokeSpending(s.id), `Ακυρώθηκε· επιστράφηκαν ${s.cost} ⭐`)}>Ακύρωση</ConfirmButton>
-            <button type="button" className="p-btn primary" onClick={() => run(() => api.markSpendingDone(s.id), 'Σημειώθηκε ότι δόθηκε')}>Δόθηκε</button>
+            <ConfirmButton onConfirm={() => run(() => api.revokePurchase(s.id), `Ακυρώθηκε· επιστράφηκαν ${s.cost} ⭐`)}>Ακύρωση</ConfirmButton>
+            <button type="button" className="p-btn primary" onClick={() => run(() => api.handOverPurchase(s.id), 'Σημειώθηκε ότι δόθηκε')}>Δόθηκε</button>
         </Card>
     );
 }

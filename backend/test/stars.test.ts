@@ -30,8 +30,8 @@ const { store, StarsError } = db;
 
 const stars = (id: string) => store.getStars(id);
 function scene(u1: number, u2 = 20) {
-  store.starTransfers.deleteWhere('1');
-  store.spendings.deleteWhere('1');
+  store.gifts.deleteWhere('1');
+  store.purchases.deleteWhere('1');
   store.setStars('u1', u1);
   store.setStars('u2', u2);
 }
@@ -41,7 +41,7 @@ test('a purchase cannot spend stars promised in a pending gift, and nothing chan
   scene(100); db.createGift('u1', 'u2', 100);
   assert.throws(() => db.buyReward('u1', 'park'), refused(/^Ηλέκτρα: διαθέσιμα ⭐ 0 · ⭐ 100 περιμένουν σε δώρο/));
   assert.equal(stars('u1'), 100);
-  assert.equal(store.spendings.count(), 0);
+  assert.equal(store.purchases.count(), 0);
 });
 
 test('a parent cannot take away stars promised in a pending gift, and nothing changes', () => {
@@ -65,7 +65,7 @@ test('approving a gift the sender no longer has stars for is refused, and the gi
   const gift = db.createGift('u1', 'u2', 100);
   store.setStars('u1', 30); // only a whole-state write (admin state editor) can do this
   assert.throws(() => db.resolveGift(gift.id, 'approve'), refused(/^Ηλέκτρα: δεν υπάρχουν πια ⭐ 100 για αυτό το δώρο$/));
-  assert.equal(store.starTransfers.get(gift.id)?.status, 'pending');
+  assert.equal(store.gifts.get(gift.id)?.status, 'pending');
   assert.deepEqual([stars('u1'), stars('u2')], [30, 20]);
   assert.equal(db.resolveGift(gift.id, 'reject').status, 'rejected');
   assert.equal(stars('u1'), 30);
@@ -82,7 +82,7 @@ test('within the available stars everything still works', () => {
   assert.throws(() => db.createGift('u1', 'u2', 1), refused(/^Ηλέκτρα: διαθέσιμα ⭐ 0, χρειάζονται ⭐ 1$/));
   db.resolveGift(gift.id, 'approve');
   assert.deepEqual([stars('u1'), stars('u2')], [0, 60]);
-  db.resolveSpending(tv.id, 'revoked'); // refunds
+  db.resolvePurchase(tv.id, 'revoked'); // refunds
   assert.equal(stars('u1'), 50);
   assert.equal(db.awardStars('u1', 5).newTotal, 55);
 });
@@ -102,7 +102,7 @@ test('awardStars only adds; taking away is takeStars', () => {
 test('a gift to (or from) a kid no longer in the config can be cancelled or rejected, not approved', () => {
   scene(100);
   const gift = (id: string, fromUserId: string, toUserId: string) =>
-    store.starTransfers.put({ id, fromUserId, toUserId, amount: 5, createdAt: new Date().toISOString(), status: 'pending' });
+    store.gifts.put({ id, fromUserId, toUserId, amount: 5, createdAt: new Date().toISOString(), status: 'pending' });
   const available = () => db.usersView().find(u => u.id === 'u1')?.available;
   gift('to-gone', 'u1', 'u-gone');
   assert.equal(available(), 95);

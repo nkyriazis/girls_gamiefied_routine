@@ -47,7 +47,7 @@ const GAME = uuid(4);
  *  her daily exercise (a pool item) not answered yet, and a running group game. */
 function scene() {
   store.replaceState({
-    userStars: { u1: 100, u2: 20 }, routineExecutions: [], taskExecutions: [], spendings: [], starTransfers: [],
+    userStars: { u1: 100, u2: 20 }, routineExecutions: [], taskExecutions: [], purchases: [], gifts: [],
     deedInstances: [], exerciseSessions: [], exerciseAssignments: []
   });
   const now = Date.now();
@@ -97,7 +97,7 @@ const game = (rounds: unknown, perRound: unknown, playerIds: unknown = ['u1', 'u
 
 test('a missing body is a 400, never a TypeError or a 500', async () => {
   for (const [method, url] of [
-    ['POST', '/api/transfers'], ['PUT', '/api/transfers/x'], ['POST', '/api/spendings'], ['PUT', '/api/spendings/x'],
+    ['POST', '/api/gifts'], ['PUT', '/api/gifts/x'], ['POST', '/api/purchases'], ['PUT', '/api/purchases/x'],
     ['POST', `/api/deeds/${AVAILABLE}/claim`], ['POST', '/api/deeds/x/claim'],
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
     ['POST', `/api/exercises/sessions/${GAME}/answer`], ['POST', '/api/exercises/sessions'], ['POST', '/api/help/seen'],
@@ -106,11 +106,34 @@ test('a missing body is a 400, never a TypeError or a 500', async () => {
   ] as const) await refused(method, url, undefined, 400, /^body must be object$/);
 });
 
+// #146 (store): the routes are named by the glossary, outright, with no alias. The old ones answer 404 and change
+// nothing, whatever the body (a kiosk on an older bundle must not buy or give through them).
+const OLD_STORE_ROUTES = [
+  ['POST', '/api/spendings', '{"userId":"u1","rewardId":"park"}'], ['PUT', '/api/spendings/x', '{"status":"done"}'],
+  ['POST', '/api/transfers', '{"fromUserId":"u1","toUserId":"u2","amount":5}'], ['PUT', '/api/transfers/x', '{"action":"approve"}'],
+] as const;
+test('a purchase and a gift go through /api/purchases and /api/gifts; the old routes are gone', async () => {
+  for (const [method, url, body] of OLD_STORE_ROUTES) await refused(method, url, body, 404);
+  const ok = async (method: 'POST' | 'PUT', url: string, body: unknown) => {
+    const res = await call(method, url, JSON.stringify(body));
+    assert.equal(res.status, 200, `${method} ${url}: ${JSON.stringify(res.body)}`);
+    return res.body;
+  };
+  scene();
+  const bought = await ok('POST', '/api/purchases', { userId: 'u1', rewardId: 'park' });
+  assert.equal(store.purchases.get(bought.id as string)?.status, 'pending');
+  await ok('PUT', `/api/purchases/${bought.id}`, { status: 'done' });
+  assert.equal(store.purchases.get(bought.id as string)?.status, 'done');
+  const gift = await ok('POST', '/api/gifts', { fromUserId: 'u1', toUserId: 'u2', amount: 5 });
+  await ok('PUT', `/api/gifts/${gift.id}`, { action: 'cancel' });
+  assert.equal(store.gifts.get(gift.id as string)?.status, 'cancelled');
+});
+
 test('numbers are numbers: "5", "abc" and true are refused, not coerced', async () => {
   await refused('POST', '/api/users/u1/stars', '{"amount":"5"}', 400, /^body\/amount must be integer$/);
   await refused('POST', '/api/users/u1/stars', '{"amount":true}');
-  await refused('POST', '/api/transfers', '{"fromUserId":"u2","toUserId":"u1","amount":"abc"}', 400, /^body\/amount must be integer$/);
-  await refused('POST', '/api/transfers', '{"fromUserId":"u2","toUserId":"u1","amount":"5"}');
+  await refused('POST', '/api/gifts', '{"fromUserId":"u2","toUserId":"u1","amount":"abc"}', 400, /^body\/amount must be integer$/);
+  await refused('POST', '/api/gifts', '{"fromUserId":"u2","toUserId":"u1","amount":"5"}');
   await refused('POST', '/api/debug/time', '{"time":5}', 400, /^body\/time must be string$/);
   await refused('POST', '/api/hooks/push', '{"id":5}');
   await refused('POST', '/api/exercise-assignments/extra', '{"userId":5}');
@@ -135,13 +158,13 @@ test('a parent\'s stars: a whole number, not 0, with a reason she can read', asy
 
 test('gifts and rewards: their shapes and their words', async () => {
   for (const amount of ['0', '0.5', '-3', 'null']) {
-    await refused('POST', '/api/transfers', `{"fromUserId":"u1","toUserId":"u2","amount":${amount}}`);
+    await refused('POST', '/api/gifts', `{"fromUserId":"u1","toUserId":"u2","amount":${amount}}`);
   }
-  await refused('POST', '/api/transfers', '{"fromUserId":"u1","toUserId":"u2"}', 400, /must have required property 'amount'/);
-  await refused('PUT', '/api/transfers/x', '{"action":"steal"}', 400, /^body\/action must be equal to one of the allowed values$/);
-  await refused('POST', '/api/spendings', '{"userId":"u1"}');
-  await refused('POST', '/api/spendings', '{"userId":"u1","rewardId":7}');
-  await refused('PUT', '/api/spendings/x', '{"status":"pending"}');
+  await refused('POST', '/api/gifts', '{"fromUserId":"u1","toUserId":"u2"}', 400, /must have required property 'amount'/);
+  await refused('PUT', '/api/gifts/x', '{"action":"steal"}', 400, /^body\/action must be equal to one of the allowed values$/);
+  await refused('POST', '/api/purchases', '{"userId":"u1"}');
+  await refused('POST', '/api/purchases', '{"userId":"u1","rewardId":7}');
+  await refused('PUT', '/api/purchases/x', '{"status":"pending"}');
 });
 
 test('a group game: the setup screen\'s limits, configured players only', async () => {
@@ -195,10 +218,10 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   scene();
   await ok('POST', '/api/users/u1/stars', { amount: 5 });
   await ok('POST', '/api/users/u1/stars', { amount: -3 });
-  const gift = await ok('POST', '/api/transfers', { fromUserId: 'u1', toUserId: 'u2', amount: 5, note: 'ignored' });
-  await ok('PUT', `/api/transfers/${gift.id}`, { action: 'approve' });
-  const bought = await ok('POST', '/api/spendings', { userId: 'u1', rewardId: 'park' });
-  await ok('PUT', `/api/spendings/${bought.id}`, { status: 'done' });
+  const gift = await ok('POST', '/api/gifts', { fromUserId: 'u1', toUserId: 'u2', amount: 5, note: 'ignored' });
+  await ok('PUT', `/api/gifts/${gift.id}`, { action: 'approve' });
+  const bought = await ok('POST', '/api/purchases', { userId: 'u1', rewardId: 'park' });
+  await ok('PUT', `/api/purchases/${bought.id}`, { status: 'done' });
   assert.deepEqual([store.getStars('u1'), store.getStars('u2')], [87, 25]);
 
   await ok('POST', `/api/deeds/${AVAILABLE}/claim`, { userId: 'u2' });

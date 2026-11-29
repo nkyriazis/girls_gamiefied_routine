@@ -82,19 +82,19 @@ if (scenario === 'home') {
 } else if (scenario === 'more') {
   await tap(page.locator('.dock-avatar').nth(1), 2500);
   await caption('A popup on her screen has its own tour: giving stars');
-  await tap(page.locator('.transfer-btn'), 2500);
+  await tap(page.locator('.gift-btn'), 2500);
   await tap(owl(), 400);
   await readTour(3000);
   await caption('She sends her sister a star, as the owl said');
-  await page.locator('.transfer-dialog select').selectOption({ index: 1 }); await pause(700);
-  await tap(page.locator('.send-transfer-btn'), 3200);
-  await caption('Now there is activity: its popup has a tour too');
-  await tap(page.locator('.activity-toggle-btn'), 2500);
+  await page.locator('.gift-form select').selectOption({ index: 1 }); await pause(700);
+  await tap(page.locator('.gift-send-btn'), 3200);
+  await caption('Now she has a history: its popup has a tour too');
+  await tap(page.locator('.history-btn'), 2500);
   await tap(owl(), 400);
   await readTour(3400);
   await caption('A gift that waits can be taken back');
-  await tap(page.locator('.cancel-transfer-btn').first(), 1500);
-  await tap(page.locator('.activity-popup .popup-close-btn'), 1000);
+  await tap(page.locator('.gift-cancel-btn').first(), 1500);
+  await tap(page.locator('.store-popup .popup-close-btn'), 1000);
   await caption('A plain exercise: how to answer this kind, and the first time, the frame');
   const a = (await (await fetch(`${API}/api/exercise-assignments`)).json())
     .find(x => x.userId === 'u2' && x.exercise?.type === 'multiple-choice');
@@ -202,16 +202,16 @@ if (scenario === 'sounds') {
     await tap(page.locator(tf.exercise.correctValue ? '.tf-btn.true' : '.tf-btn.false'), 3200);
   }
   await caption('Giving stars: + and − tick up and down, sending flies away');
-  await tap(page.locator('.transfer-btn'), 1500);
-  await page.locator('.transfer-dialog select').selectOption({ index: 1 }); await pause(900);
+  await tap(page.locator('.gift-btn'), 1500);
+  await page.locator('.gift-form select').selectOption({ index: 1 }); await pause(900);
   await tap(page.locator('.amount-btn').nth(1), 600);
   await tap(page.locator('.amount-btn').nth(1), 600);
   await tap(page.locator('.amount-btn').nth(0), 900);
-  await tap(page.locator('.send-transfer-btn'), 2600);
+  await tap(page.locator('.gift-send-btn'), 2600);
   await caption('…and taking it back');
-  await tap(page.locator('.activity-toggle-btn'), 1500);
-  await tap(page.locator('.cancel-transfer-btn').first(), 1500);
-  await tap(page.locator('.activity-popup .popup-close-btn'), 1000);
+  await tap(page.locator('.history-btn'), 1500);
+  await tap(page.locator('.gift-cancel-btn').first(), 1500);
+  await tap(page.locator('.store-popup .popup-close-btn'), 1000);
   await tap(page.locator('.store-card > .close-btn'), 1500);
   await caption('The group game: picking players and subjects');
   await tap(page.locator('.exercise-fab'), 2200);

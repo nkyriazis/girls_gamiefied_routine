@@ -32,7 +32,7 @@ export const Rewards: React.FC<{
     setPurchasingId(reward.id);
 
     try {
-      await api.spendStars(user.id, reward.id);
+      await api.buyReward(user.id, reward.id);
 
       // Show purchase animation
       onBought({ reward, cost: reward.cost });

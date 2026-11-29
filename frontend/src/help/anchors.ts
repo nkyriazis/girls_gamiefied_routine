@@ -11,8 +11,8 @@ export const ANCHORS = [
   // Routines and alarms on screen
   'routine.timeline', 'routine.task', 'routine.done', 'routine.exit', 'alarm.dismiss',
   // A kid's own screen, and its popups
-  'store.balance', 'store.earn', 'store.rewards', 'store.give', 'store.activity', 'store.close',
-  'activity.list', 'transfer.to', 'transfer.amount', 'transfer.send',
+  'store.balance', 'store.earn', 'store.rewards', 'store.gift', 'store.history', 'store.close',
+  'history.list', 'gift.to', 'gift.amount', 'gift.send',
   // Exercises of the day (her screen and the drawer)
   'exercises.kid', 'exercises.card', 'exercises.revision', 'exercises.retry', 'exercises.extra', 'exercises.more', 'exercises.lessons',
   // A lesson (the library's long-text lessons)

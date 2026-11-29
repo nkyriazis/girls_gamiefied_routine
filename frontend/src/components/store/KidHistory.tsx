@@ -9,7 +9,7 @@ import { sound } from '../../sound/sfx';
 import { useGame } from '../../context/GameContext';
 import { help } from '../../help/anchors';
 import { HelpScreen } from '../../help/HelpProvider';
-import { activityTour } from './KidHistory.help';
+import { historyTour } from './KidHistory.help';
 
 // A kid's history, a popup over her own screen: her purchases and gifts. The popup's frame is the store's
 // (StoreModal.tsx).
@@ -19,22 +19,22 @@ export const KidHistory: React.FC<{
   refuse: (text: string) => void;
   onClose: () => void;
 }> = ({ user, refusal, refuse, onClose }) => {
-  const { spendings, starTransfers, rewards, users } = useGame();
-  const mySpendings = spendings.filter((s) => s.userId === user.id);
-  const pendingSpendings = mySpendings.filter(s => s.status === 'pending');
-  const historySpendings = mySpendings.filter(s => s.status === 'done');
-  const myPendingOutgoingTransfers = starTransfers.filter(t => t.fromUserId === user.id && t.status === 'pending');
-  const myPendingIncomingTransfers = starTransfers.filter(t => t.toUserId === user.id && t.status === 'pending');
-  const hasActivity = pendingSpendings.length + historySpendings.length
-    + myPendingOutgoingTransfers.length + myPendingIncomingTransfers.length > 0;
+  const { purchases, gifts, rewards, users } = useGame();
+  const myPurchases = purchases.filter((s) => s.userId === user.id);
+  const waitingPurchases = myPurchases.filter(s => s.status === 'pending');
+  const handedOver = myPurchases.filter(s => s.status === 'done');
+  const giftsSent = gifts.filter(t => t.fromUserId === user.id && t.status === 'pending');
+  const giftsReceived = gifts.filter(t => t.toUserId === user.id && t.status === 'pending');
+  const hasHistory = waitingPurchases.length + handedOver.length
+    + giftsSent.length + giftsReceived.length > 0;
 
   // Records name the kids and the reward by id
   const nameOf = (userId: string) => users.find(u => u.id === userId)?.name;
   const rewardOf = (rewardId: string) => rewards.find(r => r.id === rewardId);
 
-  const handleCancelTransfer = async (transferId: string) => {
+  const handleCancelGift = async (giftId: string) => {
     try {
-      await api.cancelTransfer(transferId);
+      await api.cancelGift(giftId);
     } catch (err) {
       console.error(err);
       // 400: a parent decided on it meanwhile
@@ -44,7 +44,7 @@ export const KidHistory: React.FC<{
 
   return (
     <motion.div
-      className="activity-popup-overlay"
+      className="store-popup-overlay"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -52,44 +52,44 @@ export const KidHistory: React.FC<{
       onClick={onClose}
     >
       <motion.div
-        className="activity-popup"
+        className="store-popup"
         initial={{ scale: 0.8, y: 50 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.8, y: 50 }}
         onClick={e => e.stopPropagation()}
-        {...help('activity.list')}
+        {...help('history.list')}
       >
-        <HelpScreen tour={activityTour(user.id)}>
-        <div className="activity-popup-header">
+        <HelpScreen tour={historyTour(user.id)}>
+        <div className="store-popup-header">
           <h3>Δραστηριότητα</h3>
           <button className="popup-close-btn" {...sound('close')} onClick={onClose}>✕</button>
         </div>
 
         <AnimatePresence>
           {refusal && (
-            <motion.div className="store-refusal activity-refusal" role="alert"
+            <motion.div className="store-refusal history-refusal" role="alert"
               initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, x: [0, -8, 8, -5, 5, 0] }} exit={{ opacity: 0 }}>
               {refusal}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {!hasActivity && (
+        {!hasHistory && (
           <div className="empty-state">Καμία δραστηριότητα</div>
         )}
 
-        {/* Pending Incoming Transfers */}
-        {myPendingIncomingTransfers.length > 0 && (
+        {/* Gifts to her, waiting for a parent */}
+        {giftsReceived.length > 0 && (
           <>
             <h4>🎁 Εισερχόμενες Μεταφορές (Αναμονή)</h4>
             <div className="pending-list">
-              {myPendingIncomingTransfers.map(transfer => (
-                <div key={transfer.id} className="pending-item transfer-incoming">
+              {giftsReceived.map(gift => (
+                <div key={gift.id} className="pending-item gift-in">
                   <div className="pending-icon">🎁</div>
                   <div className="pending-info">
-                    <span className="pending-title">⭐ {transfer.amount} από {nameOf(transfer.fromUserId) || 'άλλο παιδί'}</span>
+                    <span className="pending-title">⭐ {gift.amount} από {nameOf(gift.fromUserId) || 'άλλο παιδί'}</span>
                     <span className="pending-date">
-                      {format(new Date(transfer.createdAt), 'd MMM HH:mm', { locale: el })}
+                      {format(new Date(gift.createdAt), 'd MMM HH:mm', { locale: el })}
                     </span>
                   </div>
                   <div className="pending-status">⏳ Αναμονή έγκρισης</div>
@@ -99,24 +99,24 @@ export const KidHistory: React.FC<{
           </>
         )}
 
-        {/* Pending Outgoing Transfers */}
-        {myPendingOutgoingTransfers.length > 0 && (
+        {/* Gifts from her, waiting for a parent */}
+        {giftsSent.length > 0 && (
           <>
             <h4 style={{ marginTop: '1rem' }}>📤 Εξερχόμενες Μεταφορές (Αναμονή)</h4>
             <div className="pending-list">
-              {myPendingOutgoingTransfers.map(transfer => (
-                <div key={transfer.id} className="pending-item transfer-outgoing">
+              {giftsSent.map(gift => (
+                <div key={gift.id} className="pending-item gift-out">
                   <div className="pending-icon">📤</div>
                   <div className="pending-info">
-                    <span className="pending-title">⭐ {transfer.amount} προς {nameOf(transfer.toUserId) || 'άλλο παιδί'}</span>
+                    <span className="pending-title">⭐ {gift.amount} προς {nameOf(gift.toUserId) || 'άλλο παιδί'}</span>
                     <span className="pending-date">
-                      {format(new Date(transfer.createdAt), 'd MMM HH:mm', { locale: el })}
+                      {format(new Date(gift.createdAt), 'd MMM HH:mm', { locale: el })}
                     </span>
                   </div>
                   <button
-                    className="cancel-transfer-btn"
+                    className="gift-cancel-btn"
                     {...sound('unselect')}
-                    onClick={() => handleCancelTransfer(transfer.id)}
+                    onClick={() => handleCancelGift(gift.id)}
                   >
                     Ακύρωση
                   </button>
@@ -126,19 +126,19 @@ export const KidHistory: React.FC<{
           </>
         )}
 
-        {pendingSpendings.length > 0 && (
+        {waitingPurchases.length > 0 && (
           <>
             <h4 style={{ marginTop: '1rem' }}>Εκκρεμείς Εξαργυρώσεις</h4>
             <div className="pending-list">
-              {pendingSpendings.map(spending => (
-                <div key={spending.id} className="pending-item">
+              {waitingPurchases.map(purchase => (
+                <div key={purchase.id} className="pending-item">
                   <div className="pending-icon">
-                    <SmartIcon value={rewardOf(spending.rewardId)?.icon || '❓'} />
+                    <SmartIcon value={rewardOf(purchase.rewardId)?.icon || '❓'} />
                   </div>
                   <div className="pending-info">
-                    <span className="pending-title">{rewardOf(spending.rewardId)?.title}</span>
+                    <span className="pending-title">{rewardOf(purchase.rewardId)?.title}</span>
                     <span className="pending-date">
-                      {format(new Date(spending.createdAt), 'd MMM HH:mm', { locale: el })}
+                      {format(new Date(purchase.createdAt), 'd MMM HH:mm', { locale: el })}
                     </span>
                   </div>
                   <div className="pending-status">⏳</div>
@@ -148,19 +148,19 @@ export const KidHistory: React.FC<{
           </>
         )}
 
-        {historySpendings.length > 0 && (
+        {handedOver.length > 0 && (
           <>
             <h4 style={{ marginTop: '1.5rem' }}>Ιστορικό Εξαργυρώσεων</h4>
             <div className="pending-list history">
-              {historySpendings.slice(0, 10).map(spending => (
-                <div key={spending.id} className="pending-item done">
+              {handedOver.slice(0, 10).map(purchase => (
+                <div key={purchase.id} className="pending-item done">
                   <div className="pending-icon">
-                    <SmartIcon value={rewardOf(spending.rewardId)?.icon || '❓'} />
+                    <SmartIcon value={rewardOf(purchase.rewardId)?.icon || '❓'} />
                   </div>
                   <div className="pending-info">
-                    <span className="pending-title">{rewardOf(spending.rewardId)?.title}</span>
+                    <span className="pending-title">{rewardOf(purchase.rewardId)?.title}</span>
                     <span className="pending-date">
-                      {format(new Date(spending.createdAt), 'd MMM HH:mm', { locale: el })}
+                      {format(new Date(purchase.createdAt), 'd MMM HH:mm', { locale: el })}
                     </span>
                   </div>
                   <div className="pending-status">✅</div>
@@ -173,7 +173,7 @@ export const KidHistory: React.FC<{
       </motion.div>
 
       <style>{`
-        .activity-popup h4 {
+        .store-popup h4 {
           margin: 0;
           font-size: 0.9rem;
           opacity: 0.7;
@@ -229,15 +229,15 @@ export const KidHistory: React.FC<{
           font-size: 1.2rem;
         }
 
-        .pending-item.transfer-incoming {
+        .pending-item.gift-in {
           border-left: 3px solid #2ecc71;
         }
 
-        .pending-item.transfer-outgoing {
+        .pending-item.gift-out {
           border-left: 3px solid #e67e22;
         }
 
-        .cancel-transfer-btn {
+        .gift-cancel-btn {
           background: rgba(231, 76, 60, 0.8);
           border: none;
           color: white;
@@ -248,11 +248,11 @@ export const KidHistory: React.FC<{
           transition: all 0.2s;
         }
 
-        .cancel-transfer-btn:hover {
+        .gift-cancel-btn:hover {
           background: #e74c3c;
         }
 
-        .activity-refusal {
+        .history-refusal {
           text-align: center;
           margin-bottom: 0.75rem;
         }

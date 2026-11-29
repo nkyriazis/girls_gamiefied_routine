@@ -1,7 +1,7 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
   ActionLog, DeedInstance, ExerciseAssignment, ExerciseSession, FlowRun, HelpSeen, RoutineExecution, RoutineRun,
-  Spending, StarTransfer, StateSnapshot, TaskExecution
+  Gift, Purchase, StateSnapshot, TaskExecution
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
 
@@ -129,6 +129,27 @@ const MIGRATIONS: string[] = [
   UPDATE action_logs SET type = 'DEED_' || substr(type, 7) WHERE substr(type, 1, 6) = 'CHORE_';
   UPDATE action_logs SET details = replace(details, '"choreId":', '"deedId":')
     WHERE substr(type, 1, 5) = 'DEED_' AND instr(details, '"choreId":') > 0;
+  `,
+  // A purchase and a gift by their glossary names (#146, GLOSSARY.md: Purchase, Gift): the tables (a rename
+  // keeps every row and its rowid, so an untouched snapshot hashes the same, #98), the action log's entries
+  // and the ids in their details, and the gift form's played tour (its id names the gift now; its bubbles are
+  // the same, so it isn't offered again).
+  `
+  ALTER TABLE spendings RENAME TO purchases;
+  ALTER TABLE star_transfers RENAME TO gifts;
+  UPDATE action_logs SET type = CASE type
+      WHEN 'SPEND_STARS' THEN 'PURCHASE_MADE'
+      WHEN 'TRANSFER_REQUEST' THEN 'GIFT_MADE'
+      ELSE 'PURCHASE_' || substr(type, 10) END
+    WHERE type = 'SPEND_STARS' OR type = 'TRANSFER_REQUEST' OR substr(type, 1, 9) = 'SPENDING_';
+  UPDATE action_logs SET type = 'GIFT_' || substr(type, 10) WHERE substr(type, 1, 9) = 'TRANSFER_';
+  UPDATE action_logs SET details = replace(details, '"spendingId":', '"purchaseId":')
+    WHERE substr(type, 1, 9) = 'PURCHASE_' AND instr(details, '"spendingId":') > 0;
+  UPDATE action_logs SET details = replace(details, '"transferId":', '"giftId":')
+    WHERE substr(type, 1, 5) = 'GIFT_' AND instr(details, '"transferId":') > 0;
+  UPDATE help_seen SET id = 'store-gift' || substr(id, 15)
+    WHERE substr(id, 1, 14) = 'store-transfer' AND (length(id) = 14 OR substr(id, 15, 1) = '@')
+      AND 'store-gift' || substr(id, 15) NOT IN (SELECT id FROM help_seen);
   `
 ];
 
@@ -227,8 +248,8 @@ export class Store {
 
   readonly routineExecutions: Table<RoutineExecution>;
   readonly taskExecutions: Table<TaskExecution>;
-  readonly spendings: Table<Spending>;
-  readonly starTransfers: Table<StarTransfer>;
+  readonly purchases: Table<Purchase>;
+  readonly gifts: Table<Gift>;
   readonly deedInstances: Table<DeedInstance>;
   readonly exerciseSessions: Table<ExerciseSession>;
   readonly exerciseAssignments: Table<ExerciseAssignment>;
@@ -250,10 +271,10 @@ export class Store {
     this.taskExecutions = new Table<TaskExecution>(db, 'task_executions', onChange, {
       id: 'text', executionId: 'text', taskId: 'text', duration: 'int', isOnTime: 'bool', completedAt: 'text'
     });
-    this.spendings = new Table<Spending>(db, 'spendings', onChange, {
+    this.purchases = new Table<Purchase>(db, 'purchases', onChange, {
       id: 'text', userId: 'text', rewardId: 'text', cost: 'int', createdAt: 'text', status: 'text', resolvedAt: 'text'
     });
-    this.starTransfers = new Table<StarTransfer>(db, 'star_transfers', onChange, {
+    this.gifts = new Table<Gift>(db, 'gifts', onChange, {
       id: 'text', fromUserId: 'text', toUserId: 'text', amount: 'int', createdAt: 'text', status: 'text', resolvedAt: 'text'
     });
     this.deedInstances = new Table<DeedInstance>(db, 'deed_instances', onChange, {
@@ -322,7 +343,7 @@ export class Store {
    * only on a database with no history (see seedConfig in config.ts).
    */
   hasHistory(): boolean {
-    const tables = ['user_stars', 'routine_executions', 'task_executions', 'spendings', 'star_transfers',
+    const tables = ['user_stars', 'routine_executions', 'task_executions', 'purchases', 'gifts',
       'deed_instances', 'exercise_sessions', 'exercise_assignments', 'action_logs', 'flow_runs',
       'routine_runs', 'help_seen', 'lesson_runs'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
@@ -382,8 +403,8 @@ export class Store {
       userStars: this.allStars(),
       routineExecutions: this.routineExecutions.all(),
       taskExecutions: this.taskExecutions.all(),
-      spendings: this.spendings.all(),
-      starTransfers: this.starTransfers.all(),
+      purchases: this.purchases.all(),
+      gifts: this.gifts.all(),
       deedInstances: this.deedInstances.all(),
       exerciseSessions: this.exerciseSessions.all(),
       exerciseAssignments: this.exerciseAssignments.all()
@@ -395,7 +416,7 @@ export class Store {
     this.transaction(() => {
       this.db.exec(`
         DELETE FROM user_stars; DELETE FROM routine_executions; DELETE FROM task_executions;
-        DELETE FROM spendings; DELETE FROM star_transfers; DELETE FROM deed_instances;
+        DELETE FROM purchases; DELETE FROM gifts; DELETE FROM deed_instances;
         DELETE FROM exercise_sessions; DELETE FROM exercise_assignments;
         DELETE FROM flow_runs; DELETE FROM routine_runs;
       `);
@@ -411,8 +432,8 @@ export class Store {
       for (const [userId, stars] of Object.entries(state.userStars)) insertStars.run(userId, stars);
       state.routineExecutions.forEach(r => this.routineExecutions.insertNew(r));
       state.taskExecutions.forEach(r => this.taskExecutions.insertNew(r));
-      state.spendings.forEach(r => this.spendings.insertNew(r));
-      state.starTransfers.forEach(r => this.starTransfers.insertNew(r));
+      state.purchases.forEach(r => this.purchases.insertNew(r));
+      state.gifts.forEach(r => this.gifts.insertNew(r));
       state.deedInstances.forEach(r => this.deedInstances.insertNew(r));
       state.exerciseSessions.forEach(r => this.exerciseSessions.insertNew(r));
       state.exerciseAssignments.forEach(r => this.exerciseAssignments.insertNew(r));

@@ -105,7 +105,8 @@ export interface Reward {
   icon: IconValue;
 }
 
-export interface Spending {
+// A reward a kid bought, waiting for a parent to hand it over (GLOSSARY.md: Purchase)
+export interface Purchase {
   id: string;
   userId: string;
   rewardId: string;
@@ -115,7 +116,8 @@ export interface Spending {
   resolvedAt?: string; // when a parent gave it or revoked it (absent on purchases resolved before #34)
 }
 
-export interface StarTransfer {
+// Stars a kid gives another kid, held until a parent approves (GLOSSARY.md: Gift)
+export interface Gift {
   id: string;
   fromUserId: string;
   toUserId: string;
@@ -411,8 +413,8 @@ export interface StateSnapshot {
   userStars: Record<string, number>;
   routineExecutions: RoutineExecution[];
   taskExecutions: TaskExecution[];
-  spendings: Spending[];
-  starTransfers: StarTransfer[];
+  purchases: Purchase[];
+  gifts: Gift[];
   deedInstances: DeedInstance[];
   exerciseSessions: ExerciseSession[];
   exerciseAssignments: ExerciseAssignment[];
@@ -580,8 +582,8 @@ export interface AppState {
   // purchases, each kid's last LAST_REWARDS_GIVEN given whatever their age (her store lists them).
   // Newest first. They name kids and rewards by id (look them up in `users` and `config.rewards`).
   // Everything decided, of any age, is read a page at a time from GET /api/history (HistoryPage).
-  spendings: Spending[];
-  starTransfers: StarTransfer[];
+  purchases: Purchase[];
+  gifts: Gift[];
   deedInstances: DeedInstance[]; // open ones, plus ones closed in the last 24h
   exerciseSessions: ExerciseSession[]; // running group games, then those finished in the last 30 minutes and not closed
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
@@ -605,8 +607,8 @@ export const LAST_REWARDS_GIVEN = 10;
 // for 7 days), exercises finished (#68: daily and extra, not the group game), newest first by `at`, the
 // time it was decided. `next` is the cursor of the following page, null on the last one.
 export type HistoryEntry = { at: string } & (
-  | { kind: 'spending'; spending: Spending }
-  | { kind: 'transfer'; transfer: StarTransfer }
+  | { kind: 'purchase'; purchase: Purchase }
+  | { kind: 'gift'; gift: Gift }
   | { kind: 'deed'; instance: DeedInstance }
   // `exercise` is null when its id is no longer in the pools
   | { kind: 'exercise'; assignment: ExerciseAssignment; exercise: ExerciseSummary | null });

@@ -15,7 +15,7 @@ import { KidHistory } from './KidHistory';
 // the gift form and her history. Each part is its own file here, with its owl beside it.
 export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user, onClose }) => {
   // Earning stars sits next to spending them: her exercises of the day and «Κι άλλο πρόβλημα»
-  const { exerciseAssignments, config, lessons: library, users, spendings, starTransfers } = useGame();
+  const { exerciseAssignments, config, lessons: library, users, purchases, gifts } = useGame();
   // Lessons of her class in the library: the owl's edition that explains them
   const lessons = !!user.grade && library.some(l => l.grade === user.grade);
   const canEarn = exerciseAssignments.some(a => a.userId === user.id) || (!!user.grade && (config.settings.extraProblemsPerDay ?? 10) > 0);
@@ -26,21 +26,21 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
   // A retry of an item shown worked among hers: the edition that explains its pill (#136)
   const retry = exerciseAssignments.some(a => a.userId === user.id && a.retryOf && !a.extra);
   const [justPurchased, setJustPurchased] = useState<Bought | null>(null);
-  const [showActivity, setShowActivity] = useState(false);
-  const [showTransfer, setShowTransfer] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showGift, setShowGift] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
   // Stars promised in her pending gifts stay hers but can't be spent: the server says what is available
   const availableBalance = user.available;
-  // What the activity popup lists (a revoked purchase isn't shown, so it doesn't count)
-  const hasActivity = spendings.some(s => s.userId === user.id && (s.status === 'pending' || s.status === 'done'))
-    || starTransfers.some(t => (t.fromUserId === user.id || t.toUserId === user.id) && t.status === 'pending');
+  // What her history lists (a revoked purchase isn't shown, so it doesn't count)
+  const hasHistory = purchases.some(s => s.userId === user.id && (s.status === 'pending' || s.status === 'done'))
+    || gifts.some(t => (t.fromUserId === user.id || t.toUserId === user.id) && t.status === 'pending');
 
-  // Other users for transfer
+  // The other kids, whom she can give stars
   const otherUsers = users.filter(u => u.id !== user.id);
 
   // A purchase or gift the server refused (a gift made on another screen took the stars first, say).
-  // It shows where she is looking: under the balance, or in the gift form or the activity popup
+  // It shows where she is looking: under the balance, or in the gift form or her history
   // while one is open. Never a browser alert().
   const refuse = (text: string) => {
     sfx('nope');
@@ -92,7 +92,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
                 </div>
               )}
               <AnimatePresence>
-                {refusal && !showTransfer && !showActivity && (
+                {refusal && !showGift && !showHistory && (
                   <motion.div className="store-refusal" role="alert"
                     initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, x: [0, -8, 8, -5, 5, 0] }} exit={{ opacity: 0 }}>
                     {refusal}
@@ -112,20 +112,20 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
             <Rewards user={user} refuse={refuse} onBought={bought} actions={<>
               {otherUsers.length > 0 && (
                 <button
-                  className="transfer-btn"
-                  {...help('store.give')}
+                  className="gift-btn"
+                  {...help('store.gift')}
                   {...sound('open')}
-                  onClick={() => setShowTransfer(true)}
+                  onClick={() => setShowGift(true)}
                 >
                   🎁 Δώσε Αστέρια
                 </button>
               )}
-              {hasActivity && (
+              {hasHistory && (
                 <button
-                  className="activity-toggle-btn"
-                  {...help('store.activity')}
-                  {...sound(showActivity ? 'close' : 'open')}
-                  onClick={() => setShowActivity(!showActivity)}
+                  className="history-btn"
+                  {...help('store.history')}
+                  {...sound(showHistory ? 'close' : 'open')}
+                  onClick={() => setShowHistory(!showHistory)}
                 >
                   📋 Δραστηριότητα
                 </button>
@@ -137,14 +137,14 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
         </motion.div>
 
         <AnimatePresence>
-          {showActivity && (
-            <KidHistory user={user} refusal={refusal} refuse={refuse} onClose={() => setShowActivity(false)} />
+          {showHistory && (
+            <KidHistory user={user} refusal={refusal} refuse={refuse} onClose={() => setShowHistory(false)} />
           )}
         </AnimatePresence>
 
         <AnimatePresence>
-          {showTransfer && (
-            <GiftForm user={user} others={otherUsers} refusal={refusal} refuse={refuse} onClose={() => setShowTransfer(false)} />
+          {showGift && (
+            <GiftForm user={user} others={otherUsers} refusal={refusal} refuse={refuse} onClose={() => setShowGift(false)} />
           )}
         </AnimatePresence>
       </motion.div>
@@ -219,7 +219,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           .store-content.with-earn .earn-section, .store-content.with-earn .rewards-section { min-height: 0; overflow-y: auto; padding-right: 0.3rem; }
         }
 
-        .activity-toggle-btn {
+        .history-btn {
           background: rgba(255,255,255,0.1);
           border: 1px solid rgba(255,255,255,0.2);
           color: white;
@@ -234,13 +234,13 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
         }
 
         @media (hover: hover) and (pointer: fine) {
-          .activity-toggle-btn:hover {
+          .history-btn:hover {
             background: rgba(255,255,255,0.2);
           }
         }
 
         /* The frame of the two popups, the gift form and her history (their own styles are beside them) */
-        .activity-popup-overlay {
+        .store-popup-overlay {
           position: fixed;
           top: 0;
           left: 0;
@@ -253,7 +253,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           justify-content: center;
         }
 
-        .activity-popup {
+        .store-popup {
           background: #2a2a4a;
           width: 90%;
           max-width: 500px;
@@ -268,7 +268,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           overflow: hidden;
         }
 
-        .activity-popup-header {
+        .store-popup-header {
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -276,7 +276,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           padding-bottom: 0.75rem;
         }
 
-        .activity-popup-header h3 {
+        .store-popup-header h3 {
           margin: 0;
         }
 
@@ -352,7 +352,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           gap: 0.5rem;
         }
 
-        .transfer-btn {
+        .gift-btn {
           background: linear-gradient(135deg, #a55eea, #8854d0);
           border: none;
           color: white;
@@ -364,7 +364,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
           -webkit-tap-highlight-color: transparent;
         }
 
-        .transfer-btn:hover {
+        .gift-btn:hover {
           transform: scale(1.02);
           box-shadow: 0 4px 12px rgba(165, 94, 234, 0.4);
         }
@@ -374,7 +374,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
             width: 95%;
             padding: 1.5rem;
           }
-          .activity-popup {
+          .store-popup {
             width: 95%;
             max-height: 85vh;
           }

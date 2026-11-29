@@ -7,8 +7,8 @@ import { exercisesTour } from '../components/ExercisesDrawer.help';
 import { LESSON_HELP_KINDS, lessonTour } from '../components/LessonPlayer.help';
 import { gameSetupTour } from '../components/ExerciseSetup.help';
 import { storeTour } from '../components/store/StoreModal.help';
-import { activityTour } from '../components/store/KidHistory.help';
-import { transferTour } from '../components/store/GiftForm.help';
+import { historyTour } from '../components/store/KidHistory.help';
+import { giftTour } from '../components/store/GiftForm.help';
 import { problemTour, type ProblemHelpKind } from '../components/exercises/ProblemPlayer.help';
 import type { Tour } from './tour';
 
@@ -31,7 +31,7 @@ const EDITIONS = BOTH.flatMap(revision => BOTH.flatMap(retry => BOTH.flatMap(ext
 
 export const allTours = (): Tour[] => [
   homeTour(), routineTour(),
-  ...EDITIONS.map(e => storeTour('u', e.revision, e.extra, e.retry, e.lessons)), activityTour('u'), transferTour('u'),
+  ...EDITIONS.map(e => storeTour('u', e.revision, e.extra, e.retry, e.lessons)), historyTour('u'), giftTour('u'),
   deedsTour('chore'), deedsTour('achievement'), ...EDITIONS.map(e => exercisesTour(e.revision, e.extra, e.retry, e.lessons)),
   ...types.flatMap(t => RUNGS.map(r => exerciseTour('u', t, r))), ...types.map(t => exerciseTour('u', t, 'forgiving', true)), answerTour('u'),
   ...LESSON_HELP_KINDS.map(k => lessonTour('u', k)),
