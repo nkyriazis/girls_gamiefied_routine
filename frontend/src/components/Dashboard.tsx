@@ -8,7 +8,7 @@ import { InlineRoutinePlayer } from './InlineRoutinePlayer';
 import { GlobalAlarm } from './GlobalAlarm';
 import { alarmSoundKey, useAlarmSound } from '../hooks/useAlarmSound';
 import { SmartIcon } from './SmartIcon';
-import { StoreModal } from './StoreModal';
+import { StoreModal } from './store/StoreModal';
 import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
 import { useTouchDevice } from '../hooks/useTouchDevice';
@@ -48,7 +48,7 @@ const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected'
 
 export const Dashboard: React.FC = () => {
   const {
-    users, rewards, spendings, starTransfers, deeds, deedInstances,
+    users, deeds, deedInstances,
     exerciseSessions, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
@@ -217,14 +217,7 @@ export const Dashboard: React.FC = () => {
       <HelpCover covered={totalActiveCount > 0}>
       <AnimatePresence>
         {storeUser && (
-          <StoreModal
-            user={storeUser}
-            rewards={rewards}
-            spendings={spendings}
-            starTransfers={starTransfers}
-            allUsers={users}
-            onClose={() => setStoreUserId(null)}
-          />
+          <StoreModal user={storeUser} onClose={() => setStoreUserId(null)} />
         )}
       </AnimatePresence>
 

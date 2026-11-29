@@ -6,7 +6,9 @@ import { gameResultsTour, gameTour } from '../components/ExerciseGame.help';
 import { exercisesTour } from '../components/ExercisesDrawer.help';
 import { LESSON_HELP_KINDS, lessonTour } from '../components/LessonPlayer.help';
 import { gameSetupTour } from '../components/ExerciseSetup.help';
-import { activityTour, storeTour, transferTour } from '../components/StoreModal.help';
+import { storeTour } from '../components/store/StoreModal.help';
+import { activityTour } from '../components/store/KidHistory.help';
+import { transferTour } from '../components/store/GiftForm.help';
 import { problemTour, type ProblemHelpKind } from '../components/exercises/ProblemPlayer.help';
 import type { Tour } from './tour';
 
