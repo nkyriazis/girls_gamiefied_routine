@@ -35,6 +35,10 @@ SAME = {'τον': 'το', 'την': 'τη', 'στον': 'στο', 'στην': '�
         'απ': 'απο', 'ν': 'να', 'θ': 'θα', 'τ': 'το', 'μ': 'με'}
 
 
+ORD = dict(enumerate('πρωτ δευτερ τριτ τεταρτ πεμπτ εκτ εβδομ ογδο ενατ δεκατ ενδεκατ δωδεκατ'.split(), 1))
+ORD.update({20: 'εικοστ'})
+
+
 def phon(s):
     """A word as it sounds, near enough: Greek has many spellings of one sound (ι η υ ει οι, ο ω, αι ε, double
     letters), and Whisper picks any, so only a different sound counts. A diaeresis keeps its vowel apart."""
@@ -42,6 +46,9 @@ def phon(s):
     s = re.sub('[ϊΐϋΰ]', 'Ι', s)  # a vowel of its own (Ταΰγετος: ta-i-), not part of a pair
     s = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn').replace('ς', 'σ')
     s = _numbers(s)
+    # An ordinal Whisper writes in digits (7ου, 11ο) is the word the owl said (έβδομου, ενδέκατο)
+    s = re.sub(r'\b(\d{1,2})(ου|ος|ον|ο|ης|ην|η|οι|ων|ους|ες|α)\b',
+               lambda m: ORD[int(m[1])] + m[2] if int(m[1]) in ORD else m[0], s)
     # Words the ear can't tell apart, that Whisper writes either way: a final ν, κι, σ’ and the other elisions
     s = ' '.join(SAME.get(w, w) for w in re.findall(r'\w+', s))
     for a, b in (('ει', 'ι'), ('οι', 'ι'), ('υι', 'ι'), ('αι', 'ε'), ('ου', 'U'), ('αυ', 'αβ'), ('ευ', 'εβ'),

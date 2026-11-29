@@ -26,10 +26,19 @@ tools/evidence/dev.sh clear-runs >/dev/null
 rm -rf "$out"; mkdir -p "$out"
 echo "import { course } from '../../../video/course.mjs'; await course('$id', '$mode');" > "$out/$id.mjs"
 echo "Recording $id ($mode), about 10 minutes"
-# The headless browser now and then closes at the first touch (istoria-e-17, 2026-11-28); a second take has done it
-tools/evidence/record.sh "$out/$id.mjs" > "$out/record.log" 2>&1 || {
-  grep -q 'browser has been closed' "$out/record.log" && { echo "The browser closed; once more"; tools/evidence/dev.sh clear-runs >/dev/null; } &&
-    tools/evidence/record.sh "$out/$id.mjs" > "$out/record.log" 2>&1; } || { tail -5 "$out/record.log" >&2; exit 1; }
+# The canary: the first step plays within CANARY seconds (120), or the recording stops there with its log, instead of
+# failing silently at the end. The player runs in a container of its own name, so it can be stopped.
+name=lesson-video-$id; docker rm -f "$name" >/dev/null 2>&1 || true
+EVIDENCE_NAME=$name tools/evidence/record.sh "$out/$id.mjs" > "$out/record.log" 2>&1 & rec=$!
+t=0
+while kill -0 $rec 2>/dev/null; do
+  if [ $t -ge "${CANARY:-120}" ] && ! grep -q '^\[step' "$out/record.log"; then
+    docker rm -f "$name" >/dev/null 2>&1; kill $rec 2>/dev/null; wait $rec 2>/dev/null
+    echo "VIDEO CANARY: no step played in ${CANARY:-120} s; the log ends:" >&2; tail -8 "$out/record.log" >&2; exit 4
+  fi
+  sleep 5; t=$((t + 5))
+done
+wait $rec || { tail -8 "$out/record.log" >&2; exit 1; }
 if grep -qE "CRASHED|console error" "$out/record.log"; then grep -E "CRASHED|console error" "$out/record.log" | head -3 >&2; exit 1; fi
 docker run --rm -u "$(id -u):$(id -g)" --entrypoint ffmpeg -v "$PWD":/w -w /w linuxserver/ffmpeg -v error -y -i "$out/$id.mp4" \
   -c:v libx264 -crf 30 -preset slow -c:a aac -b:a 96k "$work/$id.mp4"
