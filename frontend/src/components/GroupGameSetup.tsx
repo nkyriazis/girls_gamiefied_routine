@@ -17,10 +17,11 @@ interface GroupGameSetupProps {
 }
 
 // The server's refusals to start (db.ts's GameRefusal), each in the setup's own words, keyed by its reason. Anything
-// else, a body the schema refused included, is the generic line.
+// else, a body the schema refused included, is the generic line, singular like every other screen's (CLAUDE.md).
 const REFUSALS: Record<GameRefusalReason, string> = {
   'no-questions': 'Δεν βρέθηκαν ερωτήσεις για αυτά τα παιδιά σε αυτές τις κατηγορίες. Διαλέξτε άλλες κατηγορίες.',
   'unknown-player': 'Ένα από τα παιδιά δεν είναι πια εδώ. Κλείστε και ανοίξτε ξανά το παιχνίδι.',
+  // Unreachable from this screen (its steppers and the body schema keep within GAME_LIMITS); Record needs every reason
   size: 'Ένα παιχνίδι έχει 1 έως 5 γύρους και 1 έως 10 ερωτήσεις σε κάθε γύρο.',
 };
 const refusalText = (err: unknown) =>

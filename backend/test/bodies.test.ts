@@ -283,8 +283,6 @@ test("a refused exercises save says what is wrong in a line, not AJV's JSON (#31
   assert.equal(readFileSync(process.env.EXERCISES_FILE!, 'utf-8'), file);
 });
 
-// #146 slice 3: a routine run's routes are /api/routine-runs/…; the old ones (before: a run was an execution)
-// answer 404 and change nothing (a kiosk on an old bundle can't complete a task or close a routine until it reloads)
 // #146 (group game): the group game's routes are named by the glossary, outright, with no alias. The old ones
 // answer 404 and change nothing (a kiosk on an older bundle must not start, answer or close a game through them).
 const OLD_GAME_ROUTES = {
@@ -310,6 +308,8 @@ test('a group game goes through /api/group-games; the old routes are gone', asyn
   assert.equal(store.groupGames.get(GAME), undefined, 'a running game is called off');
 });
 
+// #146 slice 3: a routine run's routes are /api/routine-runs/…; the old ones (before: a run was an execution)
+// answer 404 and change nothing (a kiosk on an old bundle can't complete a task or close a routine until it reloads)
 const OLD_RUN_ROUTES = (runId: string) => [`/api/executions/${runId}/tasks/t1/complete`, `/api/executions/${runId}/close`];
 test('the routine run routes go by the run, and the old ones are gone', async () => {
   scene();
