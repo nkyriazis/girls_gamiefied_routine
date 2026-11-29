@@ -128,7 +128,7 @@ _Avoid_: spending, redemption.
 **Gift**: stars a kid gives another kid, held until a parent approves. UI: «δώρο αστεριών», 🎁.
 _Avoid_: transfer, «μεταφορά».
 
-**Kid's history**: her purchases and gifts, waiting and done. UI: «📋 Ιστορικό». _Avoid_: «Δραστηριότητα».
+**Kid's history**: her purchases and gifts, waiting, and recently done. UI: «📋 Ιστορικό». _Avoid_: «Δραστηριότητα».
 
 ### Help
 
@@ -172,6 +172,7 @@ _Avoid_: transfer, «μεταφορά».
 | check an answer | «Έλεγχος ✓» | |
 | close a screen | ✕, or «Κλείσιμο» as text | «Έξοδος» |
 | all done today | «Όλα έτοιμα! 🎉» | «Τα σημερινά τελείωσαν!» |
+| her exercises on her own screen (daily set, extra problems, lessons) | «✏️ Ασκήσεις» | «Κέρδισε αστέρια» |
 | daily limit | «Για σήμερα φτάνει! 🎉» | |
 | waiting for a parent | «Περιμένει γονιό» | «Αναμονή επιβεβαίωσης/έγκρισης» |
 | chapter | «κεφάλαιο» (it is read aloud) | «κεφ.» |

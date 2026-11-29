@@ -3,7 +3,7 @@
 Every config save (`data.json`, `exercises.json`) and every whole-state replace from Κατάσταση (JSON) is checked
 against a JSON Schema (ajv, all errors reported) before anything is written. An invalid one changes nothing.
 
-Day-to-day actions (stars, purchases, transfers, deeds, exercises, routines on screen) don't go through
+Day-to-day actions (stars, purchases, gifts, deeds, exercises, routines on screen) don't go through
 `state.schema.json`: they write to the database through `backend/src/db.ts`. Each route's request body is checked
 against its own schema (`backend/src/bodies.ts`), and `db.ts` refuses what its rules forbid (a user or reward that
 doesn't exist, a purchase or gift worth more stars than are left, a deed that isn't open). Nothing checks the
@@ -48,11 +48,12 @@ stack's data.json from before #146, posted back (`?version=…&source=advanced&r
 (the same version as before: migrated, it is the live file's text). A file in a newer format than the server's is
 refused as invalid (`/schemaVersion must be equal to constant`).
 
-A state snapshot saved before #146 names the deeds as chores (`choreInstances`, each with its `choreId`);
-`/api/admin/validate-state` and the save bring it to today's names first (`backend/src/stateMigrations.ts`). The dev
-stack's snapshot, renamed back that way and posted with the version the GET sent
-(`?version=903953bc679b&source=advanced`): `{"valid":true}` from validate-state, then
-`{"success":true,"version":"903953bc679b"}` (the same version: in today's names it is the live state).
+A state snapshot saved before #146 names the deeds as chores (`choreInstances`, each with its `choreId`), its
+purchases `spendings` and its gifts `starTransfers` (one saved between slice 1 and 2 has only the last two);
+`/api/admin/validate-state` and the save bring it to today's names first (`backend/src/stateMigrations.ts`, one rename
+at a time, each when its old key is there). The dev stack's snapshot, renamed back to all three old names and posted
+with the version the GET sent (`?version=70a64680e1af&source=advanced`): `{"valid":true}` from validate-state, then
+`{"success":true,"version":"70a64680e1af"}` (the same version: in today's names it is the live state).
 
 `errors` are ajv's error objects: `instancePath`, `schemaPath`, `keyword`, `params`, `message`. The one-line form,
 `<path> <message>; …` with `(+N more)` past three, is what a parent's toast shows (`summarize` in
@@ -140,8 +141,11 @@ editor.
 {"valid":false,"errors":[{"instancePath":"/userStars/u1","schemaPath":"#/properties/userStars/patternProperties/%5E%5Ba-zA-Z0-9-_%5D%2B%24/minimum","keyword":"minimum","params":{"comparison":">=","limit":0},"message":"must be >= 0"}]}
 ```
 
-**A purchase with an unknown status** (`"status": "invalid-status"` in `spendings`): `/spendings/0/status must be equal
-to one of the allowed values`, `allowedValues` `["pending","done","revoked"]`.
+**A purchase with an unknown status** (`"status": "invalid-status"` in `purchases`):
+
+```json
+{"valid":false,"errors":[{"instancePath":"/purchases/0/status","schemaPath":"#/properties/purchases/items/properties/status/enum","keyword":"enum","params":{"allowedValues":["pending","done","revoked"]},"message":"must be equal to one of the allowed values"}]}
+```
 
 And the saves, all refused, nothing written:
 - `POST /api/admin/data` with a task missing `stars` and another at `-10`: 400 `{"error":"Validation failed","errors":[…both…]}`.
