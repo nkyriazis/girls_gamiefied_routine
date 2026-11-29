@@ -62,3 +62,33 @@ export const formsIn = (text, word) => {
   const s = stem(word);
   return words(text).filter(w => w.startsWith(s));
 };
+
+/**
+ * The words of `text` a term owns by `stem`, an explicit prefix rather than stem()'s cut ending: «επιτυχ»
+ * finds «επιτυχία», «επιτυχώς», «επιτυχής» and «επιτυχημένα» alike (stem('επιτυχία') is επιτυχι, which
+ * «επιτυχώς» doesn't start with), and «πετυχ» never «απέτυχε».
+ */
+export const stemIn = (text, stem) => {
+  const s = fold(stem);
+  return words(text).filter(w => w.startsWith(s));
+};
+
+/**
+ * A stylesheet's names, where a word could hide: each rule's selector (an at-rule's prelude too) and every
+ * custom property, defined or used, with its line. Comments and values are left out.
+ */
+export function cssNames(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+  const out = [];
+  const lineAt = i => src.slice(0, i).split('\n').length;
+  // A selector is what stands before a «{», back to the last «{», «}» or «;»
+  for (const m of src.matchAll(/([^{};]+)\{|(--[A-Za-z0-9_-]+)/g)) {
+    if (m[1] !== undefined) {
+      const text = m[1].trim();
+      // the custom properties inside a prelude are found on their own
+      if (text) out.push({ kind: 'selector', text, line: lineAt(m.index + m[1].indexOf(text)) });
+      for (const p of m[1].matchAll(/--[A-Za-z0-9_-]+/g)) out.push({ kind: 'property', text: p[0], line: lineAt(m.index + p.index) });
+    } else out.push({ kind: 'property', text: m[2], line: lineAt(m.index) });
+  }
+  return out;
+}

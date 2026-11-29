@@ -176,21 +176,25 @@ test('an invalid state is refused before the version is looked at, and writes no
   assert.equal((await open()).version, opened.version);
 });
 
-// #146: a snapshot saved before the rename names the deeds as chores (`choreInstances`, `choreId`). Pasted back
-// in the editor, or POSTed, it is checked and saved in today's names, every field as it was.
-test('a snapshot from before #146 (choreInstances) validates and saves as deedInstances, record by record', async () => {
+// #146: a snapshot saved before the rename names the deeds as chores. Pasted back in the editor, or POSTed, it
+// is checked and saved in today's names, every field as it was.
+/** A snapshot in the names it had before #146: `choreInstances`, each with its `choreId`. */
+function beforeDeeds(state: StateSnapshot): Record<string, unknown> {
+  const { deedInstances, ...rest } = state;
+  return { ...rest, choreInstances: deedInstances.map(({ deedId, ...i }) => ({ ...i, choreId: deedId })) };
+}
+
+test('a snapshot from before #146 (its deeds named as chores) validates and saves in today\'s names, record by record', async () => {
   scene();
   const now = (await open()).state;
   const deed = { id: uuid(7), deedId: 'school-lunch', status: 'attempted' as const, availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c', attemptedAt: 'd' };
-  const { deedInstances: _, ...rest } = now;
-  const { deedId, ...fields } = deed;
-  const old = { ...rest, choreInstances: [{ ...fields, choreId: deedId }] };
+  const old = beforeDeeds({ ...now, deedInstances: [deed] });
   const valid = await save('/api/admin/validate-state', old);
   assert.deepEqual(valid, { status: 200, body: { valid: true } });
   const res = await save('/api/admin/state', old);
   assert.equal(res.status, 200);
   assert.deepEqual(store.snapshot().deedInstances, [deed]);
   assert.deepEqual(store.snapshot().spendings, now.spendings, 'the rest as it was');
-  // A snapshot with both names is not guessed at: the schema refuses the unknown one
-  assert.equal((await save('/api/admin/validate-state', { ...now, choreInstances: [] })).body.valid, false);
+  // A snapshot with both names is not guessed at: the schema refuses the old one
+  assert.equal((await save('/api/admin/validate-state', { ...beforeDeeds(now), deedInstances: [] })).body.valid, false);
 });

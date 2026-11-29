@@ -17,6 +17,37 @@ function beforeDeeds(raw: DatabaseSync): void {
     DROP INDEX deed_instances_status; CREATE INDEX chore_instances_status ON chore_instances (status);`);
 }
 
+/** What piserve's database holds before #146: deeds in chore_instances, and a log that names them as chores. */
+const OLD_DEEDS = {
+  rows: [
+    { id: uuid(3), choreId: 'chore-dishes', status: 'confirmed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c',
+      attemptedAt: 'd', confirmedAt: 'e', rejectedAt: null, starsAwarded: 7 },
+    { id: uuid(1), choreId: 'school-lunch', status: 'available', availableAt: 'a', expiresAt: 'b', claimedBy: null, claimedAt: null,
+      attemptedAt: null, confirmedAt: null, rejectedAt: null, starsAwarded: null },
+    { id: uuid(2), choreId: 'homework-early', status: 'attempted', availableAt: 'a', expiresAt: 'b', claimedBy: 'u2', claimedAt: 'c',
+      attemptedAt: 'd', confirmedAt: null, rejectedAt: null, starsAwarded: null },
+  ],
+  logs: [
+    { id: 'l1', timestamp: '2026-11-01T08:00:00.000Z', type: 'CHORE_AVAILABLE', details: { choreId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
+    { id: 'l2', timestamp: '2026-11-01T09:00:00.000Z', type: 'CHORE_CONFIRMED', details: { instanceId: uuid(3), choreId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
+    { id: 'l3', timestamp: '2026-11-01T10:00:00.000Z', type: 'CHORE_CLEANUP', details: { removed: 2, remaining: 3 } },
+    { id: 'l4', timestamp: '2026-11-01T11:00:00.000Z', type: 'CONFIG_SAVED', details: { file: 'data.json', changed: ['chores'], choreId: 'x' } },
+  ],
+  /** Write them into a database already taken back before #146; the rows' ids and rowids, in rowid order. */
+  write(raw: DatabaseSync) {
+    const insert = raw.prepare(`INSERT INTO chore_instances (id, choreId, status, availableAt, expiresAt, claimedBy, claimedAt, attemptedAt,
+      confirmedAt, rejectedAt, starsAwarded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const r of OLD_DEEDS.rows) insert.run(...Object.values(r));
+    const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
+    for (const l of OLD_DEEDS.logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
+    return raw.prepare('SELECT id, rowid FROM chore_instances ORDER BY rowid').all();
+  },
+  /** The rows as the store reads them after the migration: deedId for choreId, no NULLs. */
+  migrated() {
+    return OLD_DEEDS.rows.map(({ choreId, ...r }) => Object.fromEntries(Object.entries({ ...r, deedId: choreId }).filter(([, v]) => v !== null)));
+  },
+};
+
 test('records round-trip exactly, including optional, boolean and JSON fields', () => {
   const { store } = openStore();
   const chore: DeedInstance = {
@@ -90,48 +121,29 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   reopened.close();
 });
 
-// #146: a chore and an achievement are both deeds. piserve's database has chore_instances and a log whose entries
-// say CHORE_* and choreId: after the migration every row is in deed_instances, unchanged but for deedId, in its
-// rowid (the snapshot reads by rowid, #98), and the log names them the new way; nothing else in the log moves.
-test('a database from before #146: chore_instances is deed_instances, row by row, and the log says DEED_', () => {
+// #146: a chore and an achievement are both deeds. piserve's database holds its deeds under the old names, in
+// a table and a log: after the migration every row is in deed_instances, unchanged but for deedId, in its rowid
+// (the snapshot reads by rowid, #98), and the log names them the new way; nothing else in the log moves.
+test('a database from before #146 moves its deeds to deed_instances row by row, and its log says DEED_', () => {
   const { file, store } = openStore();
   store.close();
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeDeeds(raw);
   raw.exec(`PRAGMA user_version = ${version - 1}`);
-  const rows = [
-    { id: uuid(3), choreId: 'chore-dishes', status: 'confirmed', availableAt: 'a', expiresAt: 'b', claimedBy: 'u1', claimedAt: 'c',
-      attemptedAt: 'd', confirmedAt: 'e', rejectedAt: null, starsAwarded: 7 },
-    { id: uuid(1), choreId: 'school-lunch', status: 'available', availableAt: 'a', expiresAt: 'b', claimedBy: null, claimedAt: null,
-      attemptedAt: null, confirmedAt: null, rejectedAt: null, starsAwarded: null },
-    { id: uuid(2), choreId: 'homework-early', status: 'attempted', availableAt: 'a', expiresAt: 'b', claimedBy: 'u2', claimedAt: 'c',
-      attemptedAt: 'd', confirmedAt: null, rejectedAt: null, starsAwarded: null },
-  ];
-  const insert = raw.prepare(`INSERT INTO chore_instances (id, choreId, status, availableAt, expiresAt, claimedBy, claimedAt, attemptedAt,
-    confirmedAt, rejectedAt, starsAwarded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  for (const r of rows) insert.run(...Object.values(r));
-  const logs = [
-    { id: 'l1', timestamp: '2026-11-01T08:00:00.000Z', type: 'CHORE_AVAILABLE', details: { choreId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
-    { id: 'l2', timestamp: '2026-11-01T09:00:00.000Z', type: 'CHORE_CONFIRMED', details: { instanceId: uuid(3), choreId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
-    { id: 'l3', timestamp: '2026-11-01T10:00:00.000Z', type: 'CHORE_CLEANUP', details: { removed: 2, remaining: 3 } },
-    { id: 'l4', timestamp: '2026-11-01T11:00:00.000Z', type: 'CONFIG_SAVED', details: { file: 'data.json', changed: ['chores'], choreId: 'x' } },
-  ];
-  const log = raw.prepare('INSERT INTO action_logs (id, timestamp, type, details) VALUES (?, ?, ?, ?)');
-  for (const l of logs) log.run(l.id, l.timestamp, l.type, JSON.stringify(l.details));
-  const rowids = raw.prepare('SELECT id, rowid FROM chore_instances ORDER BY rowid').all();
+  const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
   const reopened = new Store(file);
-  const decoded = rows.map(({ choreId, ...r }) => Object.fromEntries(Object.entries({ ...r, deedId: choreId }).filter(([, v]) => v !== null)));
-  assert.deepEqual(reopened.deedInstances.all().map(i => ({ ...i })).sort((a, b) => a.id.localeCompare(b.id)),
-    decoded.sort((a, b) => String(a.id).localeCompare(String(b.id))), 'every row, every field, choreId as deedId');
-  assert.deepEqual(reopened.snapshot().deedInstances.map(i => i.id), rows.map(r => r.id), 'in the order they were written');
+  const byId = (a: Record<string, unknown>, b: Record<string, unknown>) => String(a.id).localeCompare(String(b.id));
+  assert.deepEqual(reopened.deedInstances.all().map(i => ({ ...i })).sort(byId), OLD_DEEDS.migrated().sort(byId), 'every row, every field');
+  assert.deepEqual(reopened.snapshot().deedInstances.map(i => i.id), OLD_DEEDS.rows.map(r => r.id), 'in the order they were written');
+  const [l1, l2, l3, l4] = OLD_DEEDS.logs;
   assert.deepEqual(reopened.recentLogs(10).reverse(), [
-    { id: 'l1', timestamp: logs[0].timestamp, type: 'DEED_AVAILABLE', details: { deedId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
-    { id: 'l2', timestamp: logs[1].timestamp, type: 'DEED_CONFIRMED', details: { instanceId: uuid(3), deedId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
-    { id: 'l3', timestamp: logs[2].timestamp, type: 'DEED_CLEANUP', details: { removed: 2, remaining: 3 } },
-    logs[3], // not about a deed: as it was
+    { ...l1, type: 'DEED_AVAILABLE', details: { deedId: 'chore-dishes', instanceId: uuid(3), expiresAt: 'b' } },
+    { ...l2, type: 'DEED_CONFIRMED', details: { instanceId: uuid(3), deedId: 'chore-dishes', userId: 'u1', starsAwarded: 7 } },
+    { ...l3, type: 'DEED_CLEANUP' },
+    l4, // not about a deed: as it was
   ]);
   // And the table works under its new name
   reopened.deedInstances.put({ id: uuid(4), deedId: 'chore-vacuum', status: 'available', availableAt: 'a', expiresAt: 'b' });

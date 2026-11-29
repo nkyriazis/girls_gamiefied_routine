@@ -3,12 +3,16 @@
 // can't come back once it is renamed. For each term:
 //   - an English _Avoid_ word (read from its GLOSSARY.md entry: a word added there is checked here) is in no
 //     identifier, class name, key or string of the code: frontend/src, shared, backend/src, backend/test,
-//     the schemas and the example configs (cut into words: `bonusOpen`, `.bonus-fab`, 'home.bonus' all say bonus).
+//     the schemas and the example configs, and the stylesheets' selectors and custom properties (cut into
+//     words: `bonusOpen`, `.bonus-fab`, `--bonus-glow`, 'home.bonus' all say bonus).
 //     Comments aren't code. Migrations name the old words on purpose and are exempt (EXEMPT).
 //   - a Greek _Avoid_ word («…») is in no string of the files where the term lives (`scope`: its screens,
 //     the kids' and the parents', and the owl's lines), in any of its forms (`stem` in glossary.mjs).
-//   - its own UI words (`owns`, which its entry must name) are in no string outside its scope: one word means
-//     one thing on every screen («Επιτυχία!» for a gift that went through would read as an achievement).
+//   - its own UI words (`owns`, each with the stem its forms start with, which its entry must name) are in no
+//     string outside its scope: one word means one thing on every screen («Επιτυχία!» for a gift that went
+//     through would read as an achievement, and so would «επιτυχώς»).
+//   - an _Avoid_ item that is a use, not a word («chore (for both kinds)»), is checked the way `uses` says:
+//     the names a word may still stand in (the rest mean the other use), and what no string may hold.
 //     Strings are read wherever a screen's words are written: frontend/src, and shared and backend/src, whose
 //     messages reach the parents' page as they come (configChecks.ts's and cron.ts's warnings, the refusals).
 // What no check can see is which noun a sentence gives an item: «Η δουλειά «X»» for an achievement reads as
@@ -18,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { formsIn, parseGlossary } from './glossary.mjs';
+import { cssNames, formsIn, parseGlossary, stemIn, words } from './glossary.mjs';
 
 // Paths are the repo's (frontend/src/…); in the dev container the frontend is /app and the repo's other
 // folders are mounted beside it (docker-compose.dev.yml), so frontend/ is this script's parent wherever it runs
@@ -35,7 +39,24 @@ const ENFORCED = [
       'frontend/src/components/Dashboard.tsx', 'frontend/src/components/Dashboard.help.ts',
       'frontend/src/components/parent/today/InboxCard.tsx', 'frontend/src/components/parent/settings/DeedsEditor.tsx',
     ],
-    owns: ['επιτυχία', 'πέτυχα'],
+    owns: [{ word: 'επιτυχία', stem: 'επιτυχ' }, { word: 'πέτυχα', stem: 'πετυχ' }],
+  },
+  {
+    term: 'Deed',
+    // `chore` in the code is the household kind only (GLOSSARY.md, Chore); what both kinds share is a deed.
+    // A name (identifier, key, class, custom property) with the word chore is one of the household kind's own,
+    // listed in `names`: any other names both kinds, so say deed (or, if it is the 🧹 kind's own, list it).
+    // A string holds none of the old names of both: the table, the routes, the events and log entries.
+    scope: [],
+    owns: [],
+    uses: {
+      'chore (for both kinds)': {
+        word: 'chore',
+        names: ['chore', 'CHORE', 'choresOpen', 'setChoresOpen', 'activeChoresCount', 'chores-fab', 'chores-fab-badge'],
+        // the events and log entries, the table, the routes, a JSON path into data.json's list
+        strings: [/\bCHORE_[A-Z]/, /\bchore_instances\b/, /\/api\/chores\b/, /^\/chores\//],
+      },
+    },
   },
 ];
 
@@ -44,10 +65,17 @@ const CODE = ['frontend/src', 'shared', 'backend/src', 'backend/test'];
 const DATA = ['backend/data.schema.json', 'backend/exercises.schema.json', 'backend/state.schema.json', 'backend/data.example.json', 'backend/exercises.example.json'];
 const EXEMPT = [
   /^backend\/src\/configMigrations\.ts$/, /^backend\/test\/dataMigrations\.test\.ts$/, /^backend\/test\/fixtures\//,
+  /^backend\/src\/stateMigrations\.ts$/,
   /^backend\/src\/migrate\.ts$/, // the legacy state.json import
   /^frontend\/src\/glossary\.test\.ts$/, // this check's own test, which plants the words
 ];
-const EXEMPT_NODES = { 'backend/src/store.ts': ['MIGRATIONS'] };
+// A declaration (a variable or a function) that holds the old names on purpose: a migration, or a test's old data
+const EXEMPT_NODES = {
+  'backend/src/store.ts': ['MIGRATIONS'],
+  'backend/test/store.test.ts': ['beforeDeeds', 'OLD_DEEDS'],
+  'backend/test/migrate.test.ts': ['legacyState', 'logLines'],
+  'backend/test/stateSave.test.ts': ['beforeDeeds'],
+};
 // Where the kids' and parents' strings are written: the frontend's, and the server's that the parents' page shows
 const STRINGS = ['frontend/src', 'shared', 'backend/src'];
 
@@ -68,8 +96,11 @@ const rules = ENFORCED.map(rule => {
     problems.push(`GLOSSARY.md has no term ${rule.term}: ENFORCED names it`);
     return null;
   }
-  for (const a of entry.avoid.filter(a => !a.checkable)) problems.push(`${rule.term}: say how to check «${a.word}» (it is not a word)`);
-  for (const w of rule.owns) if (!formsIn(entry.text, w).length) problems.push(`${rule.term}: its entry doesn't name «${w}», which ENFORCED says it owns`);
+  for (const a of entry.avoid.filter(a => !a.checkable && !rule.uses?.[a.word])) problems.push(`${rule.term}: say how to check «${a.word}» (it is not a word: give it \`uses\`)`);
+  for (const w of rule.owns) {
+    if (!formsIn(entry.text, w.word).length) problems.push(`${rule.term}: its entry doesn't name «${w.word}», which ENFORCED says it owns`);
+    if (!stemIn(w.word, w.stem).length) problems.push(`${rule.term}: «${w.word}» doesn't start with its stem «${w.stem}»`);
+  }
   for (const f of rule.scope) if (!fs.existsSync(abs(f))) problems.push(`${rule.term}: ${f} is in its scope but not here`);
   return {
     ...rule,
@@ -82,7 +113,7 @@ const files = [];
 function walk(rel) {
   if (fs.statSync(abs(rel)).isDirectory()) {
     for (const e of fs.readdirSync(abs(rel))) if (e !== 'node_modules') walk(path.posix.join(rel, e));
-  } else if (/\.(tsx?|json)$/.test(rel)) files.push(rel);
+  } else if (/\.(tsx?|json|css)$/.test(rel)) files.push(rel);
 }
 CODE.forEach(walk);
 files.push(...DATA.filter(f => fs.existsSync(abs(f))));
@@ -93,6 +124,10 @@ let texts = 0;
 // Each text: where it is, what it is (an identifier, a key or a string), its text
 function* textsOf(rel) {
   const src = fs.readFileSync(abs(rel), 'utf8');
+  if (rel.endsWith('.css')) {
+    yield* cssNames(src);
+    return;
+  }
   if (rel.endsWith('.json')) {
     const visit = function* (v, where) {
       if (typeof v === 'string') yield { line: where, kind: 'string', text: v };
@@ -112,7 +147,8 @@ function* textsOf(rel) {
   const out = [];
   const at = node => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
   const visit = node => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && skipNodes.includes(node.name.text)) return;
+    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)
+      && skipNodes.includes(node.name.text)) return;
     if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) out.push({ line: at(node), kind: 'identifier', text: node.text });
     else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)
       || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) out.push({ line: at(node), kind: 'string', text: node.text });
@@ -121,6 +157,14 @@ function* textsOf(rel) {
   };
   visit(sf);
   yield* out;
+}
+
+// The names a text gives, where a use's word is looked for: an identifier, key or custom property is one; a
+// selector gives its classes and ids; a string that is a stylesheet (a component's <style>) gives its own.
+function namesOf(kind, text) {
+  if (kind === 'identifier' || kind === 'key' || kind === 'property') return [text];
+  if (kind === 'selector') return (text.match(/[.#][A-Za-z_-][\w-]*/g) ?? []).map(n => n.slice(1));
+  return /\{[^}]*\}/.test(text) ? cssNames(text).flatMap(n => namesOf(n.kind, n.text)) : [];
 }
 
 for (const rel of files) {
@@ -133,14 +177,25 @@ for (const rel of files) {
       for (const word of rule.english) {
         for (const w of formsIn(text, word)) problems.push(`${rel}:${line} ${kind} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ ${word}`);
       }
+      for (const [use, u] of Object.entries(rule.uses ?? {})) {
+        for (const name of namesOf(kind, text)) {
+          if (words(name).some(w => w.startsWith(u.word)) && !u.names.includes(name)) {
+            problems.push(`${rel}:${line} ${kind} name «${name}» says ${u.word}: ${rule.term}, _Avoid_ ${use} (the household kind's own names are listed in check-glossary.mjs)`);
+          }
+        }
+        if (kind !== 'string') continue;
+        for (const re of u.strings) {
+          if (re.test(text)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${text.match(re)[0]}»: ${rule.term}, _Avoid_ ${use}`);
+        }
+      }
       if (kind !== 'string' || !onScreen) continue;
       if (inScope) {
         for (const word of rule.greek) {
           for (const w of formsIn(text, word)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}»: ${rule.term}, _Avoid_ «${word}»`);
         }
       } else {
-        for (const word of rule.owns) {
-          for (const w of formsIn(text, word)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}», ${rule.term}'s word: only on its screens (${rule.term} in check-glossary.mjs), or another word`);
+        for (const { stem } of rule.owns) {
+          for (const w of stemIn(text, stem)) problems.push(`${rel}:${line} «${text.trim().slice(0, 60)}» says «${w}», ${rule.term}'s word: only on its screens (${rule.term} in check-glossary.mjs), or another word`);
         }
       }
     }
@@ -151,5 +206,5 @@ if (problems.length) {
   console.error(`check-glossary: ${problems.length} problem(s)\n  ` + problems.join('\n  '));
   process.exit(1);
 }
-const enforced = rules.map(r => `${r.term} (${[...r.english, ...r.greek.map(w => `«${w}»`)].join(', ')})`).join('; ');
+const enforced = rules.map(r => `${r.term} (${[...r.english, ...r.greek.map(w => `«${w}»`), ...Object.keys(r.uses ?? {})].join(', ')})`).join('; ');
 console.log(`check-glossary: ${texts} names and texts in ${files.length} files follow the glossary: ${enforced}`);
