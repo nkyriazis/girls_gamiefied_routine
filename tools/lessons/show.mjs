@@ -41,5 +41,24 @@ L.script.forEach((s, i) => {
   if (q.type === 'find-sentence') for (const k of q.sentences) say(`${pad}✓ ${piece(s.piece)?.sentences[k]}`);
   if (q.evidence?.length) say(`${pad}το λέει: ${q.evidence.map(k => `«${piece(s.piece)?.sentences[k]}»`).join(' ')}`);
 });
+if (L.exam) {
+  // The exam bank (shared/exam.ts, #155): each fact with its sentence, its ways to ask and answer, and each set
+  say(`\n## Το τεστ: ${L.exam.facts.length} γεγονότα, ${L.exam.sets.length} σύνολα`);
+  for (const f of L.exam.facts) {
+    say(`\n### ${f.id} · ${f.piece} πρόταση ${f.sentence}: «${piece(f.piece)?.sentences[f.sentence] ?? '?'}»`);
+    say(`ερωτήσεις: ${f.asks.join(' | ')}`);
+    say(`✓ ${f.right.join(' | ')}`);
+    say(`✗ ${f.wrong.join(' | ')}`);
+    say(`σωστό: ${f.truths.join(' | ')}`);
+    say(`λάθος: ${f.falsehoods.join(' | ')}`);
+    for (const b of f.blanks ?? []) say(`κενό: ${b.text} → ${b.answer} · όχι: ${b.decoys.join(', ')}`);
+  }
+  for (const x of L.exam.sets) {
+    say(`\n### ${x.id} · ${x.kind}${x.piece ? ` στο ${x.piece}` : ''}: ${x.question}`);
+    if (x.kind === 'order') x.items.forEach((it, k) => say(`${k + 1}. ${it}`));
+    if (x.kind === 'pairs') x.pairs.forEach(p => say(`${p.left} → ${p.right}`));
+    if (x.kind === 'bins') x.items.forEach(it => say(`${it.text} → ${x.bins[it.bin]}`));
+  }
+}
 if (L.talk?.length) { say('\n## Για κουβέντα με τον γονιό'); for (const t of L.talk) say(`- ${t}`); }
 console.log(out.join('\n'));
