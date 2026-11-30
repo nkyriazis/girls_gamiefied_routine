@@ -27,12 +27,17 @@ export const LESSONS: HelpStep = {
   el: 'exercises.lessons', title: 'Μαθήματα', text: 'Εδώ είναι τα μαθήματα για διάβασμα. Πάτα ένα όταν σου το ζητήσουν.', side: 'top',
 };
 
-/** The edition's id: the screen's own, then what is on screen that the plain one doesn't explain. */
-export const editionId = (base: string, revision: boolean, extra: boolean, retry = false, lessons = false) =>
-  [base, revision && 'revision', retry && 'retry', extra && 'extra', lessons && 'lessons'].filter(Boolean).join('-');
+// A lesson's exam (#155), under her lessons: on screen once she has finished a lesson that has one (`…-exams`)
+export const EXAMS: HelpStep = {
+  el: 'exercises.exams', title: 'Τεστ', text: 'Τελείωσες ένα μάθημα; Εδώ είναι το τεστ του. Κάθε φορά έχει καινούργιες ερωτήσεις.', side: 'top',
+};
 
-export const exercisesTour = (revision = false, extra = false, retry = false, lessons = false): Tour => ({
-  id: editionId('exercises', revision, extra, retry, lessons),
+/** The edition's id: the screen's own, then what is on screen that the plain one doesn't explain. */
+export const editionId = (base: string, revision: boolean, extra: boolean, retry = false, lessons = false, exams = false) =>
+  [base, revision && 'revision', retry && 'retry', extra && 'extra', lessons && 'lessons', exams && 'exams'].filter(Boolean).join('-');
+
+export const exercisesTour = (revision = false, extra = false, retry = false, lessons = false, exams = false): Tour => ({
+  id: editionId('exercises', revision, extra, retry, lessons, exams),
   steps: [
     { el: 'exercises.kid', title: 'Οι ασκήσεις σου', text: 'Κάθε παιδί έχει τις δικές του ασκήσεις για σήμερα.', side: 'left' },
     { el: 'exercises.card', title: 'Μια άσκηση', text: 'Πάτα την για να την ξεκινήσεις. Δεξιά βλέπεις πόσα αστέρια δίνει.', side: 'left', demo: 'tap' },
@@ -41,5 +46,6 @@ export const exercisesTour = (revision = false, extra = false, retry = false, le
     ...(extra ? [EXTRA] : []),
     { el: 'exercises.more', title: 'Κι άλλο πρόβλημα', text: 'Τελείωσες; Ζήτα κι άλλο πρόβλημα, για κι άλλα αστέρια.', side: 'left' },
     ...(lessons ? [LESSONS] : []),
+    ...(exams ? [EXAMS] : []),
   ],
 });

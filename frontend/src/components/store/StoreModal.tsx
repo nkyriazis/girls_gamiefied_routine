@@ -11,14 +11,16 @@ import { PurchaseCelebration, Rewards, type Bought } from './Rewards';
 import { GiftForm } from './GiftForm';
 import { KidHistory } from './KidHistory';
 import { kidHistory } from './kidHistory';
+import { examLessons } from '../exams';
 
 // A kid's own screen, opened from her picture: her stars, her exercises beside the rewards, and two popups,
 // the gift form and her history. Each part is its own file here, with its owl beside it.
 export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user, onClose }) => {
   // Earning stars sits next to spending them: her exercises of the day and «Κι άλλο πρόβλημα»
-  const { exerciseAssignments, config, lessons: library, users, purchases, gifts, rewards } = useGame();
+  const { exerciseAssignments, config, lessons: library, lessonRuns, users, purchases, gifts, rewards } = useGame();
   // Lessons of her class in the library: the owl's edition that explains them
   const lessons = !!user.grade && library.some(l => l.grade === user.grade);
+  const exams = examLessons(user, library, lessonRuns).length > 0;
   const canEarn = exerciseAssignments.some(a => a.userId === user.id) || (!!user.grade && (config.settings.extraProblemsPerDay ?? 10) > 0);
   // A revision card among hers: the tour's edition that explains its pill
   const revision = exerciseAssignments.some(a => a.userId === user.id && a.revision && !a.extra);
@@ -54,7 +56,7 @@ export const StoreModal: React.FC<{ user: User; onClose: () => void }> = ({ user
   };
 
   return (
-    <HelpScreen tour={storeTour(user.id, revision, extra, retry, lessons)}>
+    <HelpScreen tour={storeTour(user.id, revision, extra, retry, lessons, exams)}>
       <motion.div
         className="store-overlay"
         initial={{ opacity: 0 }}
