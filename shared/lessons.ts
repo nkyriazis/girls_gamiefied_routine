@@ -8,6 +8,7 @@
 // and the server only run it. One module for the server (checks answers, keeps her place), the player (draws the
 // blocks) and the packing tool's check. The words are GLOSSARY.md's (Lessons): script step, path, recall section.
 
+import { examProblems, type ExamBank } from './exam';
 import type {
   Exercise, FillBlankExercise, MatchPairsExercise, MultipleChoiceExercise, OrderingExercise, SchoolGrade, TrueFalseExercise
 } from './types';
@@ -109,6 +110,8 @@ export interface Lesson {
   talk?: string[];
   /** What the owl says → its clip in the package (written by tools/lessons/voice.sh) */
   audio?: Record<string, string>;
+  /** Its exam bank (shared/exam.ts, #155): a package without one plays as before, with no exam */
+  exam?: ExamBank;
 }
 
 /** What the owl says on the book's pages, before and after */
@@ -136,6 +139,8 @@ export interface LessonSummary {
   stars: Record<LessonPath, number>;
   talk: string[];
   importedAt: string;
+  /** Its exam bank's size, when it has one (the kids' «📝 Τεστ» card shows only then) */
+  exam?: { facts: number; sets: number };
 }
 
 /** A kid's place in a lesson: one per kid and lesson, kept when she finishes (she may play it again). */
@@ -299,6 +304,7 @@ export function lessonProblems(lesson: Lesson, files: Set<string> = new Set()): 
   if (lesson.script.some(s => s.do === 'book') && !lesson.pages?.length) problems.push('script: a book step needs pages');
   if (lesson.script[lesson.script.length - 1]?.do !== 'end') problems.push('script: the last step must be end');
   if (lesson.script.filter(s => s.do === 'end').length !== 1) problems.push('script: exactly one end');
+  if (lesson.exam) problems.push(...examProblems(lesson.exam, lesson.pieces));
   for (const [text, file] of Object.entries(lesson.audio ?? {})) if (!files.has(file)) problems.push(`audio for «${text.slice(0, 30)}…»: ${file} is not in the package`);
   return problems;
 }
@@ -311,5 +317,6 @@ export function lessonSummary(lesson: Lesson, importedAt: string): LessonSummary
     id: lesson.id, grade: lesson.grade, subject: lesson.subject, icon: lesson.icon, chapter: lesson.chapter,
     title: lesson.title, source: lesson.source, pieces: lesson.pieces.length, scriptSteps: lesson.script.length,
     stars: { adhd: lessonStars(lesson, 'adhd'), plain: lessonStars(lesson, 'plain') }, talk: lesson.talk ?? [], importedAt,
+    ...(lesson.exam ? { exam: { facts: lesson.exam.facts.length, sets: lesson.exam.sets.length } } : {}),
   };
 }

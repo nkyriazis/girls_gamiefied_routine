@@ -174,6 +174,9 @@
           }
         }
       }
+    },
+    "exam": {
+      "$ref": "#/definitions/examBank"
     }
   },
   "definitions": {
@@ -814,6 +817,278 @@
             "do"
           ],
           "additionalProperties": false
+        }
+      ]
+    },
+    "examBank": {
+      "type": "object",
+      "required": [
+        "facts",
+        "sets"
+      ],
+      "additionalProperties": false,
+      "description": "Its exam bank (shared/exam.ts, #155): what every exam sheet is drawn from",
+      "properties": {
+        "facts": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/definitions/examFact"
+          }
+        },
+        "sets": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/definitions/examSet"
+          }
+        }
+      }
+    },
+    "examFact": {
+      "type": "object",
+      "required": [
+        "id",
+        "piece",
+        "sentence",
+        "asks",
+        "right",
+        "wrong",
+        "truths",
+        "falsehoods"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "piece": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sentence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "asks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "right": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "wrong": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "truths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "falsehoods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "blanks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "answer",
+              "decoys"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "answer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decoys": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "examSet": {
+      "type": "object",
+      "required": [
+        "id",
+        "question",
+        "kind"
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "question",
+            "kind",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1
+            },
+            "piece": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "order"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "question",
+            "kind",
+            "pairs"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1
+            },
+            "piece": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "pairs"
+            },
+            "pairs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "left",
+                  "right"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "left": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "right": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "question",
+            "kind",
+            "bins",
+            "items"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1
+            },
+            "piece": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "bins"
+            },
+            "bins": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "bin"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "bin": {
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     }

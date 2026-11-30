@@ -8,7 +8,9 @@ import {
 import { migrateLesson } from '../../shared/lessonMigrations';
 import { LESSONS_DIR } from './paths';
 import { check, lessonSchema, summarize } from './schemas';
-import { awardStars, checkExerciseAnswer, logAction, store, sync } from './db';
+import { randomUUID } from 'crypto';
+import { ExamResult, ExamSheet, PAID_SHEETS_A_DAY, SHEET_PAYS_AT, SHEET_SIZE, drawSheet, pastOf } from '../../shared/exam';
+import { awardStars, checkExerciseAnswer, localDateStr, logAction, store, sync } from './db';
 import { config } from './config';
 
 // ============================================================================
@@ -158,6 +160,7 @@ export function deleteLesson(id: string): void {
   getLesson(id);
   rmSync(path.join(LESSONS_DIR, id), { recursive: true, force: true });
   store.lessonRuns.deleteWhere('lessonId = ?', id);
+  store.examSheets.deleteWhere('lessonId = ?', id);
   loadLibrary();
   logAction('LESSON_DELETED', { id });
   sync.changed();
@@ -259,3 +262,98 @@ export function replayLesson(lessonId: string, userId: string): LessonRun {
     return next;
   });
 }
+
+// ============================================================================
+// A lesson's exam (shared/exam.ts, #155). She takes it one exam sheet at a time: «📝 Τεστ» opens the sheet she left
+// unfinished, else draws a new one from the lesson's exam bank, by what she was asked before (pastOf). Each answer
+// names the question it answers (`index`), so a repeat or a second screen is a no-op; no answer is marked until the
+// last comes in, and then all are, together. A sheet with SHEET_PAYS_AT right pays a star, for at most
+// PAID_SHEETS_A_DAY sheets of a lesson a day (in settings.timezone). The exam opens once she has reached the lesson's
+// end (a replay after that doesn't close it again).
+// ============================================================================
+
+/** Her exam sheets of a lesson, oldest first */
+const sheetsOf = (userId: string, lessonId: string) => store.examSheets.all('userId = ? AND lessonId = ?', userId, lessonId);
+
+/** The sheet she is taking: open her unfinished one, or draw a new one. */
+export function openExamSheet(lessonId: string, userId: string): ExamSheet {
+  kid(userId);
+  const lesson = getLesson(lessonId);
+  if (!lesson.exam) throw new LessonError('Αυτό το μάθημα δεν έχει τεστ.');
+  const run = store.lessonRuns.get(`${userId}:${lessonId}`);
+  if (!run || !(run.completedAt || run.round > 1)) throw new LessonError('Το τεστ ανοίγει όταν τελειώσεις το μάθημα.');
+  return store.transaction(() => {
+    const sheets = sheetsOf(userId, lessonId);
+    const open = sheets.find(s => !s.checkedAt);
+    if (open) return open;
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const sheet: ExamSheet = { id, userId, lessonId, questions: drawSheet(lesson.exam!, pastOf(sheets), id), answers: [], createdAt: now, updatedAt: now };
+    store.examSheets.put(sheet);
+    logAction('EXAM_SHEET_DRAWN', { lessonId, userId, sheetId: id, from: sheet.questions.map(q => q.from) });
+    return sheet;
+  });
+}
+
+/** Her answer to question `index` of a sheet: kept unmarked, until the last, which marks them all (and pays). */
+export function answerExam(lessonId: string, userId: string, sheetId: string, index: number, answer: unknown): ExamSheet {
+  const lesson = getLesson(lessonId);
+  return store.transaction(() => {
+    const sheet = store.examSheets.get(sheetId);
+    if (!sheet || sheet.userId !== userId || sheet.lessonId !== lessonId) throw new LessonError('Δεν υπάρχει αυτό το φύλλο.', 404);
+    if (sheet.checkedAt || index !== sheet.answers.length) return sheet;
+    const now = new Date().toISOString();
+    const answers = [...sheet.answers, answer];
+    if (answers.length < sheet.questions.length) {
+      const next = { ...sheet, answers, updatedAt: now };
+      store.examSheets.put(next);
+      return next;
+    }
+    const results = sheet.questions.map(({ question }, i) =>
+      !!(checkOwn(question, answers[i]) ?? checkExerciseAnswer(asExercise(lesson, question, `exam:${i}`)!, answers[i])));
+    const right = results.filter(Boolean).length;
+    const timezone = config().settings?.timezone || 'Europe/Athens';
+    const today = localDateStr(timezone);
+    const paidToday = sheetsOf(userId, lessonId).filter(s => (s.starsAwarded ?? 0) > 0 && s.checkedAt && localDateStr(timezone, new Date(s.checkedAt)) === today).length;
+    const pays = right >= Math.min(SHEET_PAYS_AT, sheet.questions.length) && paidToday < PAID_SHEETS_A_DAY;
+    const next: ExamSheet = { ...sheet, answers, updatedAt: now, checkedAt: now, results, starsAwarded: pays ? 1 : 0 };
+    store.examSheets.put(next);
+    if (pays) awardStars(userId, 1);
+    logAction('EXAM_SHEET_CHECKED', { lessonId, userId, sheetId, right, of: results.length, stars: pays ? 1 : 0 });
+    return next;
+  });
+}
+
+/** For STATE: the sheets being taken (one per kid and lesson at most), so a card says «συνέχεια» on every screen */
+export function examSheetsOpen(): ExamSheet[] {
+  const lessons = entries();
+  return store.examSheets.all('checkedAt IS NULL').filter(s => lessons.has(s.lessonId));
+}
+
+/** For STATE: per kid and lesson, how her exam goes (the parents' Μαθήματα) */
+export function examResults(): ExamResult[] {
+  const lessons = entries();
+  const by = new Map<string, ExamSheet[]>();
+  for (const s of store.examSheets.all('checkedAt IS NOT NULL')) {
+    if (!lessons.has(s.lessonId)) continue;
+    const key = `${s.userId}:${s.lessonId}`;
+    by.set(key, [...(by.get(key) ?? []), s]);
+  }
+  return [...by.values()].map(sheets => {
+    const { userId, lessonId } = sheets[0];
+    const lesson = lessons.get(lessonId)!.lesson;
+    const past = pastOf(sheets);
+    const wrong = new Map<string, number>();
+    for (const p of past) if (!p.right) wrong.set(p.from, (wrong.get(p.from) ?? 0) + 1);
+    const missed = [...wrong.entries()].sort((a, b) => b[1] - a[1]).flatMap(([from, times]) => {
+      const fact = lesson.exam?.facts.find(f => f.id === from);
+      const set = lesson.exam?.sets.find(x => x.id === from);
+      if (fact) return [{ ask: fact.asks[0], sentence: lesson.pieces.find(p => p.id === fact.piece)?.sentences[fact.sentence] ?? '', times }];
+      if (set) return [{ ask: set.question, sentence: '', times }];
+      return [];
+    }).slice(0, 3);
+    return { userId, lessonId, sheets: sheets.length, right: past.filter(p => p.right).length, asked: past.length, missed };
+  });
+}
+
+export { SHEET_SIZE };

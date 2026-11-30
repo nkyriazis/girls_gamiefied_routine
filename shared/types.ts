@@ -1,4 +1,5 @@
 import type { LessonRun, LessonSummary } from './lessons';
+import type { ExamResult, ExamSheet } from './exam';
 
 export type IconValue = 
   | string 
@@ -609,6 +610,10 @@ export interface AppState {
   // each kid's place in the ones she opened. Bounded by the library's size, which a parent keeps.
   lessons: LessonSummary[];
   lessonRuns: LessonRun[];
+  // A lesson's exam (shared/exam.ts, #155): the exam sheets being taken (at most one per kid and lesson), and per kid
+  // and lesson how her exam goes, for the parents (kids × lessons, like the runs)
+  examSheets: ExamSheet[];
+  examResults: ExamResult[];
 }
 
 // STATE's window for decided purchases and gifts, in days, and how many rewards given per kid it keeps

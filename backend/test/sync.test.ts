@@ -19,7 +19,7 @@ function stateWith(n: number): AppState {
   return {
     build: 'dev',
     config: { schemaVersion: 3, users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
-    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [],
+    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [], examSheets: [], examResults: [],
     purchases: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };
 }
