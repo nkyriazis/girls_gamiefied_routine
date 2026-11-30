@@ -5,7 +5,7 @@ The lesson exists. You add its **exam bank** (GLOSSARY.md: Exam bank, Exam fact,
 build checks it (`tools/lessons/build.sh <id> --no-voice`); its lines say what is short or wrong.
 
 **The code is the spec; read it first.** `shared/exam.ts`: the bank's fields (`ExamFact`, `ExamSet`, each field's
-comment says what it is), the minimums the build holds you to (`EXAM_MIN`), and the shapes the app draws from them
+comment says what it is), the minimums the build holds you to (`EXAM_MIN`, defined in `shared/lessons.ts` beside its check `examProblems`), and the shapes the app draws from them
 (`FACT_SHAPES`, `SET_SHAPES`: each says what it reads from a fact or set and when it `fits`). Write every field a shape
 reads, on as many facts as you can, so every shape can be drawn. Nothing in this brief overrides that file; where they
 seem to differ, the file is right and this brief is stale (say so in your report).
