@@ -49,16 +49,18 @@ export function LessonsEditor() {
                                     // Her exam (#155): the sheets she took, how many right, and the facts she misses most
                                     const exam = examResults.find(x => x.userId === u.id && x.lessonId === l.id);
                                     return (
-                                        <span key={u.id} className="p-lesson-kid">
-                                            <Avatar icon={u.avatar} color={u.color} size={24} /> {u.name}: {where}{r && wrong > 0 ? ` · ${wrong} λάθη` : ''}
-                                            {exam && <> · 📝 {exam.sheets} {exam.sheets === 1 ? 'φύλλο' : 'φύλλα'}, {exam.right}/{exam.asked} σωστές</>}
+                                        <div key={u.id} className="p-lesson-kid-block">
+                                            <span className="p-lesson-kid">
+                                                <Avatar icon={u.avatar} color={u.color} size={24} /> {u.name}: {where}{r && wrong > 0 ? ` · ${wrong} λάθη` : ''}
+                                                {exam && <> · 📝 {exam.sheets} {exam.sheets === 1 ? 'φύλλο' : 'φύλλα'}, {exam.right}/{exam.asked} σωστές</>}
+                                            </span>
                                             {exam && exam.missed.length > 0 && (
                                                 <details className="p-lesson-missed">
                                                     <summary>Τι μπερδεύει στο τεστ</summary>
                                                     <ul>{exam.missed.map(m => <li key={m.ask}>{m.ask} ({m.times}×){m.sentence && <> · Το βιβλίο: «{m.sentence}»</>}</li>)}</ul>
                                                 </details>
                                             )}
-                                        </span>
+                                        </div>
                                     );
                                 })}
                             </div>

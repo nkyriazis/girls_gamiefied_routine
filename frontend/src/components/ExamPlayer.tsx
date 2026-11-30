@@ -171,11 +171,14 @@ const Marked: React.FC<{ sheet: ExamSheet; text: Lesson | null; busy: boolean; o
 const EXAM_STYLES = `
   .ex-card { max-width: 900px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 1.2rem; }
   .ex-card .lp-question { font-size: 1.35rem; }
-  .ex-marked { max-width: 900px; width: 100%; margin: 0 auto; text-align: left; }
+  /* The marked sheet fits the screen: the list scrolls inside it, the heading and the buttons stay in sight */
+  .ex-marked { max-width: 900px; width: 100%; max-height: 100%; min-height: 0; margin: 0 auto; text-align: left; }
+  .ex-card { max-height: 100%; min-height: 0; overflow-y: auto; justify-content: center; }
   .ex-marked h2 { text-align: center; margin: 0; }
   .ex-marked > p { text-align: center; }
   .ex-score { font-size: 1.25rem; font-weight: 700; margin: 0.3rem 0; }
-  .ex-list { list-style: none; padding: 0; margin: 0.8rem 0; display: flex; flex-direction: column; gap: 0.6rem; }
+  .ex-list { list-style: none; padding: 0 0.25rem 0 0; margin: 0.4rem 0; display: flex; flex-direction: column; gap: 0.6rem;
+    width: 100%; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   .ex-item { border-radius: 14px; padding: 0.7rem 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); }
   .ex-item.right { border-color: rgba(6, 214, 160, 0.5); }
   .ex-item.wrong { border-color: rgba(255, 107, 107, 0.55); background: rgba(255, 107, 107, 0.06); }
