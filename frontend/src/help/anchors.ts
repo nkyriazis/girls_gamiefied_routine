@@ -14,10 +14,12 @@ export const ANCHORS = [
   'store.balance', 'store.earn', 'store.rewards', 'store.gift', 'store.history', 'store.close',
   'history.list', 'gift.to', 'gift.amount', 'gift.send',
   // Exercises of the day (her screen and the drawer)
-  'exercises.kid', 'exercises.card', 'exercises.revision', 'exercises.retry', 'exercises.extra', 'exercises.more', 'exercises.lessons',
+  'exercises.kid', 'exercises.card', 'exercises.revision', 'exercises.retry', 'exercises.extra', 'exercises.more', 'exercises.lessons', 'exercises.exams',
   // A lesson (the library's long-text lessons)
   'lesson.progress', 'lesson.text', 'lesson.key', 'lesson.listen', 'lesson.word', 'lesson.easy', 'lesson.book', 'lesson.next', 'lesson.choose', 'lesson.ask', 'lesson.answer',
   'lesson.think', 'lesson.picture', 'lesson.sort', 'lesson.spot', 'lesson.explain', 'lesson.break', 'lesson.again', 'lesson.exit',
+  // A lesson's exam (#155)
+  'exam.progress', 'exam.answer', 'exam.marked', 'exam.more', 'exam.exit',
   // Deeds: chores and achievements, in one drawer (DeedsDrawer.tsx)
   'deeds.card', 'deeds.claim', 'deeds.done', 'deeds.waiting', 'deeds.empty',
   // One exercise, and the ways to answer one

@@ -4,6 +4,7 @@ import {
   RoutineRunTask, Gift, Purchase, StateSnapshot
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
+import type { ExamSheet } from '../../shared/exam';
 import { kidRoutineSteps } from './configMigrations';
 
 // ============================================================================
@@ -236,6 +237,15 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   UPDATE action_logs SET details = replace(details, '"profile":', '"path":')
     WHERE type = 'LESSON_FINISHED' AND instr(details, '"profile":') > 0;
   `,
+  // A lesson's exam (#155, shared/exam.ts): each exam sheet a kid took or is taking, its questions as drawn, her
+  // answers, and once the last came in its verdicts. Not in the snapshot, like lesson_runs (#98).
+  `
+  CREATE TABLE exam_sheets (
+    id TEXT PRIMARY KEY, userId TEXT NOT NULL, lessonId TEXT NOT NULL, questions TEXT NOT NULL, answers TEXT NOT NULL,
+    createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, checkedAt TEXT, results TEXT, starsAwarded INTEGER
+  );
+  CREATE INDEX exam_sheets_kid ON exam_sheets (userId, lessonId);
+  `,
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -343,6 +353,7 @@ export class Store {
   readonly routineRunPlaces: Table<RoutineRunPlace>;
   readonly helpSeen: Table<HelpSeen>;
   readonly lessonRuns: Table<LessonRun>;
+  readonly examSheets: Table<ExamSheet>;
 
   constructor(file: string, private readonly onChange: () => void = () => {}) {
     this.db = new DatabaseSync(file);
@@ -386,6 +397,10 @@ export class Store {
     this.lessonRuns = new Table<LessonRun>(db, 'lesson_runs', onChange, {
       id: 'text', userId: 'text', lessonId: 'text', at: 'int', mistakes: 'json', paid: 'json', choices: 'json',
       startedAt: 'text', updatedAt: 'text', completedAt: 'text', round: 'int'
+    });
+    this.examSheets = new Table<ExamSheet>(db, 'exam_sheets', onChange, {
+      id: 'text', userId: 'text', lessonId: 'text', questions: 'json', answers: 'json', createdAt: 'text', updatedAt: 'text',
+      checkedAt: 'text', results: 'json', starsAwarded: 'int'
     });
     this.logs = new Table<ActionLog>(db, 'action_logs', () => {}, {
       id: 'text', timestamp: 'text', type: 'text', details: 'json'
@@ -432,7 +447,7 @@ export class Store {
   hasHistory(): boolean {
     const tables = ['user_stars', 'routine_runs', 'routine_run_tasks', 'purchases', 'gifts',
       'deed_instances', 'group_games', 'exercise_assignments', 'action_logs', 'flow_runs',
-      'routine_run_places', 'help_seen', 'lesson_runs'];
+      'routine_run_places', 'help_seen', 'lesson_runs', 'exam_sheets'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
     return (this.db.prepare(sql).get() as { used: number }).used === 1;
   }

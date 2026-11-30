@@ -55,6 +55,10 @@ export type RevealBody = { step?: number };
 export const scriptStepBody = object({ userId: id, at: { type: 'integer', minimum: 0 }, answer: {} }, ['userId', 'at']);
 export type ScriptStepBody = { userId: string; at: number; answer?: unknown };
 
+/** An answer to a question of an exam sheet (lessons.ts answerExam): which sheet, which question */
+export const examAnswerBody = object({ userId: id, sheetId: id, index: { type: 'integer', minimum: 0 }, answer: {} }, ['userId', 'sheetId', 'index', 'answer']);
+export type ExamAnswerBody = { userId: string; sheetId: string; index: number; answer: unknown };
+
 export const userBody = object({ userId: id }, ['userId']);
 export type UserBody = { userId: string };
 

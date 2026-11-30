@@ -13,7 +13,8 @@ move; no clock, no lives, no penalties (why: `docs/research/adhd-long-text-study
 You don't make it by hand. **`tools/lessons/make.sh`** (the `make-lesson` skill dispatches it) runs it in one
 headless session driven by the stage harness (`tools/harness`, its README): the writer writes, the build's checks run
 on every stop, a fresh reviewer reads it against the book and the pictures, the writer fixes with its context intact,
-up to 3 review rounds. The order and the routing are the recipe (`tools/lessons/recipes/make.json`), the rules the
+up to 3 review rounds; then the same for its exam bank (#155: `briefs/exam.md`, `briefs/exam-critique.md`; the bank's
+fields, minimums and drawn shapes are `shared/exam.ts`, never restated in a brief). The order and the routing are the recipe (`tools/lessons/recipes/make.json`), the rules the
 checks, the craft the briefs; a hook refuses any write outside the lesson's source and the run's report. Scripts
 (`tools/lessons/`, its README) do everything a machine can decide. (The `lesson` and `harden` workflows were retired:
 each of their agents started fresh; the harness makes a lesson in 7–9 minutes where the workflow took 19.)
@@ -23,6 +24,7 @@ each of their agents started fresh; the harness makes a lesson in 7–9 minutes 
 | Run | What happens | Then you |
 |---|---|---|
 | `tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report and the reviewer's notes (the run folder). Wait. |
+| `tools/lessons/exam.sh <id>` | the exam stages alone, on a lesson made before #155: the bank written, built, read, fixed | show the owner the bank at the end of `work/<id>/lesson.md` («Το τεστ»); `build.sh <id>` and import the zip again. |
 | `NOTES="<verbatim>" tools/lessons/make.sh …` (same args) | the owner's notes applied to the lesson, then the same | the same; add the report's proposed corrections to `corrections.md` as pending rows. |
 | `tools/lessons/voices.sh <ids>`, then `tools/lessons/signoff.sh page` | the voice recorded (only what is new) and listened to; the sign-off page if words wait | publish `work/.signoff/review.html` (Artifact, `capabilities {db: {}}`, the same link every round), send the link, wait. |
 | save the page's `verdicts` (ArtifactData `list`) as `work/.signoff/verdicts.json`; `tools/lessons/signoff.sh apply work/.signoff/verdicts.json <ids>`, then `tools/lessons/guard.sh snap -` | the owner's answers into the speech rules; signed lessons zipped | a respelling: judge word or pattern with `briefs/speech.md` (a pattern is a pending rule), then `voices.sh` again for what waits. |

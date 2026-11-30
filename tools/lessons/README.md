@@ -31,6 +31,17 @@ tools/lessons/show.sh <id>           # → tools/lessons/work/<id>/lesson.md, th
 tools/lessons/video.sh <id> [--read] # → tools/lessons/work/<id>.mp4, the lesson played through, to watch before importing
 ```
 
+**The exam bank** (#155, `shared/exam.ts`): the make recipe goes on, after the lesson's review, to the exam stages
+(`exam_write`, `exam_review`, `exam_fix`; briefs `exam.md`, `exam-critique.md`): the writer adds `exam` to the source
+(facts of the chapter, each with ways to ask it, right and wrong answers, true and false statements and blanks, and
+sets: events in order, pairs, two bins), the build checks its minimums, a fresh reader reads every wording alone,
+since the app draws them at random. A lesson made before gets it with `exam.sh <id>` (then `build.sh <id>` and import
+the zip again; the voice is unchanged, the exam has no clips). `show.sh` prints it at the end of lesson.md («Το τεστ»).
+
+```bash
+tools/lessons/exam.sh <id>           # the exam stages alone, on a lesson made before
+```
+
 Only the source is an agent's work; everything after it is these scripts, which choose nothing. `video.sh` plays the
 lesson on the dev stack the way a child would (`video/play.mjs`: a visible finger, the owl heard to the end, a pause
 to think), and what she does is worked out from the lesson (`video/course.mjs` `plan()`): a wrong try on every third

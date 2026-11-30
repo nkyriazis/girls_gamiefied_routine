@@ -3,6 +3,7 @@ import type {
   GroupGame, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
 import type { Lesson, LessonRun, ScriptStepResult, LessonSummary } from '@shared/lessons';
+import type { ExamSheet } from '@shared/exam';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
 
 // REST calls. They report what someone did; the resulting state arrives over
@@ -181,6 +182,10 @@ export const api = {
   playScriptStep: (id: string, userId: string, at: number, answer?: unknown) =>
     post<ScriptStepResult>(`/lessons/${id}/script-step`, answer === undefined ? { userId, at } : { userId, at, answer }, 'Failed to save the script step'),
   replayLesson: (id: string, userId: string) => post<LessonRun>(`/lessons/${id}/replay`, { userId }, 'Failed to replay the lesson'),
+  // A lesson's exam (#155): the sheet she is taking (her unfinished one, or a new draw), and an answer to its question `index`
+  openExam: (id: string, userId: string) => post<ExamSheet>(`/lessons/${id}/exam`, { userId }, 'Failed to open the exam'),
+  answerExam: (id: string, userId: string, sheetId: string, index: number, answer: unknown) =>
+    post<ExamSheet>(`/lessons/${id}/exam/answer`, { userId, sheetId, index, answer }, 'Failed to save the answer'),
   // A package from tools/lessons, in place of any lesson with its id; the server's refusal reads in Greek
   importLesson: async (file: File): Promise<{ lesson: LessonSummary; replaced: boolean }> => {
     if (file.size > LESSON_MAX_BYTES) throw new ApiError(lessonTooBig(file.name), 413);

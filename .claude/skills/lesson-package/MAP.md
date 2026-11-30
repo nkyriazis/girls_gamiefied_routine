@@ -53,6 +53,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 32 | Review with the owner: show the pieces and the questions | script `show.sh` (→ work/<id>/lesson.md); skill (the runs); skill |
 | 33 | Nothing a machine checks proves the history right | skill; brief source «Report back»; harness (`allow_write`) |
 | 34 | The video: video.sh, no choices of yours; don't write a scenario or drive the screen | skill (the runs); script |
+| 35a | The exam bank: its fields, minimums and the shapes drawn from it are code, read by the writer and reader, never restated | `shared/exam.ts` (`ExamFact`, `ExamSet`, `FACT_SHAPES`, `SET_SHAPES`), `shared/lessons.ts` (`EXAM_MIN`, check `examProblems`, via lessonProblems, in the build and the import); briefs exam, exam-critique (judgement only); harness (`exam_write`, `exam_review`, `exam_fix`) |
 | 35 | work/ is git-ignored: the book's text, a public repo | skill «Guardrails»; harness (`allow_write`); .gitignore |
 
 ## Content

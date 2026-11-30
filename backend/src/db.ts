@@ -16,7 +16,7 @@ import { changedKeys, config, ConfigChange, ConfigFile, versionOf, configError, 
 import { BUILD_ID, DB_FILE, UPLOADS_DIR } from './paths';
 import { summarize } from './schemas';
 import { Store, Table } from './store';
-import { lessonRuns, lessonSummaries } from './lessons';
+import { examResults, examSheetsOpen, lessonRuns, lessonSummaries } from './lessons';
 import { Sync } from './sync';
 
 // ============================================================================
@@ -68,7 +68,9 @@ export async function appState(): Promise<AppState> {
     routineRuns: runsOnScreen(),
     helpSeen: store.helpSeen.all().map(h => h.id),
     lessons: lessonSummaries(),
-    lessonRuns: lessonRuns()
+    lessonRuns: lessonRuns(),
+    examSheets: examSheetsOpen(),
+    examResults: examResults()
   };
 }
 
@@ -1320,7 +1322,7 @@ export function answerGroupGame(
 // ============================================
 
 // Local date (YYYY-MM-DD) in the configured timezone
-function localDateStr(timezone: string, date = new Date()): string {
+export function localDateStr(timezone: string, date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric', month: '2-digit', day: '2-digit'

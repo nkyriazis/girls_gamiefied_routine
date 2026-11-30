@@ -185,7 +185,7 @@ const Shell: React.FC<{
       </div>
       {progress}
       <div className="lp-body">{children}</div>
-      <style>{STYLES}</style>
+      <style>{LESSON_STYLES}</style>
     </motion.div>
   </HelpScreen>
 );
@@ -539,7 +539,7 @@ function render(exercise: Exercise, onAnswer: (a: unknown) => void, disabled: bo
 }
 
 /** Cards into two boxes: each card has a button for each box; «Έλεγχος ✓» once every card has one */
-const Sort: React.FC<{ q: Extract<LessonQuestion, { type: 'sort' }>; disabled: boolean; onAnswer: (a: number[]) => void }> = ({ q, disabled, onAnswer }) => {
+export const Sort: React.FC<{ q: Extract<LessonQuestion, { type: 'sort' }>; disabled: boolean; onAnswer: (a: number[]) => void }> = ({ q, disabled, onAnswer }) => {
   const [placed, setPlaced] = useState<(0 | 1 | null)[]>(() => q.items.map(() => null));
   const set = (i: number, b: 0 | 1) => setPlaced(p => p.map((x, j) => (j === i ? (x === b ? null : b) : x)));
   return (
@@ -607,7 +607,8 @@ const End: React.FC<{ lesson: Lesson; path: LessonPath; run: LessonRun | undefin
   </div>
 );
 
-const STYLES = `
+/** The lessons' look, which the exam player (ExamPlayer.tsx) wears too */
+export const LESSON_STYLES = `
   .lesson-player { position: fixed; inset: 0; z-index: var(--z-player); color: white; display: flex; flex-direction: column;
     overflow: hidden; background: radial-gradient(circle at 30% 20%, #2b2f5a 0%, #12142b 70%, #000 100%); }
   .lp-header { position: relative; z-index: 11; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem;

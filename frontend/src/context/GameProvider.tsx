@@ -42,7 +42,9 @@ const EMPTY_STATE: AppState = {
     routineRuns: [],
     helpSeen: [],
     lessons: [],
-    lessonRuns: []
+    lessonRuns: [],
+    examSheets: [],
+    examResults: []
 };
 
 export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) => {

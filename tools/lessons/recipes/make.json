@@ -3,15 +3,35 @@
   "start": "write",
   "cwd": "{repo}",
   "effort": "medium",
-  "tools": ["Read", "Write", "Edit", "Agent"],
+  "tools": [
+    "Read",
+    "Write",
+    "Edit",
+    "Agent"
+  ],
   "allow_blocked": true,
-  "limits": {"max_turns": 120, "max_budget_usd": 15, "wall_s": 2700, "hook_timeout_s": 600, "max_resumes": 2},
+  "limits": {
+    "max_turns": 200,
+    "max_budget_usd": 25,
+    "wall_s": 4500,
+    "hook_timeout_s": 600,
+    "max_resumes": 2
+  },
   "states": {
     "write": {
       "type": "work",
       "instruction": "Write the lesson {{id}} from its chapter.\n\nYour brief: .claude/skills/lesson-package/briefs/source.md (read it first; it is all of it). The pages are in tools/lessons/work/{{id}}/ (page-N.png to look at, page-N.txt for the spelling): PDF pages {{from}}-{{to}} of {{pdf}}; the number printed on the first is {{firstPrinted}}. tools/lessons/work/{{id}}/figures.md lists the pictures measured from the PDF.{{chapterLine}}{{notesLine}}\nWrite tools/lessons/work/{{id}}/lesson.src.json. When you end your turn the build runs on it (tools/lessons/build.sh {{id}} --no-voice); what it refuses comes back to you, and you fix it and end your turn again.\nAlso write {work}/report.md: what you left out and why, and each choice that is the owner's (two options each).\n\nRules: tools/lessons/work/ holds the book's text and is git-ignored: write only the two files named here.",
-      "allow_write": ["{repo}/tools/lessons/work/{{id}}/lesson.src.json", "{work}/report.md"],
-      "checks": [{"name": "build", "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c", "timeout_s": 240}],
+      "allow_write": [
+        "{repo}/tools/lessons/work/{{id}}/lesson.src.json",
+        "{work}/report.md"
+      ],
+      "checks": [
+        {
+          "name": "build",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "timeout_s": 240
+        }
+      ],
       "max_attempts": 5,
       "next": "review"
     },
@@ -23,15 +43,68 @@
       "fix_state": "fix",
       "max_rounds": 3,
       "malformed_retries": 1,
-      "next": "done"
+      "next": "exam_write"
     },
     "fix": {
       "type": "work",
       "instruction": "Fix tools/lessons/work/{{id}}/lesson.src.json for the reviewer's blocking findings (below). Where you disagree with one, leave it and say why in {work}/report.md. Then end your turn: the build runs again, then the reviewer reads it again.",
-      "allow_write": ["{repo}/tools/lessons/work/{{id}}/lesson.src.json", "{work}/report.md"],
-      "checks": [{"name": "build", "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c", "timeout_s": 240}],
+      "allow_write": [
+        "{repo}/tools/lessons/work/{{id}}/lesson.src.json",
+        "{work}/report.md"
+      ],
+      "checks": [
+        {
+          "name": "build",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "timeout_s": 240
+        }
+      ],
       "max_attempts": 4,
       "next": "review"
+    },
+    "exam_write": {
+      "type": "work",
+      "instruction": "The lesson {{id}} is written and read. Now write its exam bank (#155).\n\nYour brief: .claude/skills/lesson-package/briefs/exam.md (read it first; it is all of it). The lesson as text: tools/lessons/work/{{id}}/lesson.md; the pages: tools/lessons/work/{{id}}/page-N.png.\nAdd `exam` to tools/lessons/work/{{id}}/lesson.src.json and change nothing else in it. When you end your turn the build runs on it (tools/lessons/build.sh {{id}} --no-voice); what it refuses comes back to you, and you fix it and end your turn again.\nAlso write {work}/exam-report.md as the brief says.\n\nRules: tools/lessons/work/ holds the book's text and is git-ignored: write only the two files named here.",
+      "allow_write": [
+        "{repo}/tools/lessons/work/{{id}}/lesson.src.json",
+        "{work}/exam-report.md"
+      ],
+      "checks": [
+        {
+          "name": "build",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "timeout_s": 240
+        }
+      ],
+      "max_attempts": 5,
+      "next": "exam_review"
+    },
+    "exam_review": {
+      "type": "review",
+      "instruction": "The exam bank builds. Have it read by a fresh, independent reader now (the Agent tool; the harness gives it its brief).",
+      "brief": "You are the exam bank's independent second reader. Someone else wrote `exam` in tools/lessons/work/{{id}}/lesson.src.json; you change nothing.\nRead .claude/skills/lesson-package/briefs/exam-critique.md first (all of it). Then read tools/lessons/work/{{id}}/lesson.md (the bank is at its end, «Το τεστ») and the pages tools/lessons/work/{{id}}/page-N.png where the text doesn't settle it.\nA finding is blocking when the brief grades it blocking or should-fix. Each blocking finding: the fact or set id, what, and the fix. Nits go in notes. Don't invent findings: none is a fine answer.",
+      "verdict": "{work}/exam-verdict.json",
+      "fix_state": "exam_fix",
+      "max_rounds": 3,
+      "malformed_retries": 1,
+      "next": "done"
+    },
+    "exam_fix": {
+      "type": "work",
+      "instruction": "Fix the exam bank (`exam` in tools/lessons/work/{{id}}/lesson.src.json) for the reader's blocking findings (below); change nothing else in the file. Where you disagree with one, leave it and say why in {work}/exam-report.md. Then end your turn: the build runs again, then the reader reads it again.",
+      "allow_write": [
+        "{repo}/tools/lessons/work/{{id}}/lesson.src.json",
+        "{work}/exam-report.md"
+      ],
+      "checks": [
+        {
+          "name": "build",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "timeout_s": 240
+        }
+      ],
+      "max_attempts": 4,
+      "next": "exam_review"
     }
   }
 }

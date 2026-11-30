@@ -33,9 +33,9 @@ import {
   answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
   helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
-  userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody
+  userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody
 } from './bodies';
-import { LessonError, deleteLesson, getLesson, importLesson, lessonFile, playScriptStep, replayLesson } from './lessons';
+import { LessonError, answerExam, deleteLesson, getLesson, importLesson, lessonFile, openExamSheet, playScriptStep, replayLesson } from './lessons';
 
 const pump = util.promisify(pipeline);
 
@@ -398,6 +398,14 @@ server.post<{ Params: Id; Body: ScriptStepBody }>('/api/lessons/:id/script-step'
 // A replay («Από την αρχή»)
 server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/replay', { schema: { body: userBody } }, async (request, reply) =>
   lessonRoute(reply, () => replayLesson(request.params.id, request.body.userId)));
+
+// A lesson's exam (#155): the sheet she is taking (her unfinished one, or a new draw), and an answer to one of its
+// questions (by index: a repeat is a no-op; the last marks them all)
+server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/exam', { schema: { body: userBody } }, async (request, reply) =>
+  lessonRoute(reply, () => openExamSheet(request.params.id, request.body.userId)));
+
+server.post<{ Params: Id; Body: ExamAnswerBody }>('/api/lessons/:id/exam/answer', { schema: { body: examAnswerBody } }, async (request, reply) =>
+  lessonRoute(reply, () => answerExam(request.params.id, request.body.userId, request.body.sheetId, request.body.index, request.body.answer)));
 
 // Push hook («Ξεκίνα τώρα», /?push=<id>): start exactly this kid's routine, flow or 'alarm', now.
 // It answers triggerAction's result ({ skipped, runningId } when the kid is already in a routine).

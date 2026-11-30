@@ -264,7 +264,9 @@ select.p-input { appearance: auto; }
 .p-lessons { gap: 0.75rem; }
 .p-lesson { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border-radius: 0.75rem; background: var(--p-card, rgba(127,127,127,0.08)); }
 .p-lesson-kids { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.95rem; }
-.p-lesson-kid { display: flex; align-items: center; gap: 0.4rem; }
+.p-lesson-kid { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.p-lesson-missed { margin: 0.2rem 0 0 1.9rem; font-size: 0.9rem; }
+.p-lesson-missed ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .p-lesson-talk summary { cursor: pointer; font-weight: 600; }
 .p-lesson-talk ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .p-lesson-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }

@@ -109,6 +109,22 @@ UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
 
 **Replay**: playing a finished lesson again, for no stars. UI: «Από την αρχή». _Avoid_: «🔁 Ξανά».
 
+**Exam**: questions on a finished lesson, drawn at random, taken as often and as long as she likes. UI: «📝 Τεστ».
+_Avoid_: test (in code; it is the checks' word), quiz, «Διαγώνισμα».
+
+**Exam bank**: what a lesson carries for its exams, from which every exam is drawn. Never on a kid's screen.
+
+**Exam sheet**: a few questions of an exam, drawn at once and answered before any is marked right or wrong.
+UI: «Κι άλλες 5;». _Avoid_: round (a lesson run's time through).
+
+**Exam fact**: one fact of the chapter in an exam bank, with ways to ask it, right and wrong answers, and its
+sentence of the book.
+
+**Exam set**: facts that belong together in an exam bank (events in order, pairs, two bins).
+
+**Exam shape**: a way an exam question is put to her (true/false, multiple choice, a blank, in order, pairs, two
+boxes). Every exam rule holds for any shape, so a new one joins without new rules. _Avoid_: type (in talk).
+
 ### Group game
 
 **Group game**: kids answer questions in turns on one screen, paid per right answer. UI: «Παιχνίδι παρέας», 📚.
