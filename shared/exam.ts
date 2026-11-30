@@ -46,8 +46,9 @@ export type ExamSet = { id: string; question: string; piece?: string } & (
 
 export interface ExamBank { facts: ExamFact[]; sets: ExamSet[] }
 
-/** What a bank needs at least, so that sheets are many and different (the packing tool's check, and the import's) */
-export const EXAM_MIN = { facts: 25, sets: 2, asks: 2, right: 3, wrong: 6, truths: 2, falsehoods: 2, decoys: 3, setItems: 4, binItems: 6 } as const;
+// The bank's minimums and its check live in lessons.ts (EXAM_MIN, examProblems), which the lesson tools run in plain
+// Node: lessons.ts may import nothing at runtime, so the check can't live here. Re-exported for the app.
+export { EXAM_MIN, examProblems } from './lessons';
 
 // --- A sheet ---
 
@@ -235,51 +236,4 @@ export function givenWords(q: LessonQuestion, answer: unknown): string | null {
     case 'fill-blank': return Array.isArray(answer) ? q.textWithGaps.replace(/\{(\d+)\}/g, (_, i) => String(answer[Number(i)] ?? '…')) : null;
     default: return null;
   }
-}
-
-/** Everything that would make a bank thin or wrong, in words (empty: it draws). The schema checks the shape. */
-export function examProblems(bank: ExamBank, pieces: LessonPiece[]): string[] {
-  const problems: string[] = [];
-  const m = EXAM_MIN;
-  if (bank.facts.length < m.facts) problems.push(`exam: ${bank.facts.length} facts, at least ${m.facts}`);
-  if (bank.sets.length < m.sets) problems.push(`exam: ${bank.sets.length} sets, at least ${m.sets}`);
-  const ids = new Set<string>();
-  const same = (xs: string[]) => new Set(xs.map(x => x.trim().toLowerCase())).size !== xs.length;
-  for (const f of bank.facts) {
-    const at = `exam fact ${f.id}`;
-    if (ids.has(f.id)) problems.push(`${at}: id used twice`);
-    ids.add(f.id);
-    const piece = pieces.find(p => p.id === f.piece);
-    if (!piece) problems.push(`${at}: no piece ${f.piece}`);
-    else if (f.sentence < 0 || f.sentence >= piece.sentences.length) problems.push(`${at}: sentence ${f.sentence} is no sentence of piece ${f.piece}`);
-    const counts: [keyof typeof m, string[]][] = [['asks', f.asks], ['right', f.right], ['wrong', f.wrong], ['truths', f.truths], ['falsehoods', f.falsehoods]];
-    for (const [k, xs] of counts) {
-      if (xs.length < m[k]) problems.push(`${at}: ${xs.length} ${k}, at least ${m[k]}`);
-      if (same(xs)) problems.push(`${at}: two ${k} are the same`);
-    }
-    const rights = new Set(f.right.map(x => x.trim().toLowerCase()));
-    for (const w of f.wrong) if (rights.has(w.trim().toLowerCase())) problems.push(`${at}: «${w}» is both right and wrong`);
-    for (const b of f.blanks ?? []) {
-      if ([...b.text.matchAll(/\{(\d+)\}/g)].length !== 1 || !b.text.includes('{0}')) problems.push(`${at}: a blank's text needs exactly one {0}`);
-      if (b.decoys.length < m.decoys) problems.push(`${at}: a blank has ${b.decoys.length} decoys, at least ${m.decoys}`);
-      if (b.decoys.includes(b.answer)) problems.push(`${at}: a blank's answer «${b.answer}» is also a decoy`);
-    }
-  }
-  for (const s of bank.sets) {
-    const at = `exam set ${s.id}`;
-    if (ids.has(s.id)) problems.push(`${at}: id used twice`);
-    ids.add(s.id);
-    if (s.piece && !pieces.some(p => p.id === s.piece)) problems.push(`${at}: no piece ${s.piece}`);
-    if (s.kind === 'order' && (s.items.length < m.setItems || same(s.items))) problems.push(`${at}: at least ${m.setItems} different events`);
-    if (s.kind === 'pairs') {
-      if (s.pairs.length < m.setItems) problems.push(`${at}: at least ${m.setItems} pairs`);
-      if (same(s.pairs.map(p => p.left)) || same(s.pairs.map(p => p.right))) problems.push(`${at}: two pairs share a side`);
-    }
-    if (s.kind === 'bins') {
-      if (s.items.length < m.binItems) problems.push(`${at}: at least ${m.binItems} cards`);
-      if (s.items.filter(i => i.bin === 0).length < 2 || s.items.filter(i => i.bin === 1).length < 2) problems.push(`${at}: at least 2 cards in each box`);
-      if (same(s.items.map(i => i.text))) problems.push(`${at}: two cards are the same`);
-    }
-  }
-  return problems;
 }
