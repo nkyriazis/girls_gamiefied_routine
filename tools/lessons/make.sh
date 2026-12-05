@@ -2,15 +2,17 @@
 # Make a lesson in one headless session driven by the stage harness (tools/harness): the writer writes, the build
 # checks on every stop, an independent reviewer reads it, the writer fixes. The order and the routing are the recipe
 # (tools/lessons/recipes/make.json); the craft is the briefs; the rules are the checks. Prints the harness's status.
-#   tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> ["the chapter, in words"]
-#   tools/lessons/make.sh istoria-e-17 10-0118-02_Istoria_E-Dimotikou_Vivlio-Mathiti.pdf 54 55 53
+# A lesson covers the pages asked, no more (#160): <from>/<to> are the PDF pages of the printed pages asked, and the
+# id names those printed pages (or the chapter, when a whole one was asked).
+#   tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> ["the chapter the pages are in, in words"]
+#   ASKED="Ιστορία σελίδες 41–43" tools/lessons/make.sh istoria-g-41-43 10-0056-02_V3_Istoria_G-Dimotikou_Vivlio-Mathiti.pdf 42 44 41
 # NOTES="<the owner's notes, verbatim>" changes a lesson already made instead of writing it anew.
-# ASKED="Ιστορία κεφάλαιο 16" (what the owner asked for: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b») is
-# written into the source as `asked`, the lesson's first line on every card.
+# ASKED (always: what the owner asked for, «<Subject> σελίδες a–b», «<Subject> σελίδα a» or «<Subject> κεφάλαιο N»)
+# is given to the writer and written into the source as `asked`, the lesson's first line on every card.
 # Exit: 0 done, 2 stuck, 3 blocked (the writer said why), 1 harness error. The run's files: tools/harness/runs/<id>-*/.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -ge 5 ] || { sed -n 2,10p "$0"; exit 2; }
+[ $# -ge 5 ] || { sed -n 2,12p "$0"; exit 2; }
 id=$1 pdf=$2 from=$3 to=$4 first=$5 chapter=${6:-}
 dir=tools/lessons/work/$id
 t0=$(date +%s)
@@ -24,14 +26,15 @@ echo "setup: $(( $(date +%s) - t0 )) s"
 # The recipe for this lesson: its placeholders filled
 run=tools/harness/runs/$id-$(date +%Y%m%d-%H%M%S); mkdir -p "$run"
 [ -z "${NOTES:-}" ] || [ -f "$dir/lesson.src.json" ] || { echo "NOTES given but $dir/lesson.src.json is missing" >&2; exit 1; }
-python3 - "$run/recipe.json" "$id" "$pdf" "$from" "$to" "$first" "$chapter" "${NOTES:-}" <<'EOF'
+python3 - "$run/recipe.json" "$id" "$pdf" "$from" "$to" "$first" "$chapter" "${NOTES:-}" "${ASKED:-}" <<'EOF'
 import json, sys
-out, id_, pdf, frm, to, first, chapter, notes = sys.argv[1:]
+out, id_, pdf, frm, to, first, chapter, notes, asked = sys.argv[1:]
 s = open('tools/lessons/recipes/make.json').read()
-line = f' The chapter: «{chapter}».' if chapter else ''
+line = f' The chapter the pages are in: «{chapter}».' if chapter else ''
+aline = f' What the owner asked: «{asked}».' if asked else ''
 nline = (f'\nThe lesson\'s source exists already: don\'t write it anew. Apply the owner\'s notes to it, verbatim: «{notes}». '
          'In report.md, also write each note as a correction the owner may promote (what was wrong, the rule it suggests).') if notes else ''
-for k, v in {'id': id_, 'pdf': pdf, 'from': frm, 'to': to, 'firstPrinted': first, 'chapterLine': line, 'notesLine': nline}.items():
+for k, v in {'id': id_, 'pdf': pdf, 'from': frm, 'to': to, 'firstPrinted': first, 'chapterLine': line, 'notesLine': nline, 'askedLine': aline}.items():
     s = s.replace('{{' + k + '}}', json.dumps(v)[1:-1])
 json.loads(s)
 open(out, 'w').write(s)

@@ -9,6 +9,9 @@ her» with «Words». Read `tools/lessons/work/<id>/lesson.md` (the lesson as te
 you are given. The machine has already checked counts and shape; you check what it can't.
 
 **True to the book**
+- The lesson covers the pages asked, not the chapter (#160): what lies outside them is its remainder (`leftOut`
+  with `remainder: true`), never a finding. A section on the pages with no piece and no word in `leftOut` is one;
+  so is a sentence taken from a page not asked.
 - Every answer marked right is what the page says. Every `evidence` sentence really holds the answer.
 - A wrong option is not also true by the chapter.
 - An «Πιο απλά» says the same facts as its sentence: nothing added, nothing a question asks about left out.

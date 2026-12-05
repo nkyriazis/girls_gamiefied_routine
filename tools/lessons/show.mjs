@@ -11,6 +11,10 @@ const mask = s => (s.for ? ` [μόνο ${s.for}]` : '') + (s.think ? ` [σκέψ
 say(`# ${L.title}`);
 say(`${L.subject}, τάξη ${L.grade}, ${L.source} · ${L.id}`);
 say(`${L.pieces.length} κομμάτια, ${L.script.filter(s => s.do === 'ask').length} ερωτήσεις, εικόνες: ${Object.keys(L.pictures ?? {}).join(', ') || 'καμία'}`);
+if (L.asked) say(`Ζητήθηκε: ${L.asked}`);
+// What of the chapter lies outside the pages asked (#160, GLOSSARY.md: Remainder), for a later request
+const rest = (L.leftOut ?? []).filter(x => x?.remainder === true);
+if (rest.length) say(`Υπόλοιπο, για άλλη φορά: ${rest.map(x => `${x.section}${x.why ? ` (${x.why})` : ''}`).join(' · ')}`);
 say('\n## Τα κομμάτια');
 for (const p of L.pieces) {
   say(`\n### ${p.id} · ${p.title}${p.image ? `  (εικόνα: ${p.image.file}${p.image.caption ? `, «${p.image.caption}»` : ''})` : ''}`);

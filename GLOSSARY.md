@@ -95,12 +95,16 @@ unneeded too. UI (parents): «Προβλήματα».
 
 ### Lessons
 
-**Lesson**: one chapter of a reading subject (history, geography…) played in short pieces with questions.
-UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
+**Lesson**: the pages of a reading subject (history, geography…) that the school asked, a chapter or part of
+one, played in short pieces with questions. UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
 
 **Asked**: what the school asked of the kid that a lesson covers, as the parents name it: a subject and a chapter
 or pages («Ιστορία κεφάλαιο 16», «Γεωγραφία σελίδες 52–54»). A lesson's first line wherever it is listed, its
 title under it. _Avoid_: homework, assignment (the daily exercises' word).
+
+**Remainder**: what of the chapter or section a lesson starts in lies outside the pages asked: not taught and not a
+gap; it waits for a later request. Named in the lesson's source (`leftOut`, `remainder: true`) and in the request
+log. Never on a screen.
 
 **Piece**: a few of the book's own sentences, one idea. UI: «κομμάτι». _Avoid_: chunk.
 

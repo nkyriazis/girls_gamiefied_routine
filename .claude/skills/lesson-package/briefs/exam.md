@@ -19,7 +19,7 @@ when they get most first tries right).
 
 ## What only you can judge
 
-- **A fact** is one thing the chapter teaches: who, what, where, when, why, what came of it. Facts may share a
+- **A fact** is one thing the pages asked teach (the lesson's pieces, never the chapter's remainder): who, what, where, when, why, what came of it. Facts may share a
   sentence. Cover every piece, most on what its key sentence says. No trivia (a number nobody learns, a name met once
   in passing). Its sentence must hold the fact on its own: the review shows it as «Το βιβλίο λέει».
 - **Ways to ask** need no text in sight and each takes every right wording as its answer. Ask what the sentence says,
@@ -39,5 +39,10 @@ when they get most first tries right).
 
 The same to every child: no «έτοιμη/έτοιμος», no «ποια/ποιος» addressed to her, no gendered adjective about her.
 Singular, short, the book's words, plain Greek. No abbreviations, no brackets.
+
+**Too few facts.** A lesson of one or two pages may not hold the bank's minimum of good facts (`EXAM_MIN`). Never
+reach it with trivia, a fact twice in other words, or a fact from a page not asked: take `exam` out of the source
+again (the lesson builds as it was), write in your report how many facts the pages hold and which minimum they
+miss, and declare yourself blocked. The owner decides.
 
 Also write in your report: the pieces with few facts and why, and anything you left out of the bank.
