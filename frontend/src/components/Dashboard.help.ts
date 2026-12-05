@@ -2,14 +2,15 @@ import type { HelpStep, Tour } from '../help/tour';
 
 // The owl on the home screen: what each button opens, or the routine on screen.
 
-const OWL: HelpStep = { el: 'help.owl', title: 'Είμαι πάντα εδώ', text: 'Όποτε δεν ξέρεις τι να κάνεις, πάτα την κουκουβάγια και θα σου δείξω.' };
+const OWL: HelpStep = { el: 'help.owl', title: 'Είμαι πάντα εδώ', text: 'Όποτε δεν ξέρεις τι να κάνεις, πάτα τη Βάγια, την κουκουβάγια, και θα σου δείξω.' };
 
 // A new edition whenever a step's words change, so the owl offers it again (#146: «Επιτυχίες»; the group game's
-// questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»; a kid's picture is her «φατσούλα»)
+// questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»; a kid's picture is her «φατσούλα»; #169: the owl
+// is «Βάγια» and says so)
 export const homeTour = (): Tour => ({
-  id: 'home-4',
+  id: 'home-5',
   steps: [
-    { id: 'hello', title: 'Γεια σου! 🦉', text: 'Είμαι η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.' },
+    { id: 'hello', title: 'Γεια σου! 🦉', text: 'Είμαι η Βάγια, η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.' },
     { el: 'home.clock', title: 'Η ώρα', text: 'Η ώρα και η μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.', say: 'Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.' },
     { el: 'home.kid', title: 'Η δική σου γωνιά', text: 'Πάτα τη φατσούλα σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.', side: 'top', demo: 'tap' },
     { el: 'home.exercises', title: 'Ασκήσεις της ημέρας', text: 'Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.', side: 'left' },
@@ -22,9 +23,9 @@ export const homeTour = (): Tour => ({
 });
 
 // Quiet: no «Να σου δείξω;» over the routine and alarm cards (the owl still wiggles). A new edition whenever
-// a step's words change (#146: a routine's task is an «εργασία»)
+// a step's words change (#146: a routine's task is an «εργασία»; #169: the owl's last step names her, «Βάγια»)
 export const routineTour = (): Tour => ({
-  id: 'routine-2',
+  id: 'routine-3',
   quiet: true,
   steps: [
     { el: 'routine.timeline', title: 'Η ρουτίνα σου', text: 'Κάθε τελεία είναι μια εργασία της ρουτίνας. Η φωτεινή είναι αυτή που κάνεις τώρα.' },
