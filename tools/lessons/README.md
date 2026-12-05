@@ -1,12 +1,36 @@
-# Lessons: long-text chapters as packages
+# Lessons: the pages asked, as packages
 
-A lesson is a chapter of a reading subject (Ιστορία, Γεωγραφία, ΚΠΑ…) cut into short pieces of the book's own
+A lesson is the pages of a reading subject (Ιστορία, Γεωγραφία, ΚΠΑ…) the school asked, a chapter or part of one,
+cut into short pieces of the book's own
 sentences, with its pictures, its hard words and the owl reading it aloud, and a **script**: the script steps the
 kid goes through, each a block of the player's library (read, ask, sort, tap on a picture, move, explain…), the
 last asks the recall section («Θυμάσαι;», `recall: true`). The words are GLOSSARY.md's (Lessons). The format (3) and
 its checks are `shared/lessons.ts`; the shape is `backend/lesson.schema.json`; an older format is taken forward by
 `shared/lessonMigrations.ts` (format 2 said `review` for `recall`). Why the blocks are what they are:
 `docs/research/adhd-long-text-study.md`.
+
+**The pages asked, no more** (#160). The school goes over a few pages at a time, so a lesson covers exactly the
+printed pages the owner asked («Ιστορία σελίδες 41–43»), never rounded out to the chapter; a whole chapter only when
+one was asked («… κεφάλαιο N»). Its id names them: `<subject>-<grade letter>-<from>[-<to>]` by printed pages
+(`istoria-g-41-43`, `kpa-e-46`), `<subject>-<grade letter>-<chapter>` for a chapter (`istoria-e-14`). What of the
+chapter lies outside the pages is the **remainder** (GLOSSARY.md): not taught and no gap, named in the source's
+`leftOut` with `remainder: true` (`{ "section", "why": "σελίδα 44 και μετά", "remainder": true }`), printed by the
+checks as a PASS line and at the top of lesson.md, and done when it is asked. Only the asked pages are rendered and
+read by the checks, so a section cut by the page edge is covered for its part on them, and a sentence cut by the edge
+stays out. A remainder never excuses a section on the pages. A minimum the pages can't meet (3 pieces; the exam
+bank's `EXAM_MIN`) is never padded: the build names it, the writer declares itself blocked, and the owner decides
+(more pages, or the lesson without an exam).
+
+**The request log**, `work/requests.md` (git-ignored, with the lessons): every request the owner passes on, one row
+each, never deleted, kept by the main session (the `make-lesson` skill), never by a harness stage:
+
+| Asked on | Asked | Package | Covers | Remainder | State |
+|---|---|---|---|---|---|
+
+A row is added when the request comes (State «making»; a request whose pages a package already covers names it in
+brackets and waits for the owner), Covers and Remainder are filled when the run ends (the remainder from `leftOut`),
+and State follows it («stuck: <why>», «made», «signed», «signed, sent»). A later request that takes a remainder says
+so in its Covers.
 
 How one is made: `make.sh` runs it in one headless session driven by the stage harness (`tools/harness`), whose
 recipe is `recipes/make.json`: the writer writes the source, `build.sh --no-voice` checks it on every stop, a fresh
@@ -73,10 +97,12 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
   IoU ≥ 0.9 (the rest were cut tighter on purpose, or a collage with wide gaps), and 8 of the 9 names printed on the
   maps that questions used were found, each inside its region, none misplaced. Tesseract found 3, EasyOCR has no
   Greek. About a minute a chapter; its image (lesson-figures, 2.8 GB) holds the OCR models, so a run needs no network.
-- `make.sh`: a lesson from its chapter (`<id> <pdf> <from> <to> <firstPrinted> ["chapter"]`; `NOTES="…"` to change
-  one; `ASKED="Ιστορία κεφάλαιο 16"` writes the source's `asked`, what the owner asked for, which every card lists
-  first with the title under it: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b», never «κεφ.»/«σελ.»; #157. A
-  lesson made without it lists its title first, as before; set it later by hand in `lesson.src.json` and rebuild),
+- `make.sh`: a lesson from the pages asked (`<id> <pdf> <from> <to> <firstPrinted> ["the chapter they are in"]`,
+  `from`/`to` the PDF pages of the printed pages asked; `NOTES="…"` to change one; `ASKED="Ιστορία σελίδες 41–43"`,
+  always set, is given to the writer and written into the source's `asked`, what the owner asked for, which every
+  card lists first with the title under it: «<Subject> σελίδες a–b», «<Subject> σελίδα a» or «<Subject> κεφάλαιο N»,
+  never «κεφ.»/«σελ.»; #157. A lesson made without it lists its title first, as before; set it later by hand in
+  `lesson.src.json` and rebuild),
   through the harness and `recipes/make.json`. Prints `HARNESS done|stuck|blocked|error …` and where the
   writer's report and the reviewer's verdict are (`tools/harness/runs/<id>-<stamp>/h/work/`). Exit 0 done, 2 stuck,
   3 blocked, 1 the harness failed.
