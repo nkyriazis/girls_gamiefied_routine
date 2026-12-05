@@ -30,7 +30,6 @@ export function StarsSheet({ user, onClose }: { user: User; onClose: () => void 
             <div className="p-stars-head">
                 <Avatar icon={user.avatar} color={user.color} size={64} />
                 <div>
-                    <div className="p-kid-name">{user.name}</div>
                     <div className="p-kid-stars big">⭐ {user.stars}</div>
                     {promised > 0 && <div className="p-row-sub">Διαθέσιμα ⭐ {user.available} · ⭐ {promised} σε δώρο που περιμένει</div>}
                 </div>
