@@ -215,7 +215,7 @@ const Intro: React.FC<{ lesson: Lesson; path: LessonPath; busy: boolean; onGo: (
   return (
     <div className="lp-card lp-start">
       <div className="lp-big-icon">{lesson.icon ?? '📖'}</div>
-      <div className="lp-subject">{lesson.subject}{lesson.chapter ? ` · κεφάλαιο ${lesson.chapter}` : ''}</div>
+      <div className="lp-subject">{lesson.asked ?? `${lesson.subject}${lesson.chapter ? ` · κεφάλαιο ${lesson.chapter}` : ''}`}</div>
       <h2>{lesson.title}</h2>
       <ul className="lp-plan">
         <li>📖 {lesson.pieces.length} μικρά κομμάτια</li>

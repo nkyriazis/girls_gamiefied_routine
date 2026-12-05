@@ -98,6 +98,10 @@ unneeded too. UI (parents): «Προβλήματα».
 **Lesson**: one chapter of a reading subject (history, geography…) played in short pieces with questions.
 UI: «μάθημα», 📖. _Avoid_: package (that is how it travels).
 
+**Asked**: what the school asked of the kid that a lesson covers, as the parents name it: a subject and a chapter
+or pages («Ιστορία κεφάλαιο 16», «Γεωγραφία σελίδες 52–54»). A lesson's first line wherever it is listed, its
+title under it. _Avoid_: homework, assignment (the daily exercises' word).
+
 **Piece**: a few of the book's own sentences, one idea. UI: «κομμάτι». _Avoid_: chunk.
 
 **Script step**: one block placed in a lesson's script (read, ask, move, explain…). _Avoid_: step (bare).

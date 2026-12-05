@@ -3,7 +3,7 @@ import { api } from '../../../api';
 import { useFeedback } from '../useFeedback';
 import { Avatar, ConfirmButton, Empty, Section } from '../ui';
 import { gradeLabel } from './model';
-import { pathOf } from '@shared/lessons';
+import { lessonLines, pathOf } from '@shared/lessons';
 
 // The lessons library: packages prepared on the dev machine (tools/lessons) are imported here, and a kid of
 // that class finds them under her exercises, to open when asked. Each lesson shows how far each kid has got,
@@ -33,8 +33,8 @@ export function LessonsEditor() {
                     return (
                         <li key={l.id} className="p-lesson">
                             <div className="p-row-main">
-                                <span className="p-row-title">{l.icon ?? '📖'} {l.title}</span>
-                                <span className="p-row-sub">{l.subject}{l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''} · {gradeLabel(l.grade)} · {l.pieces} κομμάτια{l.exam ? ' · 📝 με τεστ' : ''}</span>
+                                <span className="p-row-title">{l.icon ?? '📖'} {lessonLines(l).first}</span>
+                                <span className="p-row-sub">{lessonLines(l).second} · {gradeLabel(l.grade)} · {l.pieces} κομμάτια{l.exam ? ' · 📝 με τεστ' : ''}</span>
                             </div>
                             <div className="p-lesson-kids">
                                 {kids.length === 0 && <span className="p-row-sub">Κανένα παιδί σε αυτή την τάξη.</span>}

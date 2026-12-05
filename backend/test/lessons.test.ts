@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs
 import path from 'path';
 import { zipSync } from 'fflate';
 import { DataConfig } from '../../shared/types';
-import { LESSON_FORMAT, Lesson, LessonRun, ScriptStepResult, lessonProblems, lessonSummary } from '../../shared/lessons';
+import { LESSON_FORMAT, Lesson, LessonRun, ScriptStepResult, lessonLines, lessonProblems, lessonSummary } from '../../shared/lessons';
 import { MIGRATED_FORMAT, migrateLesson } from '../../shared/lessonMigrations';
 import { tempDir } from './helpers';
 
@@ -293,4 +293,20 @@ test('a format-2 folder in the library is written forward once, the old lesson.j
   const recalled = await go(5, true);
   assert.equal(recalled.correct, true);
   assert.equal(recalled.run.at, 6);
+});
+
+test('a lesson may say what was asked of her (#157): listed by it first, its title under; without it, as before', async () => {
+  assert.deepEqual(lessonLines({ ...lesson, asked: undefined, chapter: '16', subject: 'Ιστορία', title: 'Τ' }),
+    { first: 'Τ', second: 'Ιστορία · κεφάλαιο 16' });
+  assert.deepEqual(lessonLines({ ...lesson, asked: 'Ιστορία κεφάλαιο 16', title: 'Τ' }), { first: 'Ιστορία κεφάλαιο 16', second: 'Τ' });
+  assert.equal('asked' in lessonSummary(lesson, ''), false, 'a lesson without it adds nothing to STATE');
+  const asked = { ...lesson, id: 'test-e-asked', asked: 'Γεωγραφία σελίδες 52–54' };
+  assert.deepEqual(lessonProblems(asked), []);
+  const res = await importZip({ 'lesson.json': json(asked) });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.equal(lessonSummary(asked, '').asked, 'Γεωγραφία σελίδες 52–54');
+  const served = (await server.inject({ method: 'GET', url: '/api/lessons/test-e-asked' })).json() as Lesson;
+  assert.equal(served.asked, 'Γεωγραφία σελίδες 52–54');
+  const empty = await importZip({ 'lesson.json': json({ ...asked, id: 'test-e-asked2', asked: '' }) });
+  assert.equal(empty.statusCode, 400, 'an empty one is refused by the schema');
 });

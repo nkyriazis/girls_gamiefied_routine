@@ -74,7 +74,10 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
   maps that questions used were found, each inside its region, none misplaced. Tesseract found 3, EasyOCR has no
   Greek. About a minute a chapter; its image (lesson-figures, 2.8 GB) holds the OCR models, so a run needs no network.
 - `make.sh`: a lesson from its chapter (`<id> <pdf> <from> <to> <firstPrinted> ["chapter"]`; `NOTES="…"` to change
-  one), through the harness and `recipes/make.json`. Prints `HARNESS done|stuck|blocked|error …` and where the
+  one; `ASKED="Ιστορία κεφάλαιο 16"` writes the source's `asked`, what the owner asked for, which every card lists
+  first with the title under it: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b», never «κεφ.»/«σελ.»; #157. A
+  lesson made without it lists its title first, as before; set it later by hand in `lesson.src.json` and rebuild),
+  through the harness and `recipes/make.json`. Prints `HARNESS done|stuck|blocked|error …` and where the
   writer's report and the reviewer's verdict are (`tools/harness/runs/<id>-<stamp>/h/work/`). Exit 0 done, 2 stuck,
   3 blocked, 1 the harness failed.
 - `build.sh` / `compile.mjs`: the source to the zip, in one go.

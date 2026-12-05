@@ -5,10 +5,12 @@
 #   tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> ["the chapter, in words"]
 #   tools/lessons/make.sh istoria-e-17 10-0118-02_Istoria_E-Dimotikou_Vivlio-Mathiti.pdf 54 55 53
 # NOTES="<the owner's notes, verbatim>" changes a lesson already made instead of writing it anew.
+# ASKED="Ιστορία κεφάλαιο 16" (what the owner asked for: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b») is
+# written into the source as `asked`, the lesson's first line on every card.
 # Exit: 0 done, 2 stuck, 3 blocked (the writer said why), 1 harness error. The run's files: tools/harness/runs/<id>-*/.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -ge 5 ] || { sed -n 2,7p "$0"; exit 2; }
+[ $# -ge 5 ] || { sed -n 2,10p "$0"; exit 2; }
 id=$1 pdf=$2 from=$3 to=$4 first=$5 chapter=${6:-}
 dir=tools/lessons/work/$id
 t0=$(date +%s)
@@ -37,5 +39,16 @@ EOF
 python3 tools/harness/harness.py check-recipe "$run/recipe.json" >/dev/null || { python3 tools/harness/harness.py check-recipe "$run/recipe.json"; exit 1; }
 python3 tools/harness/harness.py run "$run/recipe.json" --model "${MODEL:-opus}" --run-dir "$run/h"
 code=$?
+# What the school asked (GLOSSARY.md: Asked, #157), the lesson's first line where listed: written by this script, not
+# the writer, so it is the owner's words whatever the run did
+if [ -n "${ASKED:-}" ] && [ -f "$dir/lesson.src.json" ]; then
+  python3 - "$dir/lesson.src.json" "$ASKED" <<'EOF'
+import json, sys
+f, asked = sys.argv[1:]
+src = json.load(open(f))
+src['asked'] = asked
+open(f, 'w').write(json.dumps(src, ensure_ascii=False, indent=2) + '\n')
+EOF
+fi
 echo "total: $(( $(date +%s) - t0 )) s; the lesson: $dir/lesson.md; the writer's report: $run/h/work/report.md; the review: $run/h/work/verdict.json"
 exit $code

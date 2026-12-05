@@ -65,7 +65,13 @@ export type LessonMode = 'listen' | 'read';
  */
 export type LessonPath = 'adhd' | 'plain';
 export const LESSON_PATHS: LessonPath[] = ['adhd', 'plain'];
-export const pathOf = (user: { adhd?: boolean }): LessonPath => user.adhd ? 'adhd' : 'plain';
+/** How a lesson is listed (#157): what was asked first and its title under it; a lesson without `asked`, its title
+ * first and «<subject> · κεφάλαιο <chapter>» under it, as before. */
+export const lessonLines = (l: Pick<Lesson, 'asked' | 'title' | 'subject' | 'chapter'>): { first: string; second: string } =>
+  l.asked ? { first: l.asked, second: l.title }
+    : { first: l.title, second: `${l.subject}${l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''}` };
+
+export const pathOf =(user: { adhd?: boolean }): LessonPath => user.adhd ? 'adhd' : 'plain';
 
 export type ScriptStep = ScriptBlock & { for?: LessonPath };
 
@@ -100,6 +106,8 @@ export interface Lesson {
   subject: string;
   icon?: string;
   chapter?: string;
+  /** What the school asked that this lesson covers (GLOSSARY.md: Asked): «Ιστορία κεφάλαιο 16»; the lesson's first line where listed */
+  asked?: string;
   title: string;
   source: string;
   pieces: LessonPiece[];
@@ -130,6 +138,7 @@ export interface LessonSummary {
   subject: string;
   icon?: string;
   chapter?: string;
+  asked?: string;
   title: string;
   source: string;
   pieces: number;
@@ -315,7 +324,7 @@ export const lessonStars = (lesson: Pick<Lesson, 'script'>, path: LessonPath) =>
 export function lessonSummary(lesson: Lesson, importedAt: string): LessonSummary {
   return {
     id: lesson.id, grade: lesson.grade, subject: lesson.subject, icon: lesson.icon, chapter: lesson.chapter,
-    title: lesson.title, source: lesson.source, pieces: lesson.pieces.length, scriptSteps: lesson.script.length,
+    ...(lesson.asked ? { asked: lesson.asked } : {}), title: lesson.title, source: lesson.source, pieces: lesson.pieces.length, scriptSteps: lesson.script.length,
     stars: { adhd: lessonStars(lesson, 'adhd'), plain: lessonStars(lesson, 'plain') }, talk: lesson.talk ?? [], importedAt,
     ...(lesson.exam ? { exam: { facts: lesson.exam.facts.length, sets: lesson.exam.sets.length } } : {}),
   };
