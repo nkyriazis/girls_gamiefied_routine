@@ -90,8 +90,31 @@ async function answer(item, body) {
   const doc = { item: item.id, kind: item.kind, ...(item.kind === 'rule' ? { rule: item.rule } : { key: item.key }), ...body, at: new Date().toISOString() };
   verdicts[item.id] = doc; render();
   if (!db) return;
-  try { await db.collection('verdicts').doc(item.id).set(doc); }
+  const saved = db.collection('verdicts').doc(item.id).set(doc);
+  // Sent inside the click (sendToClaude wants the viewer's own gesture), once the save is under way
+  if (allAnswered()) saved.then(() => tellClaude(), () => {});
+  try { await saved; }
   catch (e) { showNote('Not saved: ' + (e?.message || 'the store did not answer') + '. Try again in a moment.'); }
+}
+
+// The last answer tells the session that published the page (a comment sent to Claude), so the owner never has
+// to come back and say "done". The same send is offered as a button while every item is answered.
+let comments = null, told = false;
+const allAnswered = () => DATA.items.length > 0 && DATA.items.every(i => verdicts[i.id]);
+async function tellClaude() {
+  if (told || !comments) return;
+  try { if (await comments.canSendToClaude() !== 'available') { showNote('All answered. Claude can’t be told from here: tell it to apply them.'); return; } }
+  catch { return; }
+  const text = `Sign-off answered: ${DATA.items.length} of ${DATA.items.length}. Read the verdicts collection, then signoff.sh apply and build.`;
+  try {
+    const anchor = await comments.anchorFor(document.getElementById('count'));
+    await comments.sendToClaude({ anchor, text });
+    told = true; showNote('All answered. Claude has been told and will apply them.'); render();
+  } catch (e) {
+    showNote(e?.code === 'consent_required' ? 'All answered. Allow the page to comment to tell Claude, or tell it yourself.'
+      : 'All answered. Claude couldn’t be told (' + (e?.code || 'error') + '): tell it to apply them.');
+    render();
+  }
 }
 function showNote(t) { const n = document.getElementById('note'); n.textContent = t; n.hidden = !t; }
 
@@ -147,13 +170,15 @@ function render() {
   document.getElementById('t-open').setAttribute('aria-pressed', view === 'open');
   document.getElementById('t-done').setAttribute('aria-pressed', view === 'done');
   const shown = DATA.items.filter(i => view === 'open' ? !verdicts[i.id] : verdicts[i.id]);
+  const send = !told && comments && allAnswered() ? el('button', { class: 'btn yes', onclick: tellClaude }, 'Tell Claude to apply them') : null;
   list.replaceChildren(...(shown.length ? shown.map(card)
-    : [el('p', { class: 'empty' }, view === 'open' ? (DATA.items.length ? 'All answered. Tell Claude to apply them.' : 'Nothing to hear: every word is signed off.') : 'Nothing answered yet.')]));
+    : [el('p', { class: 'empty' }, view === 'open' ? (DATA.items.length ? (told ? 'All answered. Claude has been told.' : 'All answered.') : 'Nothing to hear: every word is signed off.') : 'Nothing answered yet.'), send]));
 }
 document.getElementById('t-open').addEventListener('click', () => { view = 'open'; render(); });
 document.getElementById('t-done').addEventListener('click', () => { view = 'done'; render(); });
 render();
 
+window.claude?.use?.('comments').then(c => { comments = c; render(); }, () => {});
 (async () => {
   db = await window.claude?.use?.('db');
   if (!db) { showNote('Answers can’t be saved in this view: open the page on claude.ai, signed in.'); return; }
