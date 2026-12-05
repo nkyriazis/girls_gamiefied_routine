@@ -12,7 +12,7 @@ import type { ExerciseAssignmentWithExercise, User } from '@shared/types';
 import { MAX_SET_ASIDE, extraRefusals, finishOneFirst } from '@shared/extraProblems';
 import { sfx, sound } from '../sound/sfx';
 import { paysNow } from '@shared/forgiveness';
-import { pathOf } from '@shared/lessons';
+import { lessonLines, pathOf } from '@shared/lessons';
 
 // One kid's exercises: today's set and «Κι άλλο πρόβλημα» for more stars. On her own
 // screen (the store, from her avatar) and in the exercises drawer. The player opens
@@ -158,8 +158,8 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
                 {...sound('open')} whileTap={{ scale: 0.97 }} onClick={() => setLessonId(l.id)}>
                 <div className="assignment-icon">{l.icon ?? '📖'}</div>
                 <div className="assignment-info">
-                  <h4>{l.title}</h4>
-                  <span className="assignment-meta">{l.subject}{l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''}</span>
+                  <h4>{lessonLines(l).first}</h4>
+                  <span className="assignment-meta">{lessonLines(l).second}</span>
                 </div>
                 <div className="assignment-status lesson-status">{status}</div>
               </motion.button>
@@ -181,8 +181,8 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
                 {...sound('open')} whileTap={{ scale: 0.97 }} onClick={() => setExamId(l.id)}>
                 <div className="assignment-icon">📝</div>
                 <div className="assignment-info">
-                  <h4>Τεστ: {l.title}</h4>
-                  <span className="assignment-meta">{l.subject}{l.chapter ? ` · κεφάλαιο ${l.chapter}` : ''}</span>
+                  <h4>Τεστ: {lessonLines(l).first}</h4>
+                  <span className="assignment-meta">{lessonLines(l).second}</span>
                 </div>
                 <div className="assignment-status lesson-status">{status}</div>
               </motion.button>
