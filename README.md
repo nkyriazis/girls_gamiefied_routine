@@ -58,6 +58,9 @@ and first in every image build.
    (`docker-compose.release.yml`) and restarts. The kiosks and the parents' phones then reload themselves into the
    new release (#147); only the release that brought that needs one reload by hand.
 
+To do it with a rehearsal first (the live data copied off the Pi, the release played on it here before the Pi sees
+it), use the scripts in [tools/deploy/](tools/deploy/README.md), or ask Claude Code to deploy (the `deploy` skill).
+
 Backups: the backend backs up the database, the config and the uploads every day. Until `BACKUP_DIR` in `.env` points
 at a USB disk or a NAS they stay on the SD card. [BACKUP.md](BACKUP.md) says how to set the destination and restore.
 
@@ -72,6 +75,7 @@ at a USB disk or a NAS they stay on the SD card. [BACKUP.md](BACKUP.md) says how
 | [VALIDATION.md](VALIDATION.md) | How the config and state are checked against their schemas, with examples |
 | [CUSTOM_SOUNDS.md](CUSTOM_SOUNDS.md) | An uploaded sound for a morning alarm |
 | [GITHUB_TOKEN.md](GITHUB_TOKEN.md) | The token `build.sh` needs |
+| [tools/deploy/README.md](tools/deploy/README.md) | A release to the Pi, rehearsed on a copy of its data first (skill: `.claude/skills/deploy`) |
 | [tools/evidence/README.md](tools/evidence/README.md) | Screenshots and videos with sound for a pull request |
 | [tools/help-voice/README.md](tools/help-voice/README.md) | Recording the owl's voice |
 | [tools/sfx/README.md](tools/sfx/README.md) | The screens' sound palette |
