@@ -104,7 +104,8 @@ test('a missing body is a 400, never a TypeError or a 500', async () => {
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
     ['POST', `/api/group-games/${GAME}/answer`], ['POST', '/api/group-games'], ['POST', '/api/help/seen'],
     ['POST', '/api/hooks/push'], ['POST', '/api/debug/time'], ['POST', '/api/admin/validate-cron'],
-    ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`],
+    ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`],
+    ['POST', '/api/admin/lessons/x/reset'],
   ] as const) await refused(method, url, undefined, 400, /^body must be object$/);
 });
 
@@ -218,6 +219,11 @@ test('an answer must be there (any JSON value), and the other bodies name what t
   // «Δείξε μου» on a problem names the step on screen (#68)
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`, '{"step":"1"}', 400, /^body\/step must be integer$/);
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`, '{"step":-1}');
+  // A parent's reset (#166) names the kid it is for
+  await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`, '{}', 400, /must have required property 'userId'/);
+  await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`, '{"userId":5}');
+  await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`, '{"userId":"u2"}', 400, /άλλου παιδιού/);
+  await refused('POST', '/api/admin/lessons/x/reset', '{"userId":""}');
 });
 
 test('every body the screens send still passes (api.ts), and unknown fields are ignored', async () => {
@@ -249,6 +255,9 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   await ok('POST', `/api/deeds/${AVAILABLE}/attempt`, {}); // no body schema: api.ts's {} is fine
   await ok('POST', `/api/group-games/${GAME}/answer`, { userId: 'u1', exerciseId: 'mc', answer: 1 });
   await ok('POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`, { answer: 1 });
+  // A parent's reset (#166): of today's, in settings.timezone
+  store.exerciseAssignments.put({ ...store.exerciseAssignments.get(ASSIGNMENT)!, date: db.localDateStr('Europe/Athens') });
+  assert.equal((await ok('POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`, { userId: 'u1' })).attempts, 0);
   const started = await ok('POST', '/api/group-games', { playerIds: ['u1', 'u2'], categories: [], totalRounds: 5, questionsPerRound: 10 });
   assert.equal((started.exerciseIds as string[]).length, 50);
   await ok('POST', '/api/help/seen', { tourIds: ['store', 'chores@u1'] });

@@ -198,6 +198,11 @@ export const api = {
     return json;
   },
   deleteLesson: (id: string) => request<void>('DELETE', `/admin/lessons/${id}`, undefined, 'Failed to delete the lesson'),
+  // A parent's reset (#166, GLOSSARY.md: Reset): her place in a lesson back to the start, and one of her exercises of
+  // today back to not started; the stars paid stay
+  resetLesson: (id: string, userId: string) => post<LessonRun>(`/admin/lessons/${id}/reset`, { userId }, 'Failed to reset the lesson'),
+  resetExerciseAssignment: (assignmentId: string, userId: string) =>
+    post<ExerciseAssignmentWithExercise>(`/exercise-assignments/${assignmentId}/reset`, { userId }, 'Failed to reset the exercise'),
   answerExerciseAssignment: (assignmentId: string, answer: unknown) =>
     post<{ correct: boolean, starsAwarded: number, assignment: ExerciseAssignmentWithExercise, wrong?: number[] }>(`/exercise-assignments/${assignmentId}/answer`, { answer }, 'Failed to submit answer'),
 };

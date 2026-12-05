@@ -18,7 +18,7 @@ import {
   attemptDeed, confirmDeed, rejectDeed, readExercises, readCategories,
   writeRawExercises, writeRawConfig, ConfigConflict, type ConfigSave, startGroupGame, GameRefusal, answerGroupGame,
   closeGroupGame, gameResultsLeaving, getGroupGame, generateDeedInstances, expireDeeds, cleanupOldDeedInstances,
-  logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, startExtraProblem, usersView,
+  logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, resetExerciseAssignment, startExtraProblem, usersView,
   stateText, replaceState, StateConflict, logConfigReload, ensureDailyAssignments, markHelpSeen, resetHelp, cronDue
 } from './db';
 import { config, configError, configWarnings, dataConfig, exercisesConfig, reloadConfig, seedConfig, watchConfig } from './config';
@@ -35,7 +35,7 @@ import {
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
   userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody
 } from './bodies';
-import { LessonError, answerExam, deleteLesson, getLesson, importLesson, lessonFile, openExamSheet, playScriptStep, replayLesson } from './lessons';
+import { LessonError, answerExam, deleteLesson, getLesson, importLesson, lessonFile, openExamSheet, playScriptStep, replayLesson, resetLesson } from './lessons';
 
 const pump = util.promisify(pipeline);
 
@@ -398,6 +398,10 @@ server.post<{ Params: Id; Body: ScriptStepBody }>('/api/lessons/:id/script-step'
 // A replay («Από την αρχή»)
 server.post<{ Params: Id; Body: UserBody }>('/api/lessons/:id/replay', { schema: { body: userBody } }, async (request, reply) =>
   lessonRoute(reply, () => replayLesson(request.params.id, request.body.userId)));
+
+// A parent's reset (#166, Ρυθμίσεις → Μαθήματα): her place in the lesson back to the start, her open exam sheet dropped
+server.post<{ Params: Id; Body: UserBody }>('/api/admin/lessons/:id/reset', { schema: { body: userBody } }, async (request, reply) =>
+  lessonRoute(reply, () => resetLesson(request.params.id, request.body.userId)));
 
 // A lesson's exam (#155): the sheet she is taking (her unfinished one, or a new draw), and an answer to one of its
 // questions (by index: a repeat is a no-op; the last marks them all)
@@ -763,6 +767,15 @@ server.post<{ Params: Id; Body: RevealBody }>('/api/exercise-assignments/:id/rev
   try {
     const { id } = request.params;
     return await revealExerciseAssignment(id, request.body.step);
+  } catch (error) {
+    return reply.code(400).send({ error: (error as Error).message });
+  }
+});
+
+// A parent's reset (#166, Σήμερα): one of a kid's exercises of today back to not started (see resetExerciseAssignment)
+server.post<{ Params: Id; Body: UserBody }>('/api/exercise-assignments/:id/reset', { schema: { body: userBody } }, async (request, reply) => {
+  try {
+    return resetExerciseAssignment(request.params.id, request.body.userId);
   } catch (error) {
     return reply.code(400).send({ error: (error as Error).message });
   }
