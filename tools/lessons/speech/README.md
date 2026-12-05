@@ -25,8 +25,11 @@ word nobody heard.
    and not signed off, with up to 4 uses from different lessons, and each odd word no case covers, with up to 3
    places. One self-contained page (`review.html`, the snippets inside) and its cards (`items.json`). A short word
    («το») is named with its neighbour, so signing it off once doesn't pass it everywhere.
-3. The owner signs off on that page, published as a private Artifact with a `db` (an agent publishes it to the
-   same link each round): ✓ sounds right, ✎ say it as… (a respelling), ✗ (a rule) sounds wrong.
+3. The owner signs off on that page, published as a private Artifact with a `db` and `comments` (capabilities
+   `{db: {}, comments: {}}`; an agent publishes it to the same link each round): ✓ sounds right, ✎ say it as… (a
+   respelling), ✗ (a rule) sounds wrong. The last answer sends a comment to Claude («Sign-off answered…»), which
+   reaches the session that published the page, so the owner never has to come back and say "done"; while all are
+   answered and it hasn't gone, a «Tell Claude to apply them» button sends it.
 4. The agent reads the page's `verdicts` into a file and runs
    `node tools/lessons/speech/apply.mjs <verdicts.json> <items.json>`: ✓ approves the rule or adds the case,
    ✗ rejects the rule, ✎ adds a word rule (`word-<key>`), pending, so the owner hears it next round. Then the
