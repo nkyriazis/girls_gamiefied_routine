@@ -6,6 +6,7 @@ import { api, ApiError } from '../api';
 import { AssignmentPlayer } from './AssignmentPlayer';
 import { LessonPlayer } from './LessonPlayer';
 import { ExamPlayer } from './ExamPlayer';
+import { exerciseWentBack, lessonWentBack } from './resets';
 import { examLessons } from './exams';
 import { help } from '../help/anchors';
 import type { ExerciseAssignmentWithExercise, User } from '@shared/types';
@@ -88,6 +89,16 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
 
   // The player follows the broadcast state (a just-started extra may not be in it yet)
   const playing = playingId ? mine.find(a => a.id === playingId) ?? (started?.id === playingId ? started : null) : null;
+
+  // A parent's reset (#166) while it is open closes the player: its own place is gone from the server, and she opens
+  // it again fresh from its card (resets.ts). Compared with what the last render had, adjusted during render.
+  const openRun = lessonId ? runOf(lessonId) : undefined;
+  const [seen, setSeen] = useState({ playing, openRun });
+  if (seen.playing !== playing || seen.openRun !== openRun) {
+    if (playing && seen.playing?.id === playing.id && exerciseWentBack(seen.playing, playing)) setPlayingId(null);
+    if (lessonId && seen.openRun?.lessonId === lessonId && lessonWentBack(seen.openRun, openRun)) setLessonId(null);
+    setSeen({ playing, openRun });
+  }
 
   return (
     <section className="user-exercises">
