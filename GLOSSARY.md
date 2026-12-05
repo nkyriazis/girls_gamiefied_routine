@@ -156,7 +156,7 @@ _Avoid_: transfer, «μεταφορά».
 
 ### Help
 
-**Owl**: the helper who explains whatever is on screen, aloud. UI: 🦉.
+**Owl**: the helper who explains whatever is on screen, aloud. Her name is Βάγια (a kid's choice, #169), and she says it in the home tour. UI: 🦉, «Βάγια».
 
 **Tour**: the owl's walk through one screen, bubble by bubble.
 
