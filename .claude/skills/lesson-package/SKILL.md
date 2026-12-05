@@ -23,7 +23,7 @@ each of their agents started fresh; the harness makes a lesson in 7–9 minutes 
 
 | Run | What happens | Then you |
 |---|---|---|
-| `tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report and the reviewer's notes (the run folder). Wait. |
+| `ASKED="<what the owner asked for>" tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`; ASKED: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b», the first line on every card, GLOSSARY.md: Asked) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report and the reviewer's notes (the run folder). Wait. |
 | `tools/lessons/exam.sh <id>` | the exam stages alone, on a lesson made before #155: the bank written, built, read, fixed | show the owner the bank at the end of `work/<id>/lesson.md` («Το τεστ»); `build.sh <id>` and import the zip again. |
 | `NOTES="<verbatim>" tools/lessons/make.sh …` (same args) | the owner's notes applied to the lesson, then the same | the same; add the report's proposed corrections to `corrections.md` as pending rows. |
 | `tools/lessons/voices.sh <ids>`, then `tools/lessons/signoff.sh page` | the voice recorded (only what is new) and listened to; the sign-off page if words wait | publish `work/.signoff/review.html` (Artifact, `capabilities {db: {}}`, the same link every round), send the link, wait. |

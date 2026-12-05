@@ -12,7 +12,10 @@ This skill only dispatches. Don't plan the lesson's steps or apply its rules you
    PDF under `materials/pdf`, the first and last PDF page of the chapter, the number printed on the first page, and
    an id `<subject>-<grade letter>-<chapter>` (istoria-e-17).
 2. **Run it**, in the background (it takes 10–20 minutes), and wait for it to end:
-   `tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<the chapter, in words>"`
+   `ASKED="<what the owner asked for>" tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<the chapter, in words>"`
+   ASKED is the lesson's first line on every card (GLOSSARY.md: Asked), so the owner can tell what is done: the
+   owner's request in the kids' screens' words, «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b» (never «κεφ.» or
+   «σελ.»): «Ιστορία κεφάλαιο 16», «Γεωγραφία σελίδες 52–54».
 3. **Report** its last two lines, as they are:
    - `HARNESS done …`: the lesson is at `tools/lessons/work/<id>/lesson.md`. Give the owner the writer's report
      (the choices that are theirs) and the reviewer's notes. The report and the notes are in the run folder that
