@@ -1,12 +1,26 @@
 # Brief: write the lesson's source
 
-You write one file, `tools/lessons/work/<id>/lesson.src.json`, from the chapter's pages. Scripts do the rest. To
+You write one file, `tools/lessons/work/<id>/lesson.src.json`, from the pages the owner asked. Scripts do the rest. To
 check yourself run `tools/lessons/build.sh <id> --no-voice` (always with `--no-voice`); a line that doesn't pass
 says what to do. Counts and shape are checked there, so this brief is about what only you can judge.
 
 **For whom.** A girl of 10 with ADHD. Short reading, answered at once, feedback that points back into the text,
 effort rewarded often, the body allowed to move. Each rule carries its why; break one "just this once" and the
 lesson stops doing its job (`docs/research/adhd-long-text-study.md`).
+
+**Only the pages asked** (#160). The school goes over a few pages at a time, not a chapter, and the owner asks for
+those pages: they are the ones in the lesson's folder, and the lesson teaches what is on them and nothing else.
+What of the chapter or section lies outside them is the **remainder** (GLOSSARY.md): not taught, not a gap, done
+when it is asked. So:
+
+- A section cut by the page edge is fine: teach its part on these pages; the rest is the remainder.
+- A sentence cut by the page edge (it goes on past the last page, or began before the first) stays out: you can't
+  see its end, and half a sentence is no whole thought. Name it in the remainder.
+- A person or a people introduced on a page before the ones asked was met in class: tell what these pages say of
+  them, and quote nothing from a page not asked.
+- Too little for a minimum: one page may not give 3 pieces of one idea, or what a check asks for. Never pad, split
+  one idea in two, or take a sentence from a page not asked: declare yourself blocked, naming the check and that
+  the pages asked hold no more. The owner decides (more pages, or as it is).
 
 **Never**, in anything you write: a timer, a countdown or a race; lives or anything she can lose; a wait after a
 wrong answer; streaks or combos; a long block of text.
@@ -19,22 +33,30 @@ for the shape, not the choices: `tools/lessons/work/istoria-e-14/lesson.src.json
 
 The lesson as `shared/lessons.ts` has it (`format: 3`), plus `book` and `pictures`. No `pages`, no `audio`.
 
-- `id`: the folder's name. `grade` (Ε΄ = 5), `subject` as the book says, `icon` one emoji, `chapter`, `title` the
-  chapter's own, shortened, `source`: book code, chapter, pages.
-- `book`: `{ "pdf", "from", "to", "firstPrinted" }`: PDF pages from the chapter's title to the page before the
-  next title; `firstPrinted` is the number printed on the first.
+- `id`: the folder's name. `grade` (Ε΄ = 5), `subject` as the book says, `icon` one emoji, `chapter` (the one the pages
+  are in), `title` the chapter's or the section's own, shortened, for what the pages hold, `source`: book code,
+  chapter, the pages asked.
+- `book`: `{ "pdf", "from", "to", "firstPrinted" }`: the PDF pages of the pages asked, as you were given them;
+  `firstPrinted` is the number printed on the first.
 - `pictures`: `{ "<name>": { "page": <PDF page>, "box": [x, y, w, h] } }`, pixels of page-N.png. A list of boxes
   sets pictures the book shows apart side by side, in that order. Named elsewhere as `images/<name>.jpg`.
 - `talk`: the book's open questions («Πώς εξηγείτε…»), for the parent, in the singular («Πώς εξηγείς…»); never one
   of yours.
-- `leftOut`: `[{ "section": "δ. Οι Άραβες και ο Μωάμεθ", "why": "…" }]`, each lettered section of the chapter you
-  give no piece, and why. Cover every section if you can: a lesson that drops one leaves out a part of the chapter.
+- `leftOut`: `[{ "section": "δ. Οι Άραβες και ο Μωάμεθ", "why": "…" }]`, each lettered section **on these pages**
+  you give no piece, and why. Cover every section on them if you can: a lesson that drops one leaves out a part
+  of what was asked.
+- The remainder goes in `leftOut` too, marked: `{ "section": "β. Οι Βούλγαροι", "why": "σελίδες 44–45",
+  "remainder": true }`, one entry for each section the pages show going on outside them (begun before the first
+  page, cut at the edge of the last, the next section's title at the foot of a page) and any other of the chapter
+  you were told of, with where it is («σελίδα 44 και μετά»); a sentence cut by the page edge is named in its
+  section's entry. No remainder (a whole chapter asked, or the pages are all of it): none. A remainder never
+  excuses a section on these pages.
 
 ## Pieces
 
-As many pieces as the chapter needs to cover every section, and no more: 2–4 sentences, about 70 words at most,
-**one idea each** (attention fades on long text). Leave out what teaches nothing (a list of names nobody is asked
-about), not a part of the chapter. Over 10 pieces the owner looks at the count.
+As many pieces as the pages asked need to cover every section on them, and no more: 2–4 sentences, about 70 words
+at most, **one idea each** (attention fades on long text). Leave out what teaches nothing (a list of names nobody
+is asked about), not a part of the pages. Over 10 pieces the owner looks at the count.
 
 - **The book's own sentences.** You may cut a clause that only lists names nobody is asked about, or split a long
   sentence. Never add a fact, never reword: help goes beside the text (below).
@@ -133,6 +155,8 @@ A kid with the ADHD switch plays the `adhd` path, the others `plain`. `"for"` on
 
 ## Report back
 
-What you left out and why, and what you could not place on the pages (a caption printed inside a sentence).
+What you left out and why, the remainder (what of the chapter lies outside the pages asked, by section and page:
+the owner keeps it for the next request), and what you could not place on the pages (a caption printed inside a
+sentence).
 `forOwner`: only a choice this brief does not settle, each as two options in a line («keep the source box as a
 piece, or put its question in talk»). Never «is my choice right?»: a choice the brief settles is yours, made. Don't call it right: nothing here proves the history; the owner reads it.

@@ -14,7 +14,7 @@ set); read it first. It draws at random, so check every wording **alone**, again
   itself away by length, form or grammar (the only plural, the only date) is should-fix.
 - A falsehood is not a negation trick or a wording trap.
 - An `order` set's order is the book's; a `pairs` side fits only its partner; a `bins` card fits only its box.
-- No trivia: a fact is something the chapter teaches.
+- No trivia: a fact is something the pages asked teach (the lesson's pieces; the chapter's remainder is not in it).
 - Words: the same to every child, singular, plain, the book's words.
 
 Grade each finding: **blocking** (untrue, or a wrong answer that is also right), **should-fix**, **nit**. Say the

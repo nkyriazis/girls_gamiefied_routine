@@ -15,7 +15,7 @@ nothing else.
 
 **Never** change a check, a script, a brief, the speech rules or another lesson to make this one pass: a guard
 compares them after you. If a check asks for something this chapter can't give (the book has no picture; the
-chapter is four short paragraphs), don't bend the lesson into something worse: leave it and say which check and
+pages asked are four short paragraphs, #160), don't bend the lesson into something worse: leave it and say which check and
 why. That is the owner's call.
 
 Report what you changed, and what you could not fix and why.

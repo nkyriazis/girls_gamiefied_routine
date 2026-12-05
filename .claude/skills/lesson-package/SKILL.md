@@ -1,9 +1,14 @@
 ---
 name: lesson-package
-description: Prepare a long-text lesson package (Ιστορία, Γεωγραφία, ΚΠΑ, Φυσικά…) from a chapter of the mirrored school books, for the kids' lessons library. Use when asked to "prepare", "make a lesson/package" for a chapter, or to change one.
+description: Prepare a long-text lesson package (Ιστορία, Γεωγραφία, ΚΠΑ, Φυσικά…) from the pages of the mirrored school books the owner asked (a chapter or part of one), for the kids' lessons library. Use when asked to "prepare", "make a lesson/package" for some pages or a chapter, or to change one.
 ---
 
-# Lesson package: from a chapter of the book to a `.zip` for the library
+# Lesson package: from the pages asked to a `.zip` for the library
+
+A lesson covers **the pages the owner asked, no more** (#160): the school goes over a few pages at a time, not a
+whole chapter. What of the chapter lies outside them is a **remainder** (GLOSSARY.md): not taught, not a gap, named
+in the source's `leftOut` with `remainder: true` and done when it is asked. The id is by printed pages,
+`<subject>-<grade letter>-<from>[-<to>]` (`istoria-g-41-43`), or by chapter when a whole one was asked.
 
 A lesson is **content** (short pieces of the book's own sentences, its pictures, its hard words) and a **script**
 (the steps the kid goes through, each a block of the player's library). It is for a girl of 10 with ADHD: short
@@ -23,11 +28,11 @@ each of their agents started fresh; the harness makes a lesson in 7–9 minutes 
 
 | Run | What happens | Then you |
 |---|---|---|
-| `ASKED="<what the owner asked for>" tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`; ASKED: «<Subject> κεφάλαιο N» or «<Subject> σελίδες a–b», the first line on every card, GLOSSARY.md: Asked) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report and the reviewer's notes (the run folder). Wait. |
+| `ASKED="<what the owner asked for>" tools/lessons/make.sh <id> <pdf> <from> <to> <firstPrinted> "<chapter>"` (find the pages per `briefs/find.md`; ASKED, always: «<Subject> σελίδες a–b», «<Subject> σελίδα a» or «<Subject> κεφάλαιο N», the first line on every card, GLOSSARY.md: Asked; first a row in the request log, below) | pages and pictures measured, `lesson.src.json` written, the build until it passes, the reviewer, fixes; `HARNESS done/stuck/blocked/error` | show the owner `work/<id>/lesson.md`, the writer's report (with the remainder) and the reviewer's notes (the run folder); fill the request's row. Wait. |
 | `tools/lessons/exam.sh <id>` | the exam stages alone, on a lesson made before #155: the bank written, built, read, fixed | show the owner the bank at the end of `work/<id>/lesson.md` («Το τεστ»); `build.sh <id>` and import the zip again. |
 | `NOTES="<verbatim>" tools/lessons/make.sh …` (same args) | the owner's notes applied to the lesson, then the same | the same; add the report's proposed corrections to `corrections.md` as pending rows. |
 | `tools/lessons/voices.sh <ids>`, then `tools/lessons/signoff.sh page` | the voice recorded (only what is new) and listened to; the sign-off page if words wait | publish `work/.signoff/review.html` (Artifact, `capabilities {db: {}}`, the same link every round), send the link, wait. |
-| save the page's `verdicts` (ArtifactData `list`) as `work/.signoff/verdicts.json`; `tools/lessons/signoff.sh apply work/.signoff/verdicts.json <ids>`, then `tools/lessons/guard.sh snap -` | the owner's answers into the speech rules; signed lessons zipped | a respelling: judge word or pattern with `briefs/speech.md` (a pattern is a pending rule), then `voices.sh` again for what waits. |
+| save the page's `verdicts` (ArtifactData `list`) as `work/.signoff/verdicts.json`; `tools/lessons/signoff.sh apply work/.signoff/verdicts.json <ids>`, then `tools/lessons/guard.sh snap -` | the owner's answers into the speech rules; signed lessons zipped; their rows in the request log say «signed» | a respelling: judge word or pattern with `briefs/speech.md` (a pattern is a pending rule), then `voices.sh` again for what waits. |
 | `tools/lessons/video.sh <id>` | the lesson played through | send the owner the `.mp4` (the file: it holds the book's text). |
 | after a blind judge: one agent with `briefs/harden.md` and the findings | findings into pending checks (with regress cases) and pending brief rows | the owner promotes in a PR. |
 
@@ -35,6 +40,16 @@ A run that ends `stuck`, `blocked` or `error` is shown to the owner as it is. Do
 
 Nothing a machine checks proves the history or the geography right: the owner's reading does. Never say a lesson
 is right; say what was checked and by what.
+
+## The request log
+
+`tools/lessons/work/requests.md` (git-ignored, beside the lessons) keeps every request the owner passes on, one row
+each, never deleted: `Asked on | Asked | Package | Covers | Remainder | State`. Add the row when the request comes
+(State «making»; a request whose pages a package already covers names it in brackets, and you ask the owner), fill
+Covers and Remainder when the run ends (the remainder from `leftOut`'s `remainder: true` entries, «—» for none), and
+set State when it changes («stuck: <why>», «made», «signed», «signed, sent»). A later request that takes a remainder
+says so in its Covers. The file is the owner's record, not a lesson's: only the main session writes it, never a
+harness stage.
 
 ## Where each rule lives
 

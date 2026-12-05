@@ -36,7 +36,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 
 | # | Item | Home |
 |---|---|---|
-| 18 | Find the chapter: TOC.md, passages.jsonl with `python3 -I`; `loc` is the PDF's page; the student book; the teacher's book for the goals | brief find; skill (the runs) |
+| 18 | Find the pages asked (a chapter only when one was asked, #160): TOC.md, passages.jsonl with `python3 -I`; `loc` is the PDF's page; the student book; the teacher's book for the goals | brief find; skill (the runs) |
 | 19 | Render the pages with pages.sh | harness (make.sh runs it); script |
 | 20 | Read the images: the text file mixes captions and sources; spelling from the text | brief source «Read first» |
 | 21 | Write `lesson.src.json`; it is the whole output | brief source (top) |
@@ -60,9 +60,9 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 
 | # | Item | Home |
 |---|---|---|
-| 36 | `id`: <subject>-<grade letter>-<chapter>, ascii | brief find; check P «the id is the folder's name…» |
+| 36 | `id`: <subject>-<grade letter>-<printed pages> (`istoria-g-41-43`; #160), or <chapter> when a whole one was asked, ascii | brief find; check P «the id is the folder's name…» |
 | 37 | grade, subject as the book says, icon, chapter, title short, source | brief source «The file»; pack (schema) |
-| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the chapter | check E (7) |
+| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the pages asked | check E (7) |
 | 39 | You may cut a clause that only lists names, or split a long sentence; never add facts | brief source «Pieces»; brief fix; brief critique |
 | 40 | A piece ends on a whole thought, not on a sentence that announces what comes next | brief source «Pieces»; brief critique; check P «no piece ends on a sentence that announces…» (catches «:» only) |
 | 41 | `id` short; `title` 2–5 words | brief source; check P «piece titles of 2-5 words» |
@@ -77,7 +77,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 50 | Sources: a piece only if short and plain; quoted as printed, no words of yours around | brief source «Pieces» |
 | 51 | Captions, tables, timelines stay what they are | brief source «Pieces»; check L (3) flags one made into a sentence; brief critique |
 | 52 | A sentence that points at a picture needs it on its piece | check E «a sentence that points at a picture…», P the same with Greek word edges; brief source |
-| 53 | The chapter's pages: title to the page before the next title | brief find; brief source «The file»; a case file's `book` (test/cases) |
+| 53 | The pages: the printed pages asked (#160); a whole chapter asked: title to the page before the next title | brief find; brief source «The file»; a case file's `book` (test/cases) |
 | 54 | The book's open questions go in `talk`, singular | check E «the book's questions kept for the parent», P «the questions to talk about are in the singular»; brief source |
 
 ## The blocks and the questions
@@ -127,6 +127,10 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | The owner's corrections are kept, pending until promoted | `corrections.md`; skill (`NOTES=` run) |
 | Voice jobs sized by free GPU memory; out of memory is tried again | script `voices.sh` |
 | Each stage's time in the rounds log | script `stage.sh` (step `stage:<name>`) |
+| A lesson covers the pages asked, no more; what of the chapter lies outside is the remainder (GLOSSARY.md), in `leftOut` with `remainder: true`, no gap (#160) | skills make-lesson (step 1), lesson-package (intro); briefs find, source «Only the pages asked», critique, exam, exam-critique; harness (the write and review prompts); check E «every section on the pages has a piece…» (a remainder never excuses a section on the pages), the remainder said as a PASS line, not a LOOK; `show.mjs` lists it |
+| A section or sentence cut by the page edge: the section's part is taught, the sentence stays out | brief source «Only the pages asked» |
+| A minimum the pages asked can't meet (3 pieces, the exam bank's facts): never padded; the writer declares itself blocked, the owner decides | check E «at least 3 pieces» (its «→»); pack (`EXAM_MIN`); briefs source, exam, fix; harness (the exam_write prompt) |
+| Every request in the request log, `tools/lessons/work/requests.md` (git-ignored), updated when it is made and signed | skills make-lesson (steps 2, 4), lesson-package «The request log»; tools/lessons/README.md |
 
 ## Gone
 
