@@ -7,9 +7,11 @@ import { lessonLines, pathOf } from '@shared/lessons';
 
 // The lessons library: packages prepared on the dev machine (tools/lessons) are imported here, and a kid of
 // that class finds them under her exercises, to open when asked. Each lesson shows how far each kid has got,
-// and the book's questions to talk about with her afterwards (no right answer for a screen to check).
+// and the book's questions to talk about with her afterwards (no right answer for a screen to check). A kid's place in
+// one can be reset (#166, GLOSSARY.md: Reset): back to the start, her open exam sheet dropped, the stars kept and not
+// paid again (a starred script step pays once ever).
 export function LessonsEditor() {
-    const { lessons, lessonRuns, users, examResults } = useGame();
+    const { lessons, lessonRuns, users, examResults, examSheets } = useGame();
     const { run } = useFeedback();
 
     const importFile = async (input: HTMLInputElement) => {
@@ -48,12 +50,21 @@ export function LessonsEditor() {
                                         : `στη μέση${time} · ⭐${r.paid.length}/${l.stars[pathOf(u)]}`;
                                     // Her exam (#155): the sheets she took, how many right, and the facts she misses most
                                     const exam = examResults.find(x => x.userId === u.id && x.lessonId === l.id);
+                                    // A reset (#166): only when there is something to take back, her place past the start or an open sheet
+                                    const resettable = !!r && !(r.at === 0 && r.round === 1 && !r.completedAt)
+                                        || examSheets.some(s => s.userId === u.id && s.lessonId === l.id);
                                     return (
                                         <div key={u.id} className="p-lesson-kid-block">
                                             <span className="p-lesson-kid">
                                                 <Avatar icon={u.avatar} color={u.color} size={24} /> {u.name}: {where}{r && wrong > 0 ? ` · ${wrong} λάθη` : ''}
                                                 {exam && <> · 📝 {exam.sheets} {exam.sheets === 1 ? 'φύλλο' : 'φύλλα'}, {exam.right}/{exam.asked} σωστές</>}
                                             </span>
+                                            {resettable && (
+                                                <ConfirmButton key={`${r?.round}:${r?.completedAt}`} className="p-btn danger p-lesson-reset"
+                                                    onConfirm={() => run(() => api.resetLesson(l.id, u.id), `${u.name}: το μάθημα μηδενίστηκε. Τα αστέρια που κέρδισε μένουν και δεν ξαναδίνονται.`)}>
+                                                    Μηδενισμός
+                                                </ConfirmButton>
+                                            )}
                                             {exam && exam.missed.length > 0 && (
                                                 <details className="p-lesson-missed">
                                                     <summary>Τι μπερδεύει στο τεστ</summary>
