@@ -1,0 +1,22 @@
+$ ssh piserve "ls backups/20261130-105426 backups/20261130-194316"   # the #146 deploy (deploy-rpi.sh changed in it) vs the next
+backups/20261130-105426:
+  SHA256SUMS
+  data.json
+  exercises.json
+  logs.jsonl
+  routine.db
+  state.json
+backups/20261130-194316:
+  SHA256SUMS
+  data.json
+  exercises.json
+  lessons
+  logs.jsonl
+  routine.db
+  state.json
+
+$ git show d14ee4e:backend/src/store.ts | sed -n "/^const MIGRATIONS/,/^];/p" | grep -cE "RENAME|UPDATE [a-z_]+ SET"   # #146: renames
+27
+$ git diff d14ee4e 966a760 -- backend/src/store.ts | grep "^+" | grep -E "CREATE|RENAME|DROP"   # #156: only adds
++  CREATE TABLE exam_sheets (
++  CREATE INDEX exam_sheets_kid ON exam_sheets (userId, lessonId);

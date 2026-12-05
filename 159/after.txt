@@ -1,0 +1,77 @@
+$ tools/deploy/classify.sh 966a760 ed32094
+== 966a760 Merge pull request #156 from nkyriazis/issue-155-exam → ed32094 Merge pull request #158 from nkyriazis/issue-157-lesson-asked
+   ed32094 Merge pull request #158 from nkyriazis/issue-157-lesson-asked
+== Data
+   database migrations (store.ts MIGRATIONS): no
+   data.json format: v3 → v3
+   lesson format: 3 → 3
+   schemas changed: lesson.schema.json 
+== Deploy machinery
+== Rollback from this release (backend stopped)
+   images: docker tag …:previous …:latest for backend and frontend, then up -d
+   nothing else: images only
+
+$ tools/deploy/classify.sh d14ee4e 966a760   # #156: a migration that only adds
+== Data
+   database migrations (store.ts MIGRATIONS): additive (only adds (tables, indexes, columns))
+   data.json format: v3 → v3
+   lesson format: 3 → 3
+   schemas changed: lesson.schema.json 
+== Deploy machinery
+== Rollback from this release (backend stopped)
+   images: docker tag …:previous …:latest for backend and frontend, then up -d
+   (the database keeps the new tables; the older image ignores them, so no restore)
+   nothing else: images only
+
+$ tools/deploy/classify.sh 8a8d5e7 d14ee4e   # #146: renames, data.json v3, lessons v3, deploy-rpi.sh changed
+== Data
+   database migrations (store.ts MIGRATIONS): yes (not only adds: code: ALTER TABLE chore_instances RENAME TO deed_instances; |   ALTER TABLE deed_instances RENAME COLUMN choreId TO deedId;)
+   data.json format: v1 → v3
+   lesson format: 2 → 3
+   stateMigrations.ts changed (snapshot renames)
+   schemas changed: data.schema.json exercises.schema.json lesson.schema.json state.schema.json 
+== Deploy machinery
+   changed: deploy-rpi.sh
+   changed: restore-backup.sh
+   changed: frontend/Dockerfile
+   changed: backend/Dockerfile
+   changed: .dockerignore
+   ⚠ deploy-rpi.sh changed: the Pi runs its OLD copy this time (git replaces the file under the running bash), so anything the new one adds (e.g. to its backup) starts with the next deploy
+== Rollback from this release (backend stopped)
+   images: docker tag …:previous …:latest for backend and frontend, then up -d
+   + routine.db from the deploy's backups/<stamp>/ (the older image can't read the renamed or rewritten tables; stars since the deploy are lost)
+   + backend/data.json.pre-v3-<stamp> back over data.json (the older image refuses v3)
+   + backend/lessons/ from the off-Pi backup (backup-live.sh): this deploy runs the old deploy-rpi.sh, whose backup has no lessons/; or each folder's lesson.json.pre-v3 back over lesson.json
+
+$ tools/deploy/images.sh ed32094
+images: already built for ed32094
+
+$ tools/deploy/backup-live.sh test-159
+backup: 39M, 1012 files
+~/ggr-backups/test-159-20261205-123045
+
+$ tools/deploy/rehearse.sh <backup> 966a760 ed32094
+rehearsal: ghcr.io/nkyriazis/routine-backend:sha-966a760 → ghcr.io/nkyriazis/routine-backend:sha-ed32094 (work folder /tmp/ggr-rehearsal-aez6)
+   stars: {"kid1":8063,"kid2":7616}
+   snapshot: identical
+   screens: {"users":2,"lessons":8,"lessonsUnreadable":[],"configError":null} (before: {"users":2,"lessons":8,"lessonsUnreadable":[],"configError":null})
+   config: {"config":null,"warnings":0}
+rehearsal: OK
+
+$ tools/deploy/latest.sh ed32094
+latest: routine-backend:latest is sha-ed32094
+latest: routine-frontend:latest is sha-ed32094
+
+$ tools/deploy/verify.sh ed32094 <backup>
+verify: checkout ed32094, backend ed32094, frontend ed32094
+   stars: {"kid1":8063,"kid2":7616} (at the backup: {"kid1":8063,"kid2":7616})
+   config: {"config":null,"warnings":0}
+   screens: {"build":"ed32094ff55b5d4fb4299403342272103a067017","users":2,"lessons":8}
+   deploy backup: backups/20261205-121326
+verify: OK
+
+$ # negative: the same backup, with a data.json the schema refuses (users[0].name = 5)
+$ tools/deploy/rehearse.sh <broken copy> 966a760 ed32094
+⛔ before: the screens' STATE or a lesson failed: {"users":0,"lessons":8,"lessonsUnreadable":[],"configError":{"message":"data.json failed schema validation","errors":[{"instancePath":"/users/0/name","schemaPath":"#/properties/users/items/properties/name/type","keyword":"type","params":{"type":"string"},"message":"must be string"}],"file":"data.json","emptyFallback":true}}
+rehearsal: LOOK BEFORE DEPLOYING (stopped at line 55; files in /tmp/ggr-rehearsal-2V05)
+exit 1
