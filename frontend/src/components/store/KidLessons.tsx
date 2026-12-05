@@ -92,9 +92,10 @@ export const KidLessons: React.FC<{ user: User; onClose: () => void }> = ({ user
             </div>
           )}
         </div>
-        </HelpScreen>
 
-        {/* Inside the popup, whose stopPropagation keeps a tap in the player from closing it (React bubbles through portals) */}
+        {/* Inside the popup, whose stopPropagation keeps a tap in the player from closing it (React bubbles through
+            portals), and inside its <HelpScreen>, so a player's screen is one level deeper and always wins the owl:
+            the popup's tour changing (an exam appears when she finishes a lesson) never takes it over the player */}
         {createPortal(
           <AnimatePresence>
             {lessonId && <LessonPlayer key={lessonId} lessonId={lessonId} user={user} run={runOf(lessonId)} onClose={() => setLessonId(null)} />}
@@ -102,6 +103,7 @@ export const KidLessons: React.FC<{ user: User; onClose: () => void }> = ({ user
           </AnimatePresence>,
           document.body
         )}
+        </HelpScreen>
       </motion.div>
 
       <style>{`
