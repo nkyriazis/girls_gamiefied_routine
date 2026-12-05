@@ -38,6 +38,12 @@
       "type": "string",
       "minLength": 1
     },
+    "asked": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What the school asked that this lesson covers (GLOSSARY.md: Asked): «Ιστορία κεφάλαιο 16», «Γεωγραφία σελίδες 52–54». The lesson's first line wherever it is listed, its title under it"
+    },
     "title": {
       "type": "string",
       "minLength": 1
