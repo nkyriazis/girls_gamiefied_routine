@@ -245,7 +245,7 @@ export function playScriptStep(lessonId: string, userId: string, at: number, ans
 
 /**
  * A replay («Από την αρχή»), from the lesson's end only: a new time through. Her place is the start again, `round`
- * counts it, and the lesson is not finished (completedAt) until she reaches its end again, so her ✏️ card and the
+ * counts it, and the lesson is not finished (completedAt) until she reaches its end again, so her 📖 card and the
  * parents' page show where she is. The stars she earned stay, and a starred script step never pays twice (`paid`).
  * Anywhere but the end it changes nothing and answers her run, as a script step that isn't hers does.
  */
@@ -259,6 +259,35 @@ export function replayLesson(lessonId: string, userId: string): LessonRun {
     const next: LessonRun = { ...run, at: 0, mistakes: {}, round: run.round + 1, completedAt: undefined, updatedAt: new Date().toISOString() };
     store.lessonRuns.put(next);
     logAction('LESSON_REPLAYED', { lessonId, userId, round: next.round });
+    return next;
+  });
+}
+
+/**
+ * A parent's reset (#166, GLOSSARY.md: Reset): her place in a lesson back to the start, as if never opened: the
+ * script step 0, the first time through (`round` 1), no mistakes, no choices (she picks listen or read again), not
+ * finished, so its exam closes until she reaches the end again; her open exam sheet goes (the checked ones stay,
+ * her record). The stars she earned stay, and `paid` stays too: a starred script step pays once ever, so playing it
+ * again pays nothing for what was already paid (a parent takes stars that went to the wrong kid from her stars).
+ * A kid with no place in it changes nothing. Logged with where she was.
+ */
+export function resetLesson(lessonId: string, userId: string): LessonRun {
+  kid(userId);
+  getLesson(lessonId);
+  return store.transaction(() => {
+    const stored = store.lessonRuns.get(`${userId}:${lessonId}`);
+    const dropped = store.examSheets.deleteWhere('userId = ? AND lessonId = ? AND checkedAt IS NULL', userId, lessonId);
+    if (!stored) {
+      if (dropped) logAction('LESSON_RESET', { lessonId, userId, at: 0, round: 1, completed: false, paid: 0, examSheetsDropped: dropped });
+      return runOf(userId, lessonId);
+    }
+    const next: LessonRun = {
+      ...stored, at: 0, round: 1, mistakes: {}, choices: undefined, completedAt: undefined, updatedAt: new Date().toISOString(),
+    };
+    store.lessonRuns.put(next);
+    logAction('LESSON_RESET', {
+      lessonId, userId, at: stored.at, round: stored.round, completed: !!stored.completedAt, paid: stored.paid.length, examSheetsDropped: dropped,
+    });
     return next;
   });
 }

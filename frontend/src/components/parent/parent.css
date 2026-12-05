@@ -177,6 +177,8 @@ button.p-row:active { background: var(--p-raised); }
 }
 .p-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .p-sheet h2 { font-size: 1.3rem; font-weight: 800; }
+/* A kid's exercises of today in her sheet (#166), each started one with its reset */
+.p-sheet-sub { margin: 1.5rem 0 0.6rem; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
 @media (min-width: 600px) {
   .p-sheet-backdrop { align-items: center; }
   .p-sheet { max-width: 480px; border-radius: 1.5rem; }
@@ -266,6 +268,7 @@ select.p-input { appearance: auto; }
 .p-lesson-kids { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.95rem; }
 .p-lesson-kid { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .p-lesson-missed { margin: 0.2rem 0 0 1.9rem; font-size: 0.9rem; }
+.p-lesson-reset { align-self: flex-start; margin-left: 1.9rem; }
 .p-lesson-missed ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .p-lesson-talk summary { cursor: pointer; font-weight: 600; }
 .p-lesson-talk ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }

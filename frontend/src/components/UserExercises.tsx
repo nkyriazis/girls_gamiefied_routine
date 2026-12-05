@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext';
 import { api, ApiError } from '../api';
 import { AssignmentPlayer } from './AssignmentPlayer';
+import { exerciseWentBack } from './resets';
 import { help } from '../help/anchors';
 import type { ExerciseAssignmentWithExercise, User } from '@shared/types';
 import { MAX_SET_ASIDE, extraRefusals, finishOneFirst } from '@shared/extraProblems';
@@ -77,6 +78,15 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
 
   // The player follows the broadcast state (a just-started extra may not be in it yet)
   const playing = playingId ? mine.find(a => a.id === playingId) ?? (started?.id === playingId ? started : null) : null;
+
+  // A parent's reset (#166) while it is open closes the player: its own place is gone from the server, and she opens
+  // it again fresh from its card (resets.ts). Compared with what the last render had, adjusted during render.
+  // (A lesson's reset closes its player in store/KidLessons.tsx, where the lesson players are, #165.)
+  const [seen, setSeen] = useState(playing);
+  if (seen !== playing) {
+    if (playing && seen?.id === playing.id && exerciseWentBack(seen, playing)) setPlayingId(null);
+    setSeen(playing);
+  }
 
   return (
     <section className="user-exercises">

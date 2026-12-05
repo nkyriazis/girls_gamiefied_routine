@@ -10,6 +10,7 @@ import { HelpScreen } from '../../help/HelpProvider';
 import { LessonPlayer } from '../LessonPlayer';
 import { ExamPlayer } from '../ExamPlayer';
 import { examLessons, myLessons } from '../exams';
+import { lessonWentBack } from '../resets';
 import { lessonsTour } from './KidLessons.help';
 
 // Her lessons and their exams, a popup over her own screen (the «📖 Μαθήματα» button, #165). Nobody schedules
@@ -22,7 +23,17 @@ export const KidLessons: React.FC<{ user: User; onClose: () => void }> = ({ user
   const runOf = (id: string) => lessonRuns.find(r => r.userId === user.id && r.lessonId === id);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [examId, setExamId] = useState<string | null>(null);
+  // Her exam closes by itself when a parent resets its lesson: the lesson is no longer finished, so it leaves `exams`
   const examOpen = examId ? exams.find(l => l.id === examId) : undefined;
+
+  // A parent's reset (#166) of the lesson she has open closes its player: its own place is gone from the server, and
+  // she opens it again fresh from its card (resets.ts). Compared with what the last render had, adjusted during render.
+  const openRun = lessonId ? runOf(lessonId) : undefined;
+  const [seenRun, setSeenRun] = useState(openRun);
+  if (seenRun !== openRun) {
+    if (lessonId && seenRun?.lessonId === lessonId && lessonWentBack(seenRun, openRun)) setLessonId(null);
+    setSeenRun(openRun);
+  }
 
   return (
     <motion.div

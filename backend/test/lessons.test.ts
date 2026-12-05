@@ -310,3 +310,49 @@ test('a lesson may say what was asked of her (#157): listed by it first, its tit
   const empty = await importZip({ 'lesson.json': json({ ...asked, id: 'test-e-asked2', asked: '' }) });
   assert.equal(empty.statusCode, 400, 'an empty one is refused by the schema');
 });
+
+// A parent's reset (#166): her place back to the start, as if never opened, her open exam sheet dropped. The stars
+// she earned stay, and so does `paid`: a starred script step pays once ever, so playing it again pays nothing.
+test('a reset takes her back to the start, drops her open exam sheet, and keeps what was paid paid', async () => {
+  const id = 'test-e-reset';
+  assert.equal((await importZip({ 'lesson.json': json({ ...lesson, id }) })).statusCode, 200);
+  const go = async (userId: string, at: number, answer?: unknown) =>
+    (await server.inject({ method: 'POST', url: `/api/lessons/${id}/script-step`, payload: answer === undefined ? { userId, at } : { userId, at, answer } })).json() as ScriptStepResult;
+  const reset = (userId: string) => server.inject({ method: 'POST', url: `/api/admin/lessons/${id}/reset`, payload: { userId } });
+  const resets = () => store.recentLogs(500).filter(l => l.type === 'LESSON_RESET');
+  const before = await stars();
+  for (const [at, a] of [[0], [1, 'read'], [2], [3, 0], [3, 1], [4, [0, 1]]] as [number, unknown?][]) await go('u1', at, a);
+  const finished = store.lessonRuns.get(`u1:${id}`)!;
+  assert.ok(finished.completedAt);
+  assert.equal(await stars(), before + 2);
+  // An open exam sheet and a checked one (her record)
+  const now = new Date().toISOString();
+  const sheet = (sheetId: string, checkedAt?: string) => store.examSheets.put({
+    id: sheetId, userId: 'u1', lessonId: id, questions: [], answers: [], createdAt: now, updatedAt: now, ...(checkedAt ? { checkedAt, results: [] } : {})
+  });
+  sheet('open-sheet');
+  sheet('checked-sheet', now);
+
+  const res = await reset('u1');
+  assert.equal(res.statusCode, 200, res.body);
+  const run = store.lessonRuns.get(`u1:${id}`)!;
+  assert.deepEqual([run.at, run.round, run.completedAt, run.mistakes, run.choices], [0, 1, undefined, {}, undefined]);
+  assert.deepEqual(run.paid, [3, 4], 'what paid stays paid');
+  assert.deepEqual(store.examSheets.all('userId = ? AND lessonId = ?', 'u1', id).map(s => s.id), ['checked-sheet'], 'only the open sheet goes');
+  assert.equal(await stars(), before + 2, 'the stars stay');
+  const [logged] = resets();
+  assert.deepEqual(logged.details, { lessonId: id, userId: 'u1', at: 5, round: 1, completed: true, paid: 2, examSheetsDropped: 1 });
+  // Played again: nothing pays twice
+  for (const [at, a] of [[0], [1, 'listen'], [2], [3, 1], [4, [0, 1]]] as [number, unknown?][]) assert.equal((await go('u1', at, a)).starsAwarded, 0);
+  assert.equal(await stars(), before + 2);
+
+  // A kid who never opened it: nothing written, nothing logged; another kid's place is left alone
+  const count = resets().length;
+  assert.equal((await reset('u2')).statusCode, 200);
+  assert.equal(store.lessonRuns.get(`u2:${id}`), undefined);
+  assert.equal(resets().length, count);
+  assert.ok(store.lessonRuns.get(`u1:${id}`)?.completedAt, 'u1 untouched');
+  // An unknown kid or lesson is refused
+  assert.equal((await reset('nobody')).statusCode, 400);
+  assert.equal((await server.inject({ method: 'POST', url: '/api/admin/lessons/no-such/reset', payload: { userId: 'u1' } })).statusCode, 404);
+});

@@ -1635,6 +1635,34 @@ export async function revealExerciseAssignment(assignmentId: string, step?: numb
   return assignment;
 }
 
+// A parent's reset (#166, GLOSSARY.md: Reset): one of a kid's exercises of today, daily or extra, back to not
+// started, as it was drawn: pending, no tries, step 0, no mistakes, nothing shown. Only today's: a past day's
+// are gone from the screens. It keeps its id, exercise, day and kind (extra, retryOf), so it stays in her set and
+// in the day's counts. The stars it paid stay where they went (stars only add, CLAUDE.md «Stars invariant»); a
+// parent takes them back with the stars sheet if they went to the wrong kid, and it pays again when she does it.
+// `userId` is the kid the parent meant: another's exercise is refused. Logged with what it had, for the record.
+export function resetExerciseAssignment(assignmentId: string, userId: string): ExerciseAssignment {
+  const today = localDateStr(config().settings?.timezone || 'Europe/Athens');
+  const { before, after } = store.transaction(() => {
+    const current = store.exerciseAssignments.get(assignmentId);
+    if (!current) throw new Error('Δεν υπάρχει αυτή η άσκηση.');
+    if (current.userId !== userId) throw new Error('Αυτή η άσκηση είναι άλλου παιδιού.');
+    if (current.date !== today) throw new Error('Μηδενίζεται μόνο άσκηση της σημερινής ημέρας.');
+    const fresh: ExerciseAssignment = {
+      id: current.id, userId: current.userId, exerciseId: current.exerciseId, date: current.date,
+      status: 'pending', attempts: 0, assignedAt: current.assignedAt,
+      ...(current.extra ? { extra: true } : {}), ...(current.retryOf ? { retryOf: current.retryOf } : {}),
+    };
+    store.exerciseAssignments.put(fresh);
+    return { before: current, after: fresh };
+  });
+  logAction('EXERCISE_RESET', {
+    assignmentId, userId, exerciseId: before.exerciseId, extra: !!before.extra, status: before.status, attempts: before.attempts,
+    stepIndex: before.stepIndex ?? 0, mistakes: before.mistakes ?? [], shown: before.shown ?? [], starsAwarded: before.starsAwarded ?? 0,
+  });
+  return after;
+}
+
 function showProblemStep(assignmentId: string, exercise: ProblemExercise, step: number): ExerciseAssignment {
   const { assignment, recorded } = store.transaction(() => {
     const stored = store.exerciseAssignments.get(assignmentId);

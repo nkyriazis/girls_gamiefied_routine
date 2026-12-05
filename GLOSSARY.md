@@ -174,6 +174,11 @@ _Avoid_: transfer, «μεταφορά».
 
 **History**: everything decided, per kid. UI: «Ιστορικό».
 
+**Reset**: a parent puts one of a kid's exercises of today, or her place in a lesson, back to not started, as when
+another kid played it on her card. A lesson's open exam sheet goes with it. The stars already paid stay (a parent
+takes them back by hand), and a lesson's starred script steps don't pay again. UI: «Μηδενισμός». _Avoid_: «Από την
+αρχή» (that is a replay), «🔁 Ξανά» (a retry).
+
 **Settings**: the forms that set each feature. UI: «Ρυθμίσεις».
 
 **Advanced**: the raw files, uploads and the log. UI: «Προχωρημένα».
