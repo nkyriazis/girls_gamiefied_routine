@@ -4,18 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext';
 import { api, ApiError } from '../api';
 import { AssignmentPlayer } from './AssignmentPlayer';
-import { LessonPlayer } from './LessonPlayer';
-import { ExamPlayer } from './ExamPlayer';
-import { examLessons } from './exams';
 import { help } from '../help/anchors';
 import type { ExerciseAssignmentWithExercise, User } from '@shared/types';
 import { MAX_SET_ASIDE, extraRefusals, finishOneFirst } from '@shared/extraProblems';
 import { sfx, sound } from '../sound/sfx';
 import { paysNow } from '@shared/forgiveness';
-import { lessonLines, pathOf } from '@shared/lessons';
 
 // One kid's exercises: today's set and «Κι άλλο πρόβλημα» for more stars. On her own
-// screen (the store, from her avatar) and in the exercises drawer. The player opens
+// screen (the store, from her avatar) and in the exercises drawer. Her lessons and their exams
+// are not here: nobody schedules them, so they have their own popup on her screen (#165). The player opens
 // over everything, through a portal, so it isn't caught inside a scaled modal.
 // An extra problem she leaves with ✕ stays a card («Έξτρα») until she finishes it or the
 // day ends, and the button draws a new one (#67): at most MAX_SET_ASIDE wait at once.
@@ -37,16 +34,8 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> = ({ user, header }) => {
-  const { exerciseAssignments, config, lessons, lessonRuns, examSheets, examResults } = useGame();
+  const { exerciseAssignments, config } = useGame();
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [lessonId, setLessonId] = useState<string | null>(null);
-  // The library's lessons for her class: a parent asks her to open one (nothing pops up by itself)
-  const myLessons = user.grade ? lessons.filter(l => l.grade === user.grade) : [];
-  const runOf = (id: string) => lessonRuns.find(r => r.userId === user.id && r.lessonId === id);
-  // The exams of the lessons she finished (#155): their own cards, opened when a parent asks her to, like a lesson
-  const myExams = examLessons(user, lessons, lessonRuns);
-  const [examId, setExamId] = useState<string | null>(null);
-  const examOpen = examId ? myExams.find(l => l.id === examId) : undefined;
   const [started, setStarted] = useState<ExerciseAssignmentWithExercise | null>(null);
   const [asking, setAsking] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -145,57 +134,9 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
         </div>
       )}
 
-      {myLessons.length > 0 && (
-        <div className="ue-lessons" {...help('exercises.lessons')}>
-          <div className="ue-lessons-title">📖 Μαθήματα</div>
-          {myLessons.map(l => {
-            const run = runOf(l.id);
-            const stars = run?.paid.length ?? 0;
-            const total = l.stars[pathOf(user)];
-            const status = run?.completedAt ? `✓ ⭐${stars}/${total}` : run && (run.at > 0 || run.round > 1) ? `συνέχεια · ⭐${stars}/${total}` : `${l.pieces} κομμάτια · ⭐${total}`;
-            return (
-              <motion.button key={l.id} type="button" data-lesson={l.id} className={`assignment-card lesson-card ${run?.completedAt ? 'finished' : ''}`}
-                {...sound('open')} whileTap={{ scale: 0.97 }} onClick={() => setLessonId(l.id)}>
-                <div className="assignment-icon">{l.icon ?? '📖'}</div>
-                <div className="assignment-info">
-                  <h4>{lessonLines(l).first}</h4>
-                  <span className="assignment-meta">{lessonLines(l).second}</span>
-                </div>
-                <div className="assignment-status lesson-status">{status}</div>
-              </motion.button>
-            );
-          })}
-        </div>
-      )}
-
-      {myExams.length > 0 && (
-        <div className="ue-lessons" {...help('exercises.exams')}>
-          <div className="ue-lessons-title">📝 Τεστ</div>
-          {myExams.map(l => {
-            const open = examSheets.find(s => s.userId === user.id && s.lessonId === l.id);
-            const done = examResults.find(r => r.userId === user.id && r.lessonId === l.id);
-            const status = open ? `συνέχεια · ${open.answers.length}/${open.questions.length}`
-              : done ? `${done.right}/${done.asked} σωστές` : 'καινούργιο';
-            return (
-              <motion.button key={l.id} type="button" data-exam={l.id} className="assignment-card lesson-card exam-card"
-                {...sound('open')} whileTap={{ scale: 0.97 }} onClick={() => setExamId(l.id)}>
-                <div className="assignment-icon">📝</div>
-                <div className="assignment-info">
-                  <h4>Τεστ: {lessonLines(l).first}</h4>
-                  <span className="assignment-meta">{lessonLines(l).second}</span>
-                </div>
-                <div className="assignment-status lesson-status">{status}</div>
-              </motion.button>
-            );
-          })}
-        </div>
-      )}
-
       {createPortal(
         <AnimatePresence>
           {playing && <AssignmentPlayer assignment={playing} user={user} onClose={() => setPlayingId(null)} />}
-          {lessonId && <LessonPlayer key={lessonId} lessonId={lessonId} user={user} run={runOf(lessonId)} onClose={() => setLessonId(null)} />}
-          {examOpen && <ExamPlayer key={examOpen.id} lesson={examOpen} user={user} onClose={() => setExamId(null)} />}
         </AnimatePresence>,
         document.body
       )}
@@ -228,12 +169,6 @@ export const UserExercises: React.FC<{ user: User; header?: React.ReactNode }> =
         .retry-pill { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.55rem; border-radius: 999px; vertical-align: 0.1em; white-space: nowrap;
           font-size: 0.72rem; font-weight: 600; color: #a6f0ff; background: rgba(0, 180, 216, 0.2); border: 1px solid rgba(0, 180, 216, 0.55); }
         .assignment-status { flex-shrink: 0; font-weight: bold; }
-        .ue-lessons { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.4rem; }
-        .ue-lessons-title { font-size: 0.95rem; font-weight: 600; opacity: 0.8; padding-left: 0.25rem; }
-        .lesson-card { border-color: rgba(0, 180, 216, 0.45); background: rgba(0, 180, 216, 0.07); }
-        .lesson-card.finished { border-color: rgba(6, 214, 160, 0.4); }
-        .exam-card { border-color: rgba(155, 93, 229, 0.5); background: rgba(155, 93, 229, 0.08); }
-        .lesson-status { font-size: 0.9rem; color: #a6f0ff; white-space: nowrap; }
         .star-badge { color: #ffd60a; font-size: 1rem; }
         .done-badge { color: #06d6a0; font-size: 0.95rem; }
         .missed-badge { color: rgba(255, 255, 255, 0.55); font-size: 0.95rem; }

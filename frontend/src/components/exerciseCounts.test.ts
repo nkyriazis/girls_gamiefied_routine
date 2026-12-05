@@ -26,6 +26,12 @@ test('a kid is drawn with a set today, or with a grade while extras are allowed'
   assert.deepEqual(kidsShown(kids, [a('u1', 'completed', true)], 0).map(k => k.id), []);
 });
 
+test('lessons draw no kid in the drawer: they are on her own screen (#165)', () => {
+  // Extras off and no set today: a class with lessons in the library is no reason to draw her
+  assert.deepEqual(kidsShown(kids, [], 0).map(k => k.id), []);
+  assert.equal(kidsShown.length, 3);
+});
+
 test('a kid with an extra problem left pending stays, even with no grade or no extras allowed now (#67)', () => {
   // A parent set the limit to 0, or cleared her class, mid-day: her set-aside cards are still hers
   assert.deepEqual(kidsShown(kids, [a('u1', 'pending', true)], 0).map(k => k.id), ['u1']);

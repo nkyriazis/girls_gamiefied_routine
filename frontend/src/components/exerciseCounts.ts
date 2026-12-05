@@ -17,13 +17,12 @@ export const waitingCount = (assignments: Assignment[]) =>
   assignments.filter(a => !a.extra && a.status === 'pending').length;
 
 /** The kids the drawer draws: those with a set today, those with an extra problem left pending (her
- *  cards stay, whatever a parent changed since), and those with a grade while extras are allowed. */
-export const kidsShown = <U extends Pick<User, 'id' | 'grade'>>(users: U[], assignments: Assignment[], extraLimit: number,
-  lessons: { grade: number }[] = []) =>
+ *  cards stay, whatever a parent changed since), and those with a grade while extras are allowed.
+ *  Lessons draw nobody here (#165): they are on her own screen, not in the drawer. */
+export const kidsShown = <U extends Pick<User, 'id' | 'grade'>>(users: U[], assignments: Assignment[], extraLimit: number) =>
   users.filter(u => dailyCount(assignments, u.id).total > 0
     || assignments.some(a => a.userId === u.id && a.extra && a.status === 'pending')
-    || (!!u.grade && extraLimit > 0)
-    || (!!u.grade && lessons.some(l => l.grade === u.grade)));
+    || (!!u.grade && extraLimit > 0));
 
 /** The pill next to a kid's name. */
 export const pillText = ({ total, done }: DailyCount) =>
