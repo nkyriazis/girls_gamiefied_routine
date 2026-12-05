@@ -17,7 +17,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | 1 | A lesson is content and a script; the agent designs the delivery, the player only runs it | skill (intro); brief source |
 | 2 | The format is `shared/lessons.ts`, the shape `backend/lesson.schema.json` | brief source («Read first»); pack |
 | 3 | Every piece is the book's own sentences; help in place, never a rewrite | brief source «Pieces»; check L «every sentence is the book's own»; brief critique |
-| 4 | A parent imports the zip at /parent → …; kids find it under ✏️ | skill (review row); skill (the runs); tools/lessons/README.md |
+| 4 | A parent imports the zip at /parent → …; kids find it on their own screen, under 📖 Μαθήματα | skill (review row); skill (the runs); tools/lessons/README.md |
 | 5 | Who it is for (10, ADHD) and the one aim | skill (intro); brief source «For whom»; brief critique |
 | 6 | The table «Why it works for ADHD» (10 difficulties → what the lesson does) | split by row: each why sits beside its rule, in brief source (the script table's Why column, «Pieces», «Help with the words») and as the comment and the «→» of its check (rows 7–16) |
 | 7 | attention fades → pieces of 2–4 sentences, one idea | check E «at least 3 pieces», «10 pieces or fewer» (LOOK), «pieces of 2-4 sentences»; «one idea»: brief source, critique |
