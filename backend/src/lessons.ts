@@ -245,7 +245,7 @@ export function playScriptStep(lessonId: string, userId: string, at: number, ans
 
 /**
  * A replay («Από την αρχή»), from the lesson's end only: a new time through. Her place is the start again, `round`
- * counts it, and the lesson is not finished (completedAt) until she reaches its end again, so her ✏️ card and the
+ * counts it, and the lesson is not finished (completedAt) until she reaches its end again, so her 📖 card and the
  * parents' page show where she is. The stars she earned stay, and a starred script step never pays twice (`paid`).
  * Anywhere but the end it changes nothing and answers her run, as a script step that isn't hers does.
  */

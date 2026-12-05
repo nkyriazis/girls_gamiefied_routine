@@ -37,7 +37,8 @@ export async function course(id, mode) {
   const buffer = fs.readFileSync(`/repo/tools/lessons/work/${id}.preview.zip`);  // the preview: before the owner's sign-off too
   const r = await page.request.post('http://localhost:5173/api/admin/lessons', { multipart: { file: { name: `${id}.zip`, mimeType: 'application/zip', buffer } } });
   if (!r.ok()) throw new Error(`import: ${await r.text()}`);
-  const kid = (await (await api('GET', '/admin/data')).json()).users.find(u => u.grade === lesson.grade);
+  const users = (await (await api('GET', '/admin/data')).json()).users;
+  const kid = users.find(u => u.grade === lesson.grade);
   if (!kid) throw new Error(`no kid of grade ${lesson.grade} in the dev data`);
   await api('POST', '/help/reset', { userId: kid.id });
   // Her path through the package, as her switch says (Παιδιά → Μαθήματα)
@@ -47,9 +48,11 @@ export async function course(id, mode) {
 
   await open('/');
   const player = lessonPlayer(ctx, pkg, options);
-  await caption(`${lesson.subject} ${GRADE[lesson.grade]}: «${lesson.title}». ${mode === 'read' ? 'Το παιδί διαβάζει μόνο του' : 'Η κουκουβάγια διαβάζει'}${lessonPath === 'adhd' ? ', με βοήθεια για ΔΕΠΥ' : ''}. ✏️ → 📖 Μαθήματα`);
+  await caption(`${lesson.subject} ${GRADE[lesson.grade]}: «${lesson.title}». ${mode === 'read' ? 'Το παιδί διαβάζει μόνο του' : 'Η κουκουβάγια διαβάζει'}${lessonPath === 'adhd' ? ', με βοήθεια για ΔΕΠΥ' : ''}. ${kid.name} → 📖 Μαθήματα`);
   await pause(3000);
-  await player.touch(page.locator('.daily-exercises-fab'), { after: 1500 });
+  // Her own screen, from her picture, and its «📖 Μαθήματα» popup (#165)
+  await player.touch(page.locator('.dock-avatar').nth(users.indexOf(kid)), { after: 1500 });
+  await player.touch(page.locator('.lessons-btn'), { after: 1500 });
   const card = page.locator(`[data-lesson="${id}"]`).first();
   await card.scrollIntoViewIfNeeded();
   await pause(2000);

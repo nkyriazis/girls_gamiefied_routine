@@ -10,6 +10,7 @@ import { gameSetupTour } from '../components/GroupGameSetup.help';
 import { storeTour } from '../components/store/StoreModal.help';
 import { historyTour } from '../components/store/KidHistory.help';
 import { giftTour } from '../components/store/GiftForm.help';
+import { lessonsTour } from '../components/store/KidLessons.help';
 import { problemTour, type ProblemHelpKind } from '../components/exercises/ProblemPlayer.help';
 import type { Tour } from './tour';
 
@@ -27,15 +28,14 @@ const types = Object.keys(EXERCISE_TYPES) as Exclude<Exercise['type'], 'problem'
 const RUNGS: Forgiveness[] = ['forgiving', 'unforgiving'];
 // A revision card on screen or not, a retry (#136) or not, an extra problem left on screen or not: the editions of the store and the drawer
 const BOTH = [false, true];
-// …lessons of her class in the library or not, and an exam of one she finished or not (#155; only with lessons)
-const EDITIONS = BOTH.flatMap(revision => BOTH.flatMap(retry => BOTH.flatMap(extra => [
-  { revision, retry, extra, lessons: false, exams: false }, { revision, retry, extra, lessons: true, exams: false }, { revision, retry, extra, lessons: true, exams: true },
-])));
+const EDITIONS = BOTH.flatMap(revision => BOTH.flatMap(retry => BOTH.map(extra => ({ revision, retry, extra }))));
 
 export const allTours = (): Tour[] => [
   homeTour(), routineTour(),
-  ...EDITIONS.map(e => storeTour('u', e.revision, e.extra, e.retry, e.lessons, e.exams)), historyTour('u'), giftTour('u'),
-  deedsTour('chore'), deedsTour('achievement'), ...EDITIONS.map(e => exercisesTour(e.revision, e.extra, e.retry, e.lessons, e.exams)),
+  // Her own screen with the «📖 Μαθήματα» button or not (lessons of her class), and its popup with an exam or not (#165)
+  ...EDITIONS.flatMap(e => BOTH.map(library => storeTour('u', e.revision, e.extra, e.retry, library))), historyTour('u'), giftTour('u'),
+  ...BOTH.map(exams => lessonsTour('u', exams)),
+  deedsTour('chore'), deedsTour('achievement'), ...EDITIONS.map(e => exercisesTour(e.revision, e.extra, e.retry)),
   ...types.flatMap(t => RUNGS.map(r => exerciseTour('u', t, r))), ...types.map(t => exerciseTour('u', t, 'forgiving', true)), answerTour('u'),
   ...LESSON_HELP_KINDS.map(k => lessonTour('u', k)), ...EXAM_HELP_KINDS.map(k => examTour('u', k)),
   gameSetupTour(), gameTour(undefined), ...types.map(t => gameTour(t)), gameResultsTour(),
