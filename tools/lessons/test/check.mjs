@@ -45,9 +45,11 @@ function fromBook(sentence) {
 
 const wc = p => p.sentences.join(' ').split(/\s+/).length;
 // No cap (2026-11-28): the count follows from covering every section in pieces of one idea; a cap made the writer
-// drop a section. Over 10 the owner looks; under 3 is no lesson.
+// drop a section. Over 10 the owner looks; under 3 is no lesson. A lesson covers the pages asked (#160), so one page
+// may hold less than 3 pieces: that is the owner's call, never a reason to pad.
 check('at least 3 pieces', lesson.pieces.length >= 3, `${lesson.pieces.length}`);
-check('10 pieces or fewer (more: is each one idea, and is it all the chapter?)', lesson.pieces.length <= 10, `${lesson.pieces.length}`, true);
+how('Split a piece that holds two ideas. If the pages asked hold fewer than 3 pieces of one idea, never pad, split one idea in two or take a sentence from a page not asked: declare yourself blocked, saying the pages hold no more; the owner decides (more pages, or as it is).');
+check('10 pieces or fewer (more: is each one idea, and is it all the pages asked?)', lesson.pieces.length <= 10, `${lesson.pieces.length}`, true);
 how('Attention fades on long text: one idea a piece. Too few: split a piece that holds two ideas. Too many: leave out the passage that matters least (never merge into a long piece).');
 const long = lesson.pieces.filter(p => wc(p) > 75 || p.sentences.length > 4 || p.sentences.length < 2);
 check('pieces of 2-4 sentences, at most ~70 words', !long.length, long.map(p => `${p.id}: ${p.sentences.length} sentences, ${wc(p)} words`).join('; '));
@@ -78,7 +80,7 @@ for (const lessonPath of ['adhd', 'plain']) {
   how('One or two explain steps a lesson, after a piece with a cause or a why (saying it to someone is what makes it stay).');
   const recall = asks.filter(i => S[i].recall);
   check(on + '2-4 recall questions, the last starred', recall.length >= 2 && recall.length <= 4 && S[recall.at(-1)]?.star, `${recall.length}`);
-  how('End with the recall section, «Θυμάσαι;»: 2-4 ask steps with recall: true (across the chapter: she forgets fast), star: true on the last.');
+  how('End with the recall section, «Θυμάσαι;»: 2-4 ask steps with recall: true (across the lesson: she forgets fast), star: true on the last.');
   const unstarred = reads.filter((r, k) => !S.slice(r + 1, reads[k + 1] ?? recall[0] ?? S.length).some(s => s.star));
   check(on + 'a star on every piece', !unstarred.length, unstarred.map(i => S[i].piece).join(' '));
   how('star: true on the last step of each piece (its last ask, or its explain) on this path: effort is rewarded often, not only at the end.');
@@ -163,8 +165,11 @@ how("The owl says all of it aloud. Write it as it is said: «μέτρα», «μ�
 
 // --- Material quality (2026-11-28): what two blind judges found in κεφ. 17's lessons that a machine can decide.
 
-// Coverage: every lettered section of the chapter («α. Οι Σλάβοι») has a piece, or the writer says why it is out
+// Coverage: every lettered section on the pages asked («α. Οι Σλάβοι») has a piece, or the writer says why it is out
 // (`leftOut` in the source, which the owner sees): one judge's lesson dropped the Arabs, a quarter of the chapter.
+// Only the pages asked are read (pages-text holds book.from-book.to), so what of the chapter lies outside them is no
+// gap: it is the remainder (#160, GLOSSARY.md), named in leftOut with `remainder: true`. A remainder is off these
+// pages, so it never excuses a section on them: a section here named only as a remainder still needs its piece.
 const HEAD = /^([α-θ])[.΄]\s+(\p{Lu}.{2,60})$/u;
 const sections = [];
 for (const line of pageText.split('\n')) {
@@ -173,15 +178,19 @@ for (const line of pageText.split('\n')) {
   else if (sections.length) sections.at(-1).text += line + '\n';
 }
 const pieceGrams = new Set(lesson.pieces.flatMap(p => p.sentences).flatMap(t => { const w = words(t); return w.slice(2).map((x, i) => `${w[i]} ${w[i + 1]} ${x}`); }));
-const named = (src.leftOut ?? []).map(x => norm(typeof x === 'string' ? x : x.section ?? '').toLowerCase());
+const remainder = (src.leftOut ?? []).filter(x => x?.remainder === true);
+const named = (src.leftOut ?? []).filter(x => x?.remainder !== true).map(x => norm(typeof x === 'string' ? x : x.section ?? '').toLowerCase());
 const uncovered = sections.filter(sec => {
   const w = words(sec.text);
   const hits = w.slice(2).filter((x, i) => pieceGrams.has(`${w[i]} ${w[i + 1]} ${x}`)).length;
   return hits < 3 && !named.some(n => n && norm(sec.head).toLowerCase().includes(n.replace(/^[α-θ][.΄]\s*/, '')));
 });
-check('every section of the chapter has a piece, or is named in leftOut', !uncovered.length, uncovered.map(x => x.head).join(' | '));
+check('every section on the pages has a piece, or is named in leftOut', !uncovered.length, uncovered.map(x => x.head).join(' | '));
 how('Give the section a piece (its main sentences), or add it to "leftOut": [{"section": "δ. Οι Άραβες και ο Μωάμεθ", "why": "…"}]: the owner decides.');
-if (src.leftOut?.length) check(`left out on purpose: ${src.leftOut.map(x => x.section ?? x).join(' | ')}`, false, (src.leftOut ?? []).map(x => x.why ?? '').join(' | '), true);
+const onPurpose = (src.leftOut ?? []).filter(x => x?.remainder !== true);
+if (onPurpose.length) check(`left out on purpose: ${onPurpose.map(x => x.section ?? x).join(' | ')}`, false, onPurpose.map(x => x.why ?? '').join(' | '), true);
+// The remainder is said, not judged: it waits for a later request (the request log, tools/lessons/README.md)
+if (remainder.length) check(`remainder, for a later request: ${remainder.map(x => `${x.section ?? ''}${x.why ? ` (${x.why})` : ''}`).join(' | ')}`, true);
 
 // A picture's box against the one measured from the PDF (tools/lessons/figures.sh): a box the writer drew by eye
 // is checked by a machine, not by a second look (the review, 2026-11-28). A LOOK: a part cut on purpose is fine.
@@ -239,8 +248,8 @@ how('Options of about the same length; a wrong one is a near miss, a thing the c
 // The build writes these two; an `audio` left in the source would carry clips that are not this lesson's
 pending('the source has no pages and no audio (the build writes them)', !('pages' in src) && !('audio' in src));
 how('Delete "pages" and "audio" from lesson.src.json.');
-pending('the id is the folder\'s name: <subject>-<grade letter>-<chapter>, lowercase ascii', src.id === path.basename(path.resolve(dir)) && /^[a-z]+(-[a-z0-9]+)+$/.test(src.id ?? ''), `${src.id}`);
-how('e.g. istoria-e-14, geografia-e-26, kpa-e-a4; the folder under work/ has the same name.');
+pending('the id is the folder\'s name: <subject>-<grade letter>-<printed pages or chapter>, lowercase ascii', src.id === path.basename(path.resolve(dir)) && /^[a-z]+(-[a-z0-9]+)+$/.test(src.id ?? ''), `${src.id}`);
+how('e.g. istoria-g-41-43, kpa-e-46 (the printed pages asked, #160), istoria-e-14 (a whole chapter asked); the folder under work/ has the same name.');
 // The ⭐ sentence is how she finds the main idea, which is what an ADHD reader misses
 const keyless = lesson.pieces.filter(p => p.key === undefined);
 pending('every piece marks its key sentence', !keyless.length, keyless.map(p => p.id).join(' '));

@@ -114,7 +114,12 @@ const CASES = [
   ['a question for the parent in the plural', ({ lesson: L }) => { L.talk = ['Τι θα φυτεύατε εσείς στον κήπο;']; }, 'the questions to talk about are in the singular'],
   // The research rejects every clock: time pressure costs an ADHD reader accuracy and calm
   // Material quality, 2026-11-28: what two blind judges found in κεφ. 17's lessons
-  ['a section with no piece', ({ T }) => { T('α. Ο κήπος'); T('Το σχολείο μας έχει έναν μικρό κήπο πίσω από την αυλή.'); T('β. Τα πουλιά του κήπου'); T('Στα δέντρα του κήπου φωλιάζουν κοτσύφια και σπουργίτια κάθε άνοιξη.'); }, 'every section of the chapter has a piece'],
+  ['a section with no piece', ({ T }) => { T('α. Ο κήπος'); T('Το σχολείο μας έχει έναν μικρό κήπο πίσω από την αυλή.'); T('β. Τα πουλιά του κήπου'); T('Στα δέντρα του κήπου φωλιάζουν κοτσύφια και σπουργίτια κάθε άνοιξη.'); }, 'every section on the pages has a piece'],
+  // #160: a lesson covers the pages asked; what of the chapter lies outside them is the remainder, no gap. It is said
+  // (a PASS line), never a LOOK, and it never excuses a section on the pages
+  ['a remainder named', ({ src }) => { src.leftOut = [{ section: 'β. Τα πουλιά του κήπου', why: 'σελίδα 2 και μετά', remainder: true }]; }, '!left out on purpose'],
+  ['a section on the pages named only as a remainder', ({ src, T }) => { T('α. Ο κήπος'); T('Το σχολείο μας έχει έναν μικρό κήπο πίσω από την αυλή.'); T('β. Τα πουλιά του κήπου'); T('Στα δέντρα του κήπου φωλιάζουν κοτσύφια και σπουργίτια κάθε άνοιξη.');
+    src.leftOut = [{ section: 'β. Τα πουλιά του κήπου', why: 'σελίδα 2', remainder: true }]; }, 'every section on the pages has a piece'],
   ['«μη» before μπ', ({ lesson: L }) => { L.pieces[1].glossary[0].meaning = 'λίπασμα, για να μη μπαίνει άλλο'; }, '«μην»/«δεν» before a vowel'],
   ['a fill-blank whose gaps swap', ({ lesson: L }) => { Object.assign(q(L, 'fill-blank'), { textWithGaps: 'Με νερό και {0} και {1} ο σπόρος βλασταίνει.', options: ['ήλιο', 'νερό', 'χιόνι'], correctAnswers: ['ήλιο', 'νερό'] }); }, 'no fill-blank whose gaps can swap'],
   ['a question for the parent the book doesn\'t ask', ({ lesson: L }) => { L.talk = ['Γιατί λες να αγαπούν τα παιδιά τα λαχανικά της αυλής;']; }, 'the questions to talk about are the book'],
