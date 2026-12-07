@@ -244,8 +244,12 @@ export function spokenLines(lesson: Lesson): string[] {
   return [...new Set(lines.filter(Boolean))];
 }
 
-/** Everything that would make a lesson unplayable, in words (empty: it plays). The schema checks the shape. */
-export function lessonProblems(lesson: Lesson, files: Set<string> = new Set()): string[] {
+/**
+ * Everything that would make a lesson unplayable, in words (empty: it plays). The schema checks the shape.
+ * `content`: also the build's minimums of content (the exam bank's counts). The Pi's import passes false: it judges
+ * mechanics only, so a change to what a good package holds needs no release (the owner, 2026-12-07).
+ */
+export function lessonProblems(lesson: Lesson, files: Set<string> = new Set(), content = true): string[] {
   const problems: string[] = [];
   const ids = new Set<string>();
   lesson.pieces.forEach((p, i) => {
@@ -313,7 +317,7 @@ export function lessonProblems(lesson: Lesson, files: Set<string> = new Set()): 
   if (lesson.script.some(s => s.do === 'book') && !lesson.pages?.length) problems.push('script: a book step needs pages');
   if (lesson.script[lesson.script.length - 1]?.do !== 'end') problems.push('script: the last step must be end');
   if (lesson.script.filter(s => s.do === 'end').length !== 1) problems.push('script: exactly one end');
-  if (lesson.exam) problems.push(...examProblems(lesson.exam, lesson.pieces));
+  if (lesson.exam) problems.push(...examProblems(lesson.exam, lesson.pieces, { pages: lesson.pages?.length ?? 0, content }));
   for (const [text, file] of Object.entries(lesson.audio ?? {})) if (!files.has(file)) problems.push(`audio for «${text.slice(0, 30)}…»: ${file} is not in the package`);
   return problems;
 }
@@ -335,14 +339,24 @@ export function lessonSummary(lesson: Lesson, importedAt: string): LessonSummary
 // sibling without its extension doesn't resolve: this file imports types only.
 
 /** What a bank needs at least, so that sheets are many and different (the packing tool's check, and the import's) */
-export const EXAM_MIN = { facts: 25, sets: 2, asks: 2, right: 3, wrong: 6, truths: 2, falsehoods: 2, decoys: 3, setItems: 4, binItems: 6 } as const;
+// facts: a bank for a whole chapter; a lesson of fewer pages needs factsAPage a page, never under factsLeast (examFactsNeeded)
+export const EXAM_MIN = { facts: 25, factsAPage: 6, factsLeast: 15, sets: 2, asks: 2, right: 3, wrong: 6, truths: 2, falsehoods: 2, decoys: 3, setItems: 4, binItems: 6 } as const;
 
-/** Everything that would make a bank thin or wrong, in words (empty: it draws). The schema checks the shape. */
-export function examProblems(bank: ExamBank, pieces: LessonPiece[]): string[] {
+/** The facts a bank needs for a lesson of this many book pages (none known: a whole chapter's) */
+export const examFactsNeeded = (pages: number): number =>
+  pages > 0 ? Math.min(EXAM_MIN.facts, Math.max(EXAM_MIN.factsLeast, EXAM_MIN.factsAPage * pages)) : EXAM_MIN.facts;
+
+/**
+ * Everything that would make a bank wrong (always) or thin (with `content`, the build's minimums), in words (empty:
+ * it draws). The schema checks the shape. A thin entry still draws: each shape takes only what fits it.
+ */
+export function examProblems(bank: ExamBank, pieces: LessonPiece[], { pages = 0, content = true } = {}): string[] {
   const problems: string[] = [];
   const m = EXAM_MIN;
-  if (bank.facts.length < m.facts) problems.push(`exam: ${bank.facts.length} facts, at least ${m.facts}`);
-  if (bank.sets.length < m.sets) problems.push(`exam: ${bank.sets.length} sets, at least ${m.sets}`);
+  const facts = examFactsNeeded(pages);
+  if (!bank.facts.length && !bank.sets.length) problems.push('exam: the bank is empty');
+  if (content && bank.facts.length < facts) problems.push(`exam: ${bank.facts.length} facts, at least ${facts}`);
+  if (content && bank.sets.length < m.sets) problems.push(`exam: ${bank.sets.length} sets, at least ${m.sets}`);
   const ids = new Set<string>();
   const same = (xs: string[]) => new Set(xs.map(x => x.trim().toLowerCase())).size !== xs.length;
   for (const f of bank.facts) {
@@ -354,14 +368,14 @@ export function examProblems(bank: ExamBank, pieces: LessonPiece[]): string[] {
     else if (f.sentence < 0 || f.sentence >= piece.sentences.length) problems.push(`${at}: sentence ${f.sentence} is no sentence of piece ${f.piece}`);
     const counts: [keyof typeof m, string[]][] = [['asks', f.asks], ['right', f.right], ['wrong', f.wrong], ['truths', f.truths], ['falsehoods', f.falsehoods]];
     for (const [k, xs] of counts) {
-      if (xs.length < m[k]) problems.push(`${at}: ${xs.length} ${k}, at least ${m[k]}`);
+      if (content && xs.length < m[k]) problems.push(`${at}: ${xs.length} ${k}, at least ${m[k]}`);
       if (same(xs)) problems.push(`${at}: two ${k} are the same`);
     }
     const rights = new Set(f.right.map(x => x.trim().toLowerCase()));
     for (const w of f.wrong) if (rights.has(w.trim().toLowerCase())) problems.push(`${at}: «${w}» is both right and wrong`);
     for (const b of f.blanks ?? []) {
       if ([...b.text.matchAll(/\{(\d+)\}/g)].length !== 1 || !b.text.includes('{0}')) problems.push(`${at}: a blank's text needs exactly one {0}`);
-      if (b.decoys.length < m.decoys) problems.push(`${at}: a blank has ${b.decoys.length} decoys, at least ${m.decoys}`);
+      if (content && b.decoys.length < m.decoys) problems.push(`${at}: a blank has ${b.decoys.length} decoys, at least ${m.decoys}`);
       if (b.decoys.includes(b.answer)) problems.push(`${at}: a blank's answer «${b.answer}» is also a decoy`);
     }
   }
@@ -370,14 +384,15 @@ export function examProblems(bank: ExamBank, pieces: LessonPiece[]): string[] {
     if (ids.has(s.id)) problems.push(`${at}: id used twice`);
     ids.add(s.id);
     if (s.piece && !pieces.some(p => p.id === s.piece)) problems.push(`${at}: no piece ${s.piece}`);
-    if (s.kind === 'order' && (s.items.length < m.setItems || same(s.items))) problems.push(`${at}: at least ${m.setItems} different events`);
+    if (s.kind === 'order' && ((content && s.items.length < m.setItems) || same(s.items))) problems.push(`${at}: at least ${m.setItems} different events`);
     if (s.kind === 'pairs') {
-      if (s.pairs.length < m.setItems) problems.push(`${at}: at least ${m.setItems} pairs`);
+      if (content && s.pairs.length < m.setItems) problems.push(`${at}: at least ${m.setItems} pairs`);
       if (same(s.pairs.map(p => p.left)) || same(s.pairs.map(p => p.right))) problems.push(`${at}: two pairs share a side`);
     }
     if (s.kind === 'bins') {
-      if (s.items.length < m.binItems) problems.push(`${at}: at least ${m.binItems} cards`);
-      if (s.items.filter(i => i.bin === 0).length < 2 || s.items.filter(i => i.bin === 1).length < 2) problems.push(`${at}: at least 2 cards in each box`);
+      if (content && s.items.length < m.binItems) problems.push(`${at}: at least ${m.binItems} cards`);
+      const least = content ? 2 : 1;
+      if (s.items.filter(i => i.bin === 0).length < least || s.items.filter(i => i.bin === 1).length < least) problems.push(`${at}: at least ${least} card${least > 1 ? 's' : ''} in each box`);
       if (same(s.items.map(i => i.text))) problems.push(`${at}: two cards are the same`);
     }
   }

@@ -129,7 +129,8 @@ export function importLesson(zip: Uint8Array): { lesson: LessonSummary; replaced
   if (invalid) throw new LessonError(`Το μάθημα δεν είναι σωστό: ${summarize(invalid.errors)}`);
   const lesson = migrated as Lesson;
   const images = Object.keys(files).filter(f => FILE_NAME.test(f));
-  const problems = lessonProblems(lesson, new Set(images));
+  // Mechanics only: what a good package holds is the build's call (tools/lessons), not the import's
+  const problems = lessonProblems(lesson, new Set(images), false);
   if (problems.length) throw new LessonError(`Το μάθημα δεν παίζεται: ${problems.slice(0, 3).join('; ')}`);
 
   mkdirSync(LESSONS_DIR, { recursive: true });

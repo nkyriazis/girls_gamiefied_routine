@@ -40,7 +40,8 @@ when they get most first tries right).
 The same to every child: no «έτοιμη/έτοιμος», no «ποια/ποιος» addressed to her, no gendered adjective about her.
 Singular, short, the book's words, plain Greek. No abbreviations, no brackets.
 
-**Too few facts.** A lesson of one or two pages may not hold the bank's minimum of good facts (`EXAM_MIN`). Never
+**Too few facts.** The bank's minimum of facts follows the lesson's book pages (`examFactsNeeded`: 6 a page, at
+least 15, at most 25). If the pages still don't hold that many good facts, never
 reach it with trivia, a fact twice in other words, or a fact from a page not asked: take `exam` out of the source
 again (the lesson builds as it was), write in your report how many facts the pages hold and which minimum they
 miss, and declare yourself blocked. The owner decides.
