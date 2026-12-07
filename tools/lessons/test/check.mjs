@@ -147,8 +147,6 @@ const longSentences = lesson.pieces.flatMap(p => p.sentences.map((s, k) => ({ p,
 const unhelped = longSentences.filter(x => !x.p.easy?.[x.k]);
 check('every long sentence (20+ words) has «Πιο απλά»', !unhelped.length, `${easy} given; missing: ${unhelped.map(x => `${x.p.id}[${x.k}]`).join(' ')}`);
 how("Add the sentence to the piece's easy, by its index: the same facts in plain everyday Greek, a whole sentence or two, nothing added and nothing left out that a question asks about.");
-check('the book\'s questions kept for the parent (talk)', (lesson.talk ?? []).length >= 1, `${(lesson.talk ?? []).length}`);
-how("Put the book's open questions («Πώς εξηγείτε…») in talk, in the singular («Πώς εξηγείς…»).");
 
 // What the agent writes is written the way the owl says it (the skill's «Words»): no brackets, abbreviations or unit
 // symbols in it; the book's own sentences keep theirs (the speech rules say them)
@@ -226,6 +224,9 @@ how('Leave one of the two as text and gap the other, or ask it another way.');
 // bullet (W) or opening «Ας συζητήσουμε» (geografia-e-26, istoria-e-14: the fixers found the check refusing them)
 const bookQs = pageText.replace(/\s*\n\s*/g, ' ').split(/(?<=[.;!])\s+/).map(t => t.trim())
   .filter(t => t.endsWith(';') || /^W\s/.test(t) || /^Ας συζητ/.test(t));
+// Pages with no open question of the book's have nothing for talk (fysika-e-46, the owner 2026-12-07)
+check('the book\'s questions kept for the parent (talk)', !bookQs.length || (lesson.talk ?? []).length >= 1, `${(lesson.talk ?? []).length} of the book's ${bookQs.length}`);
+how("Put the book's open questions («Πώς εξηγείτε…») in talk, in the singular («Πώς εξηγείς…»).");
 const stems = t => new Set(words(t).filter(w => w.length >= 4).map(w => w.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').slice(0, 4)));
 const ownTalk = (lesson.talk ?? []).filter(t => { const a = stems(t); return !bookQs.some(b => { const c = stems(b); const n = [...a].filter(x => c.has(x)).length; return n >= Math.min(3, a.size) || n / Math.max(1, a.size) >= 0.6; }); });
 // A book with no open questions on these pages: the writer's own are for the owner to judge (a LOOK)
