@@ -48,7 +48,7 @@ export interface ExamBank { facts: ExamFact[]; sets: ExamSet[] }
 
 // The bank's minimums and its check live in lessons.ts (EXAM_MIN, examProblems), which the lesson tools run in plain
 // Node: lessons.ts may import nothing at runtime, so the check can't live here. Re-exported for the app.
-export { EXAM_MIN, examProblems } from './lessons';
+export { EXAM_MIN, examFactsNeeded, examProblems } from './lessons';
 
 // --- A sheet ---
 

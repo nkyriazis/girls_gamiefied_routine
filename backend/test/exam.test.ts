@@ -115,6 +115,16 @@ test('a thin or wrong bank is refused by the package check', () => {
   assert.ok(bad.some(p => p.includes('sentence 9 is no sentence')));
 });
 
+test('the import judges mechanics only: a thin bank imports, a wrong one never', () => {
+  const thin = { facts: bank.facts.slice(0, 3).map(f => ({ ...f, wrong: f.wrong.slice(0, 1) })), sets: [] };
+  assert.deepEqual(examProblems(thin, pieces, { content: false }), []);
+  assert.ok(examProblems(thin, pieces, { pages: 1 }).some(p => p.includes('facts, at least 15')));
+  const bad = examProblems({ ...bank, facts: [{ ...fact(0), wrong: ['σωστό 0'], sentence: 9 }] }, pieces, { content: false });
+  assert.ok(bad.some(p => p.includes('both right and wrong')) && bad.some(p => p.includes('sentence 9 is no sentence')));
+  assert.ok(!bad.some(p => p.includes('at least')));
+  assert.deepEqual(examProblems({ facts: [], sets: [] }, pieces, { content: false }), ['exam: the bank is empty']);
+});
+
 // --- On the server ---
 
 const lesson: Lesson = {

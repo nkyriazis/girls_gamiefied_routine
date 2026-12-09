@@ -18,7 +18,7 @@ chapter lies outside the pages is the **remainder** (GLOSSARY.md): not taught an
 checks as a PASS line and at the top of lesson.md, and done when it is asked. Only the asked pages are rendered and
 read by the checks, so a section cut by the page edge is covered for its part on them, and a sentence cut by the edge
 stays out. A remainder never excuses a section on the pages. A minimum the pages can't meet (3 pieces; the exam
-bank's `EXAM_MIN`) is never padded: the build names it, the writer declares itself blocked, and the owner decides
+bank's facts, which follow the pages: `examFactsNeeded`, 6 a page, 15 to 25) is never padded: the build names it, the writer declares itself blocked, and the owner decides
 (more pages, or the lesson without an exam).
 
 **The request log**, `work/requests.md` (git-ignored, with the lessons): every request the owner passes on, one row
