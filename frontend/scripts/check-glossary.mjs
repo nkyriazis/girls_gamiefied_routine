@@ -124,6 +124,7 @@ const ENFORCED = [
       'frontend/src/components/store/StoreModal.tsx', 'frontend/src/components/store/StoreModal.help.ts',
       'frontend/src/components/store/KidHistory.tsx', 'frontend/src/components/store/KidHistory.help.ts',
       'frontend/src/components/store/kidHistory.ts',
+      'frontend/src/components/store/KidLessons.tsx', 'frontend/src/components/store/KidLessons.help.ts',
     ],
     owns: [],
   },

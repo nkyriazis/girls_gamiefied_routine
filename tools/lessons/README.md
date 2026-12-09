@@ -80,7 +80,7 @@ is written forward first, so every later tool reads format 3; the work folders m
 the pictures and the pages, `pack.sh` checks, `voice.sh` records what is new, `pack.sh` zips.
 
 Then a parent imports the zip: /parent → Ρυθμίσεις → Μαθήματα → «Εισαγωγή». It goes into `lessons/<id>/` on the data
-volume (next to data.json; in the daily backup), the kids of its class find it under ✏️ → 📖 Μαθήματα, and the
+volume (next to data.json; in the daily backup), the kids of its class find it on their own screen (tap her picture) → 📖 Μαθήματα, and the
 parent sees each kid's progress, wrong tries and the book's questions to talk about afterwards. Importing a package
 with the same id replaces the lesson; a kid's place in it starts over only if it no longer fits.
 

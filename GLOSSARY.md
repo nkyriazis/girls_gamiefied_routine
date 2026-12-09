@@ -156,7 +156,7 @@ _Avoid_: transfer, «μεταφορά».
 
 ### Help
 
-**Owl**: the helper who explains whatever is on screen, aloud. UI: 🦉.
+**Owl**: the helper who explains whatever is on screen, aloud. Her name is Βάγια (a kid's choice, #169), and she says it in the home tour. UI: 🦉, «Βάγια».
 
 **Tour**: the owl's walk through one screen, bubble by bubble.
 
@@ -173,6 +173,11 @@ _Avoid_: transfer, «μεταφορά».
 **Hand over**: a parent marks a purchase given. UI: «Δόθηκε».
 
 **History**: everything decided, per kid. UI: «Ιστορικό».
+
+**Reset**: a parent puts one of a kid's exercises of today, or her place in a lesson, back to not started, as when
+another kid played it on her card. A lesson's open exam sheet goes with it. The stars already paid stay (a parent
+takes them back by hand), and a lesson's starred script steps don't pay again. UI: «Μηδενισμός». _Avoid_: «Από την
+αρχή» (that is a replay), «🔁 Ξανά» (a retry).
 
 **Settings**: the forms that set each feature. UI: «Ρυθμίσεις».
 
