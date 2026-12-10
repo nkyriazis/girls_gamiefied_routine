@@ -46,7 +46,11 @@ for (const v of verdicts) {
   } else if (v.verdict === 'say' && v.say) {
     const id = `word-${item.key.replace(/\s+/g, '-')}`;
     const rule = { id, ...wordRule(item.key, v.say), why: `the owner: «${item.key}» said as «${v.say}»`, status: 'pending' };
-    registry.rules = [...registry.rules.filter(r => r.id !== id), rule];
+    // An answer from an earlier round comes back with every page: the rule it made keeps its own status (approved
+    // on a later page), and only a new respelling replaces it (2026-12-10: «ηφαιστειογενή» went back to pending)
+    const had = registry.rules.find(r => r.id === id);
+    if (had && had.match === rule.match && had.say === rule.say) continue;
+    registry.rules =[...registry.rules.filter(r => r.id !== id), rule];
     done.push(`«${item.key}»: say «${v.say}» (new rule ${id}, ${rule.match} → ${rule.say}, to hear next round)`);
   }
 }
