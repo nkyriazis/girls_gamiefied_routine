@@ -23,8 +23,11 @@ function wordRule(key, say) {
   let s = 0; while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
   const pre = a.slice(Math.max(0, p - 3), p).split(' ').pop(), post = a.slice(a.length - s, a.length - s + 2).split(' ')[0];
   const from = a.slice(p, a.length - s), to = say.slice(p, say.length - s);
-  const start = pre.length === p - Math.max(0, p - 3) && p <= 3 ? '\\b' : '';
-  return { match: `(?i)${start}(${esc(pre)})${esc(from)}(?=${esc(post)})`, say: `\\g<1>${to}` };
+  // At a word's edge (the key's start or a space), say so: an empty `pre` or `post` would otherwise match
+  // anywhere, and «γ» said as «γάμμα» took every γ (2026-12-09). «Γ΄» and «γ’» stay out: the mark ends no word.
+  const start = p - pre.length === 0 || a[p - pre.length - 1] === ' ' ? '\\b' : '';
+  const end = post ? `(?=${esc(post)})` : a.length - s === a.length || a[a.length - s] === ' ' ? "(?![\\w΄'’])" : '';
+  return { match: `(?i)${start}(${esc(pre)})${esc(from)}${end}`, say: `\\g<1>${to}` };
 }
 
 const done = [];
@@ -43,7 +46,11 @@ for (const v of verdicts) {
   } else if (v.verdict === 'say' && v.say) {
     const id = `word-${item.key.replace(/\s+/g, '-')}`;
     const rule = { id, ...wordRule(item.key, v.say), why: `the owner: «${item.key}» said as «${v.say}»`, status: 'pending' };
-    registry.rules = [...registry.rules.filter(r => r.id !== id), rule];
+    // An answer from an earlier round comes back with every page: the rule it made keeps its own status (approved
+    // on a later page), and only a new respelling replaces it (2026-12-10: «ηφαιστειογενή» went back to pending)
+    const had = registry.rules.find(r => r.id === id);
+    if (had && had.match === rule.match && had.say === rule.say) continue;
+    registry.rules =[...registry.rules.filter(r => r.id !== id), rule];
     done.push(`«${item.key}»: say «${v.say}» (new rule ${id}, ${rule.match} → ${rule.say}, to hear next round)`);
   }
 }
