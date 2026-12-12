@@ -58,8 +58,11 @@ tools/lessons/video.sh <id> [--read] # → tools/lessons/work/<id>.mp4, the less
 **The exam bank** (#155, `shared/exam.ts`): the make recipe goes on, after the lesson's review, to the exam stages
 (`exam_write`, `exam_review`, `exam_fix`; briefs `exam.md`, `exam-critique.md`): the writer adds `exam` to the source
 (facts of the chapter, each with ways to ask it, right and wrong answers, true and false statements and blanks, and
-sets: events in order, pairs, two bins), the build checks its minimums, a fresh reader reads every wording alone,
-since the app draws them at random. A lesson made before gets it with `exam.sh <id>` (then `build.sh <id>` and import
+sets: events in order, pairs, two bins; the minimum and at most 2 more), the build checks its minimums, a fresh
+reader reads every wording alone, since the app draws them at random. That first reading is a sweep that lists every
+finding; after a fix the reader gets those findings and `exam.diff` (what the fix changed, string by string, written by
+`exam-diff.py` in the exam stages' checks) and checks only those (the harness's `recheck_brief`), so the loop ends
+instead of finding new things each round (`docs/research/lesson-cost.md`). Should-fix still blocks. A lesson made before gets it with `exam.sh <id>` (then `build.sh <id>` and import
 the zip again; the voice is unchanged, the exam has no clips). `show.sh` prints it at the end of lesson.md («Το τεστ»).
 
 ```bash

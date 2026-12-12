@@ -131,6 +131,9 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | A section or sentence cut by the page edge: the section's part is taught, the sentence stays out | brief source «Only the pages asked» |
 | A minimum the pages asked can't meet (3 pieces, the exam bank's facts): never padded; the writer declares itself blocked, the owner decides | check E «at least 3 pieces» (its «→»); pack (`EXAM_MIN`); briefs source, exam, fix; harness (the exam_write prompt) |
 | Every request in the request log, `tools/lessons/work/requests.md` (git-ignored), updated when it is made and signed | skills make-lesson (steps 2, 4), lesson-package «The request log»; tools/lessons/README.md |
+| The exam bank at its minimum, at most 2 more facts and 2 more sets (2026-12-12) | brief exam «How many» |
+| An exam answer that gives itself away by form (the only first word, article, number, plural, digit or year; far the longest), and absolute words in wrong answers and falsehoods: should-fix | briefs exam «Wrong answers», «Statements», exam-critique «What is a fault» |
+| The exam's first reading is a sweep listing every finding; later rounds check only the findings and what the fix changed (`exam.diff`) | brief exam-critique «The first reading», «Rounds after a fix»; harness (`exam_review`'s `recheck_brief`; `exam-diff.py` in the exam checks) |
 
 ## Gone
 
