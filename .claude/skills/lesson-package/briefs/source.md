@@ -157,6 +157,21 @@ A kid with the ADHD switch plays the `adhd` path, the others `plain`. `"for"` on
 - **The book's sentences** stay as printed, brackets and «μ.» included; the speech rules say them. Never respell
   a word to help the voice.
 
+## What the build counts
+
+The limits that only the checks' code (`tools/lessons/test/check.mjs`) states, so you need not read it:
+
+- A piece: 2–4 sentences and at most 75 words (a piece of 2 sentences whose longer one is over 50 words may go over).
+- A true `true-false` shares under 4 of 5 (80%) of its content words (4 letters or more, compared by their first 5)
+  with each sentence of its piece, and under 4 of 5 with that sentence's «Πιο απλά»; one of under 3 content words
+  passes.
+- At most one question with a digit anywhere in it (question, options, items), on each path.
+- No piece after the first opens on a capitalised word of 4 letters or more ending in -αν or -ουν (a verb whose
+  subject ended the piece before), «Όταν» and «Σαν» aside.
+- Each `talk` question is the book's: it shares at least 3 word stems (first 4 letters of words of 4 or more), or 60%
+  of its own, with one of the book's open questions on the pages (a sentence ending «;», or a prompt with the
+  book's question bullet or «Ας συζητήσουμε»). Pages with none: yours are a LOOK.
+
 ## Report back
 
 What you left out and why, the remainder (what of the chapter lies outside the pages asked, by section and page:
