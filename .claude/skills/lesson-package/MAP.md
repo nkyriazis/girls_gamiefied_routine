@@ -62,7 +62,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 |---|---|---|
 | 36 | `id`: <subject>-<grade letter>-<printed pages> (`istoria-g-41-43`; #160), or <chapter> when a whole one was asked, ascii | brief find; check P «the id is the folder's name…» |
 | 37 | grade, subject as the book says, icon, chapter, title short, source | brief source «The file»; pack (schema) |
-| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the pages asked; over the size the idea is split over two pieces, never a main-text sentence left out to fit (the owner, 2026-12-12); over the words only for one book sentence that can't be split, said in the report | check E (7) (a piece of 2 sentences, the longer over 50 words, passes); brief source «Pieces» |
+| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the pages asked; over the size the idea is split over two pieces, never a main-text sentence left out to fit (the owner, 2026-12-12); over the words only for one book sentence that can't be split, said in the report | check E (7) (a piece of one sentence over 75 words passes); brief source «Pieces» |
 | 39 | You may cut a clause that only lists names, or split a long sentence; never add facts | brief source «Pieces»; brief fix; brief critique |
 | 40 | A piece ends on a whole thought, not on a sentence that announces what comes next | brief source «Pieces»; brief critique; check P «no piece ends on a sentence that announces…» (catches «:» only) |
 | 41 | `id` short; `title` 2–5 words | brief source; check P «piece titles of 2-5 words» |

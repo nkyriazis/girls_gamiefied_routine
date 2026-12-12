@@ -309,7 +309,8 @@ Voice that day: fysika-e-48-50 1383 s (12 out-of-memory restarts), kpa-e-49-50 8
 ## Decided (the owner, 2026-12-12)
 
 - 1: the piece-size FAIL stays; the idea is split over two pieces, never a main-text sentence left out to fit; over
-  the words only for one book sentence that can't be split, said in the report (check.mjs, source.md).
+  the words only for one book sentence that can't be split, a piece of its own, said in the report (check.mjs,
+  source.md).
 - 2: the exam's first reading is a full sweep; later rounds get its findings and the diff of `exam` and check only
   those (the harness's `recheck_brief`, `exam-diff.py`); should-fix still blocks. The giveaway forms and absolute
   words are named in exam-critique.md. The form checks of candidate 4 were not built.

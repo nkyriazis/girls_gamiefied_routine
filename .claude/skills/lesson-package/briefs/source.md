@@ -59,8 +59,8 @@ at most, **one idea each** (attention fades on long text). Leave out what teache
 is asked about), not a part of the pages. Over 10 pieces the owner looks at the count.
 
 **Never leave out a main-text sentence to fit a budget.** A piece over the size is split: the idea goes over two
-pieces. Going over the words is allowed only when a single book sentence can't be split (the build passes a piece
-of 2 sentences whose longer one is over 50 words); then say so in your report, naming the piece.
+pieces. Going over the words is allowed only when a single book sentence can't be split: it is then a piece of its
+own (the build passes a piece of one sentence over 75 words); say so in your report, naming the piece.
 
 - **The book's own sentences.** You may cut a clause that only lists names nobody is asked about, or split a long
   sentence. Never add a fact, never reword: help goes beside the text (below).
@@ -161,7 +161,7 @@ A kid with the ADHD switch plays the `adhd` path, the others `plain`. `"for"` on
 
 The limits that only the checks' code (`tools/lessons/test/check.mjs`) states, so you need not read it:
 
-- A piece: 2–4 sentences and at most 75 words (a piece of 2 sentences whose longer one is over 50 words may go over).
+- A piece: 2–4 sentences and at most 75 words; a piece of one sentence over 75 words passes (it can't be split).
 - A true `true-false` shares under 4 of 5 (80%) of its content words (4 letters or more, compared by their first 5)
   with each sentence of its piece, and under 4 of 5 with that sentence's «Πιο απλά»; one of under 3 content words
   passes.

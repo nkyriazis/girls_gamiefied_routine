@@ -52,13 +52,13 @@ how('Split a piece that holds two ideas. If the pages asked hold fewer than 3 pi
 check('10 pieces or fewer (more: is each one idea, and is it all the pages asked?)', lesson.pieces.length <= 10, `${lesson.pieces.length}`, true);
 how('Attention fades on long text: one idea a piece. Too few: split a piece that holds two ideas. Too many: leave out the passage that matters least (never merge into a long piece).');
 // Over the size, the idea is split over two pieces, never a sentence of the main text dropped to fit (the owner,
-// 2026-12-12: three remakes came from a writer dropping one). Only a single book sentence that can't be split may take
-// its piece over the words: a piece of 2 sentences whose longer one is over 50 words can't be split into pieces of 2
-// sentences, so it passes (the writer says so in the report).
-const oneLongSentence = p => p.sentences.length === 2 && Math.max(...p.sentences.map(s => s.split(/\s+/).length)) > 50;
-const long = lesson.pieces.filter(p => (wc(p) > 75 && !oneLongSentence(p)) || p.sentences.length > 4 || p.sentences.length < 2);
+// 2026-12-12: three remakes came from a writer dropping one). Pieces hold whole sentences, so only a piece that is one
+// book sentence over the words can't be split further: it passes whatever its length (the writer says so in the
+// report). A piece of 2 or more sentences meets the limit; one sentence under it still needs a second.
+const oneLongSentence = p => p.sentences.length === 1 && wc(p) > 75;
+const long = lesson.pieces.filter(p => !oneLongSentence(p) && (wc(p) > 75 || p.sentences.length > 4 || p.sentences.length < 2));
 check('pieces of 2-4 sentences, at most ~70 words', !long.length, long.map(p => `${p.id}: ${p.sentences.length} sentences, ${wc(p)} words`).join('; '));
-how("Split the idea over two pieces, at a change of idea, or cut a clause that only lists names nobody is asked about. Never leave out a sentence of the book's main text to fit, and never rewrite one to shorten it. Over the words only when a single book sentence can't be split (a piece of 2 sentences, the longer over 50 words, passes): say so in your report.");
+how("Split the idea over two pieces, at a change of idea, or cut a clause that only lists names nobody is asked about. Never leave out a sentence of the book's main text to fit, and never rewrite one to shorten it. Over the words only when a single book sentence can't be split: make it a piece of its own (one sentence over 75 words passes) and say so in your report.");
 
 // Each path is a lesson of its own (shared/lessons.ts LessonPath): the steps without `for`, and those for it.
 // What differs: the ADHD path moves and thinks first; the plain one has neither.
