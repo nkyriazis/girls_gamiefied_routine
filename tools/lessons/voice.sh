@@ -14,12 +14,22 @@
 # (exit 3, every worker stopped); a worker that dies of anything else stops them all (exit 1).
 # --warm: record ahead while the text may still change (while a reviewer may still change the text):
 # the clips and what was heard are kept, lesson.json is not touched, and the final voice records only what changed.
+# One GPU queue across lessons: a run takes the lock VOICE_LOCK (tools/lessons/work/.gpu.lock) before it writes anything
+# and holds it to the end, so two lessons' recordings never compete for the GPU (make.sh's warm voice, build.sh's
+# final one, voices.sh, lessons made side by side); the next waits, saying so. flock is no strict queue: who waits
+# longest is not always next.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,15p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,20p "$0"; exit 2; }
 pkg=$1; warm=${2:-}; dir=$pkg/..
 need=${VOICE_MIB:-7500}; most=${VOICE_JOBS:-4}; gap=${VOICE_GAP:-40}; patience=${VOICE_PATIENCE:-900}
 free() { ${VOICE_FREE:-nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits} | head -1; }
+lock=${VOICE_LOCK:-tools/lessons/work/.gpu.lock}; mkdir -p "$(dirname "$lock")"
+exec 9>"$lock"
+if ! flock -n 9; then
+  echo "waiting for the GPU queue: another lesson's voice is recording"; w0=$(date +%s); flock 9
+  echo "the GPU is ours after $(( $(date +%s) - w0 )) s"
+fi
 t0=$(date +%s)
 docker build -q -t help-voice tools/help-voice >/dev/null || exit 1
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:24-alpine node tools/lessons/lines.mjs "$pkg" > "$dir/lines.json" || exit 1
@@ -43,7 +53,7 @@ start() {
   docker run --rm --name "voice-$id-$w" --gpus all -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     -v help-voice-cache:/root/.cache -v "$PWD:/repo" -w /repo/tools/help-voice help-voice \
     sh -c "python -u ../lessons/read_aloud.py /repo/$pkg /repo/$dir/lines.json $w; s=\$?; chown -R $(id -u):$(id -g) /repo/$dir out 2>/dev/null; exit \$s" \
-    > "$dir/.voice-worker-$w.log" 2>&1 &
+    > "$dir/.voice-worker-$w.log" 2>&1 9>&- &
   pid[$w]=$!; started=$((started + 1)); last_start=$SECONDS
   [ ${#pid[@]} -le $most_at_once ] || most_at_once=${#pid[@]}
   echo "worker $w started ($1; ${#pid[@]} running)"

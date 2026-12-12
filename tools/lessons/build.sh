@@ -50,6 +50,12 @@ tools/lessons/regions.sh "$id" >/dev/null 2>&1
 
 if [ $voice = 1 ]; then
   echo "== 4/4 the owl's voice"
+  # make.sh records a lesson ahead once its review passes (voice.sh --warm, in the GPU queue): while that is queued or
+  # recording, wait for it, so this records only what it left (what the fixes changed since)
+  if [ -f "$dir/.voice-warm.pid" ] && kill -0 "$(cat "$dir/.voice-warm.pid")" 2>/dev/null; then
+    echo "waiting for this lesson's voice recorded ahead (make.sh): $dir/.voice-warm.log"
+    while kill -0 "$(cat "$dir/.voice-warm.pid")" 2>/dev/null; do sleep 5; done
+  fi
   tools/lessons/voice.sh "$dir/package"
   # The preview, for the video on the dev stack only (video.sh): made whatever the gate says, never imported to the Pi
   tools/lessons/pack.sh "$dir/package" "$dir.preview.zip" >/dev/null

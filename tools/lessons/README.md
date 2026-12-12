@@ -34,16 +34,19 @@ so in its Covers.
 
 How one is made: `make.sh` runs it in one headless session driven by the stage harness (`tools/harness`), whose
 recipe is `recipes/make.json`: the writer writes the source, `build.sh --no-voice` checks it on every stop, a fresh
-reviewer reads it against the book and the pictures, the writer fixes, up to 3 review rounds. The voice, the sign-off
-and the video are the scripts below, run by the main session; the skill (`.claude/skills/lesson-package/SKILL.md`)
+reviewer reads it against the book and the pictures, the writer fixes, up to 3 review rounds. As soon as that review
+passes, `make.sh` starts the voice in the background (`voice.sh --warm`), which runs under the exam stages.
+`make-many.sh` makes several lessons side by side (the default; `JOBS=1` one after another, when the owner says limits
+are near) and then builds their zips with `voices.sh`, recording only what is missing. The sign-off and the video are
+the scripts below, run by the main session; the skill (`.claude/skills/lesson-package/SKILL.md`)
 says the order and holds the guardrails. Every rule has one home: a check here (`test/check.mjs`) when a machine can
 decide it, a brief (`.claude/skills/lesson-package/briefs/`) when it must be judged, a script's behaviour otherwise;
 the skill's `MAP.md` lists them all.
 
 | Stage | Scripts, in order | Agents (one brief each) | The owner |
 |---|---|---|---|
-| make | `make.sh`: `pages.sh` and `figures.sh` side by side, then the harness: `build.sh --no-voice` on every stop (it ends with `show.sh`, `regions.sh`) | the writer (`source.md`), a reviewer (`critique.md`, `pictures.md`) in the same session | reads `work/<id>/lesson.md`; notes: `NOTES=… make.sh` |
-| voice | `voices.sh` (the GPU), `signoff.sh page` | none | hears the words on the page |
+| make | `make-many.sh` (one line per lesson, side by side): `make.sh` each: `pages.sh` and `figures.sh` side by side, then the harness: `build.sh --no-voice` on every stop (it ends with `show.sh`, `regions.sh`); the voice ahead once the review passes | the writer (`source.md`), a reviewer (`critique.md`, `pictures.md`), then the exam's writer and reader (`exam.md`, `exam-critique.md`), in the same session | reads `work/<id>/lesson.md`; notes: `NOTES=… make.sh` |
+| voice | `voices.sh` (run by `make-many.sh`; the GPU queue), `signoff.sh page` if names, terms or numbers wait | none | hears those words on the page |
 | apply | `signoff.sh apply`, `guard.sh snap`, `voices.sh` for what changed, `signoff.sh page` if words still wait, `speech/rounds.mjs` | a respelling: a word or a pattern (`speech.md`) | hears what was respelled |
 | review | `video.sh` | none | watches; imports the zip |
 
@@ -100,6 +103,13 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
   IoU ≥ 0.9 (the rest were cut tighter on purpose, or a collage with wide gaps), and 8 of the 9 names printed on the
   maps that questions used were found, each inside its region, none misplaced. Tesseract found 3, EasyOCR has no
   Greek. About a minute a chapter; its image (lesson-figures, 2.8 GB) holds the OCR models, so a run needs no network.
+- `make-many.sh <file>`: several lessons at once. Each line is one `make.sh` call as typed (`ASKED="…" <id> <pdf>
+  <from> <to> <firstPrinted> "<chapter>"`, settings first; one line per id). The runs share nothing but the GPU queue
+  and the rounds log: each has its own `work/<id>/` and harness run folder (settings, state, lock), so they can't
+  step on each other (checked 2026-12-12: make.sh, the harness, build.sh, pages.sh, figures.sh). `JOBS=n` caps how
+  many run at once. When all have ended, `voices.sh` builds those that ended done or stuck at `exam_review` (packed
+  anyway; their open findings are printed for the owner), then it prints each lesson's harness line, voice line and
+  open findings. Logs: `work/<id>/.make.log`, `.voice.log`, `.voice-warm.log`.
 - `make.sh`: a lesson from the pages asked (`<id> <pdf> <from> <to> <firstPrinted> ["the chapter they are in"]`,
   `from`/`to` the PDF pages of the printed pages asked; `NOTES="…"` to change one; `ASKED="Ιστορία σελίδες 41–43"`,
   always set, is given to the writer and written into the source's `asked`, what the owner asked for, which every
@@ -142,9 +152,12 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
   others. A failed run keeps what it recorded and heard. `--warm` records ahead while the text may still change.
   `speech/merge.py` puts the workers' parts together.
 - `video.sh`: its canary is the first step played within 2 minutes, else it stops there with the log (exit 4).
-- `voices.sh`: `build.sh` for several lessons, as many at once as the GPU has free memory for (it is shared; a job
-  takes ~5.5 GB; `nvidia-smi` decides, never a fixed count). A job that dies of «CUDA out of memory» is queued again,
-  3 times; that is never reported as the lesson's failure. One line per lesson: signed, waits, canary, failed or nogpu.
+- `voices.sh`: `build.sh` for several lessons, all started at once; their recordings take turns in the GPU queue. A
+  job that dies of «CUDA out of memory» (voice.sh found no room) is queued again, 3 times; that is never reported as
+  the lesson's failure. One line per lesson: signed, waits, canary, failed or nogpu.
+- **The GPU queue**: `voice.sh` takes a lock (`work/.gpu.lock`) before it writes anything and holds it to its end, so
+  one lesson records at a time, whoever started it (make.sh's voice ahead, `build.sh`, `voices.sh`); the others wait,
+  saying so. `build.sh` also waits for its lesson's voice ahead (`work/<id>/.voice-warm.pid`) before its own.
 - `signoff.sh`: `page` makes the sign-off page in `work/.signoff/`; `apply <verdicts.json>` puts the owner's answers
   in the registry and says which lessons are signed (zipped) and which wait.
 - `stage.sh`: a stage's duration into `work/rounds.jsonl` as step `stage:<name>`, beside the voice and sign-off

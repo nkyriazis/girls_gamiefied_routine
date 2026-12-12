@@ -9,10 +9,14 @@
 # NOTES="<the owner's notes, verbatim>" changes a lesson already made instead of writing it anew.
 # ASKED (always: what the owner asked for, «<Subject> σελίδες a–b», «<Subject> σελίδα a» or «<Subject> κεφάλαιο N»)
 # is given to the writer and written into the source as `asked`, the lesson's first line on every card.
+# The voice starts as soon as the lesson's review passes (the exam stages change only `exam`, which has no clips): a
+# recording ahead (voice.sh --warm, in the background, log work/<id>/.voice-warm.log) through the one GPU queue, so it
+# runs under the exam stages and outlives this script; build.sh <id> then records only what is missing. VOICE=0: none.
+# Several lessons at once: make-many.sh.
 # Exit: 0 done, 2 stuck, 3 blocked (the writer said why), 1 harness error. The run's files: tools/harness/runs/<id>-*/.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -ge 5 ] || { sed -n 2,12p "$0"; exit 2; }
+[ $# -ge 5 ] || { sed -n 2,16p "$0"; exit 2; }
 id=$1 pdf=$2 from=$3 to=$4 first=$5 chapter=${6:-}
 dir=tools/lessons/work/$id
 t0=$(date +%s)
@@ -40,8 +44,26 @@ json.loads(s)
 open(out, 'w').write(s)
 EOF
 python3 tools/harness/harness.py check-recipe "$run/recipe.json" >/dev/null || { python3 tools/harness/harness.py check-recipe "$run/recipe.json"; exit 1; }
+# The voice, recorded ahead once the review has passed: the run's state reaches the exam stages (or done)
+reviewed() { python3 -c 'import json, sys
+try: s = json.load(open(sys.argv[1]))
+except (OSError, ValueError): s = {}
+st = s.get("state") or ""
+print("go" if st.startswith("exam_") or st == "done" else "end" if s.get("status") in ("done", "stuck", "blocked", "error") else "wait")' "$run/h/state.json"; }
+voice_ahead() {
+  while :; do
+    case $(reviewed) in go) break ;; end) return ;; esac
+    sleep 10
+  done
+  setsid nohup tools/lessons/voice.sh "$dir/package" --warm > "$dir/.voice-warm.log" 2>&1 < /dev/null &
+  echo $! > "$dir/.voice-warm.pid"
+  echo "voice: the lesson is reviewed; recording it ahead in the GPU queue ($dir/.voice-warm.log)"
+}
+watch=
+if [ "${VOICE:-1}" != 0 ]; then voice_ahead & watch=$!; fi
 python3 tools/harness/harness.py run "$run/recipe.json" --model "${MODEL:-opus}" --run-dir "$run/h"
 code=$?
+[ -z "$watch" ] || wait "$watch"
 # What the school asked (GLOSSARY.md: Asked, #157), the lesson's first line where listed: written by this script, not
 # the writer, so it is the owner's words whatever the run did
 if [ -n "${ASKED:-}" ] && [ -f "$dir/lesson.src.json" ]; then

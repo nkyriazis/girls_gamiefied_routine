@@ -125,7 +125,9 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | An agent changes its lesson's source and nothing else | script `guard.sh`; harness (`allow_write`) |
 | A check can't be loosened to pass a lesson | `test/regress.mjs` (run by guard.sh) |
 | The owner's corrections are kept, pending until promoted | `corrections.md`; skill (`NOTES=` run) |
-| Voice jobs sized by free GPU memory; out of memory is tried again | script `voices.sh` |
+| Voice workers sized by free GPU memory; out of memory is tried again | script `voice.sh`, `voices.sh` |
+| One GPU queue: one lesson records at a time; the voice starts when the lesson's review passes, under the exam stages; the final build records only what is missing | script `voice.sh` (its lock), `make.sh` (the voice ahead), `build.sh` (waits for it) |
+| Lessons made side by side by default, one after another only when the owner says limits are near; a run stuck at exam_review packed, its open findings reported | script `make-many.sh`; skill make-lesson (steps 3, 4) |
 | Each stage's time in the rounds log | script `stage.sh` (step `stage:<name>`) |
 | A lesson covers the pages asked, no more; what of the chapter lies outside is the remainder (GLOSSARY.md), in `leftOut` with `remainder: true`, no gap (#160) | skills make-lesson (step 1), lesson-package (intro); briefs find, source «Only the pages asked», critique, exam, exam-critique; harness (the write and review prompts); check E «every section on the pages has a piece…» (a remainder never excuses a section on the pages), the remainder said as a PASS line, not a LOOK; `show.mjs` lists it |
 | A section or sentence cut by the page edge: the section's part is taught, the sentence stays out | brief source «Only the pages asked» |
