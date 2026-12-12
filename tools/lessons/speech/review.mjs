@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { gateMode, hardWords, sentenceAround, whyAsked } from './asks.mjs';
+import { gateMode, lessonWords, sentenceAround, whyAsked } from './asks.mjs';
 
 const [out, itemsOut, ...given] = process.argv.slice(2);
 const mode = gateMode();
@@ -26,7 +26,7 @@ for (const dir of dirs) {
   const speech = JSON.parse(fs.readFileSync(path.join(dir, 'speech.json'), 'utf8'));
   const lesson = JSON.parse(fs.readFileSync(path.join(dir, 'package', 'lesson.json'), 'utf8'));
   const live = new Set(Object.values(lesson.audio ?? {}));
-  const hard = hardWords(lesson);
+  const words = lessonWords(lesson);
   voices.add(speech.voice);
   const ok = new Set(registry.cases.filter(c => c.voice === speech.voice).map(c => c.key));
   for (const [clip, c] of Object.entries(speech.clips)) {
@@ -37,7 +37,7 @@ for (const dir of dirs) {
       const r = rules[u.rule];
       if (r && !(r.status === 'approved' && r.voice === speech.voice)) r.examples.push(ex(u.snip, { shown: u.shown, said: u.said, heard: u.heard, at: u.at }));
     }
-    for (const o of c.odd) if (!ok.has(o.key) && (mode === 'all' || whyAsked(o, c, hard))) (cases[o.key] ??= []).push(ex(o.snip, { said: o.said, heard: o.heard, at: o.at }));
+    for (const o of c.odd) if (!ok.has(o.key) && (mode === 'all' || whyAsked(o, c, words))) (cases[o.key] ??= []).push(ex(o.snip, { said: o.said, heard: o.heard, at: o.at }));
   }
 }
 if (voices.size > 1) { console.error(`lessons recorded in ${voices.size} voices: record them again first`); process.exit(1); }

@@ -5,7 +5,7 @@
 //   node tools/lessons/speech/gate.mjs tools/lessons/work/<id>
 import fs from 'node:fs';
 import path from 'node:path';
-import { gateMode, hardWords, whyAsked } from './asks.mjs';
+import { gateMode, lessonWords, whyAsked } from './asks.mjs';
 
 let mode;
 try { mode = gateMode(); } catch (e) { console.error(e.message); process.exit(1); }
@@ -16,7 +16,7 @@ const speechFile = path.join(dir, 'speech.json');
 const speech = fs.existsSync(speechFile) ? JSON.parse(fs.readFileSync(speechFile, 'utf8')) : { clips: {} };
 const rule = Object.fromEntries(registry.rules.map(r => [r.id, r]));
 const ok = new Set(registry.cases.filter(c => c.voice === speech.voice).map(c => c.key));
-const hard = hardWords(lesson);
+const words = lessonWords(lesson);
 
 const waits = [];
 const unheard = new Set();
@@ -29,7 +29,7 @@ for (const [text, clip] of Object.entries(lesson.audio ?? {})) {
   }
   for (const o of c.odd) {
     if (ok.has(o.key)) continue;
-    const why = mode === 'all' ? 'all' : whyAsked(o, c, hard);
+    const why = mode === 'all' ? 'all' : whyAsked(o, c, words);
     if (why) waits.push(`«${o.said}» heard «${o.heard}» (${why}) in «${text.slice(0, 50)}»`);
     else unheard.add(o.key);
   }

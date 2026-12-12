@@ -11,9 +11,14 @@ The owner, 2026-12-12: «skip speech proofing and limit only to the most unusual
 OK there» (94 of 110 cards had been «sounds right»; `docs/research/lesson-cost.md`, «The speech sign-off»). So the
 gate and the sign-off page ask only about (`asks.mjs`, one rule for both):
 
-- **names and terms**: a word Whisper heard otherwise that starts with a capital letter and doesn't start a
-  sentence (Ταΰγετος, Αβάρους), or that is one of the lesson's hard words (`glossary` terms: νομάδες, λεηλάτησαν);
-- **numbers, dates and ordinals**: any digit («1821», «11ο»);
+- **names and terms**: a word Whisper heard otherwise that is capitalised and that the lesson never writes in lower
+  case, wherever it stands, a sentence's start too (Ταΰγετος, Αβάρους; a capitalised «Τα» or «Βουνά» at a sentence's
+  start is not asked when the lesson has «τα», «βουνά»), or one of the lesson's hard words (`glossary` terms:
+  νομάδες, λεηλάτησαν);
+- **numbers, dates and ordinals**: any digit («1821», «11ο»), and the number words: cardinals from «δύο» up
+  («ένα», «μία», «ένας» are the articles too), the hundreds and thousands, and the ordinals («δεύτερος»,
+  «ενδέκατο», «εικοστή»; «έκτος» is left out, as it folds to «εκτός»). `speech/asks.test.mjs` holds the rules
+  (`docker run --rm -v "$PWD":/w -w /w node:24-alpine node --test tools/lessons/speech/asks.test.mjs`);
 - **rules**: every rule a lesson uses that is new or pending, or signed off for another voice.
 
 Every other word Whisper heard otherwise passes unheard (the gate counts them). `SPEECH_GATE=all` asks about every
