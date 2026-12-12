@@ -93,7 +93,9 @@ while :; do
   # The cap comes back up as clips get recorded without running out
   [ $cap -lt $most ] && [ $(( $(recorded) - done_at_oom )) -ge 8 ] && { cap=$((cap + 1)); done_at_oom=$(recorded); echo "8 clips without running out: at most $cap at once"; }
   # Grow while there is room and work for one more
-  if [ "$n_left" -gt 2 ] && [ ${#pid[@]} -lt $cap ] && [ $((SECONDS - last_start)) -ge $gap ] && [ $((SECONDS - last_oom)) -ge 60 ]; then
+  # (or the last 1-2 clips, with no worker left to claim them: a clip given back after a worker ran out of memory
+  # waited here for nothing, then read as "out of memory" after 900 s, 2026-12-12)
+  if { [ "$n_left" -gt 2 ] || { [ "$n_left" -gt 0 ] && [ ${#pid[@]} -eq 0 ]; }; } && [ ${#pid[@]} -lt $cap ] && [ $((SECONDS - last_start)) -ge $gap ] && [ $((SECONDS - last_oom)) -ge 60 ]; then
     f=$(free); if [ "$f" -ge "$need" ] || { [ ${#pid[@]} -eq 0 ] && [ "$f" -ge 4000 ]; }; then start "$f MiB free"; idle=0; fi
   fi
   if [ ${#pid[@]} -eq 0 ]; then

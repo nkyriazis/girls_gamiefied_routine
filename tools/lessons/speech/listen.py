@@ -103,7 +103,8 @@ def cut(mp3, heard, j, out):
     else:
         a = heard[j0 - 1]['start'] if j0 > 0 else 0
         b = heard[j0]['end'] if j0 < len(heard) else (heard[-1]['end'] if heard else 2)
-    a, b = max(0, a - 0.15), b + 0.2
+    # Whisper's word times often start late: a wide margin, or the snippet cuts the first syllable (the owner, 2026-12-12)
+    a, b = max(0, a - 0.4), b + 0.4
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', mp3, '-ss', f'{a:.2f}', '-to', f'{b:.2f}', '-c:a', 'libmp3lame',
                     '-b:a', '32k', '-ac', '1', out], check=True)
 
