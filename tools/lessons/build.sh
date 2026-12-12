@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Build a lesson package from its source, in one go: tools/lessons/work/<id>/lesson.src.json → tools/lessons/work/<id>.zip.
 # Cuts the pictures and the book's pages from the PDF, writes package/lesson.json, checks it as the Pi will, records
-# the owl's voice for every new or changed line (GPU; --no-voice skips it), refuses words the owner hasn't heard, and zips
+# the owl's voice for every new or changed line (GPU; --no-voice skips it), refuses names, terms and numbers the owner
+# hasn't heard (tools/lessons/speech/README.md; SPEECH_GATE=all: every word), and zips
 # (--no-voice: no zip). Every passing build also writes lesson.md and draws the spot regions. Stops at the first problem.
 #   tools/lessons/build.sh istoria-e-14 [--no-voice]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,5p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,7p "$0"; exit 2; }
 id=${1%/}; id=${id##*/}; dir=tools/lessons/work/$id; voice=1
 [ "${2:-}" = --no-voice ] && voice=0
 [ -f "$dir/lesson.src.json" ] || { echo "No $dir/lesson.src.json" >&2; exit 1; }
-node() { docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:24-alpine node "$@"; }
+# SPEECH_GATE reaches the speech gate (gate.mjs) inside the container; unset, it stays unset
+node() { docker run --rm -u "$(id -u):$(id -g)" -e SPEECH_GATE -v "$PWD":/w -w /w node:24-alpine node "$@"; }
 
 echo "== 1/4 lesson.json and what to cut"
 node tools/lessons/compile.mjs "$dir" > "$dir/jobs.txt"
@@ -51,7 +53,7 @@ if [ $voice = 1 ]; then
   tools/lessons/voice.sh "$dir/package"
   # The preview, for the video on the dev stack only (video.sh): made whatever the gate says, never imported to the Pi
   tools/lessons/pack.sh "$dir/package" "$dir.preview.zip" >/dev/null
-  # Every word the owl says was heard by the owner, once (tools/lessons/speech/README.md)
+  # Every name, term and number the owl says was heard by the owner, once (tools/lessons/speech/README.md)
   node tools/lessons/speech/gate.mjs "$dir" || exit 1
   tools/lessons/pack.sh "$dir/package" "$dir.zip"
 else

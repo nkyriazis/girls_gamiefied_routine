@@ -148,4 +148,5 @@ with the same id replaces the lesson; a kid's place in it starts over only if it
   lines (`node tools/lessons/speech/rounds.mjs` shows the rounds).
 - `speech/`: what the owl says for what the screen shows (`rules.json`: patterns, signed off by the owner for this
   voice), every clip listened to word by word, the sign-off page, and the gate at the end of `build.sh` that
-  refuses a word the owner hasn't heard. See its README.
+  refuses a name, term or number the owner hasn't heard (other words Whisper heard otherwise pass unheard since
+  2026-12-12; `SPEECH_GATE=all` asks about every word). See its README.

@@ -7,5 +7,5 @@ cd "$(dirname "$0")/../../.."
 [ $# -ge 1 ] || { sed -n 2,4p "$0"; exit 2; }
 out=$(realpath "$1"); shift; mkdir -p "$out"
 dirs=(); for id in "$@"; do dirs+=("/w/tools/lessons/work/$id"); done
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -v "$out":/out -w /w node:24-alpine \
+docker run --rm -u "$(id -u):$(id -g)" -e SPEECH_GATE -v "$PWD":/w -v "$out":/out -w /w node:24-alpine \
   node tools/lessons/speech/review.mjs /out/review.html /out/items.json "${dirs[@]}"

@@ -1,13 +1,16 @@
 // What waits for the owner's ear, from every lesson listened to (work/<id>/speech.json), as one page to sign off
 // on a phone (tools/lessons/speech/README.md): each speech rule a lesson uses and that isn't signed off for this
-// voice, with a few of its uses; each word heard otherwise that no signed-off case covers, with where it comes.
-// Short snippets and the sentence go in the page as data, so it needs nothing beside it.
+// voice, with a few of its uses; each name, term or number heard otherwise that no signed-off case covers, with where
+// it comes (asks.mjs: the words the gate waits for; SPEECH_GATE=all, every word). Short snippets and the sentence that
+// holds the word, nothing more, go in the page as data, so it needs nothing beside it.
 //   node tools/lessons/speech/review.mjs <out.html> <items.json> [work dir…]   (default: every lesson in work/)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { gateMode, hardWords, sentenceAround, whyAsked } from './asks.mjs';
 
 const [out, itemsOut, ...given] = process.argv.slice(2);
+const mode = gateMode();
 const here = path.dirname(new URL(import.meta.url).pathname);
 const work = path.join(here, '..', 'work');
 const dirs = given.length ? given : fs.readdirSync(work).map(d => path.join(work, d))
@@ -15,15 +18,6 @@ const dirs = given.length ? given : fs.readdirSync(work).map(d => path.join(work
 const registry = JSON.parse(fs.readFileSync(path.join(here, 'rules.json'), 'utf8'));
 const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 const uri = f => `data:audio/mpeg;base64,${fs.readFileSync(f).toString('base64')}`;
-// The few words around the spot, the spot marked: [before, the words, after], cut at word edges
-function around(text, at) {
-  if (!at) return ['', text, ''];
-  const [a, b] = at, W = 32;
-  const pre = a > W ? '…' + text.slice(a - W).slice(0, W).replace(/^\S*\s/, '') : text.slice(0, a);
-  const post = text.length - b > W ? text.slice(b, b + W).replace(/\s\S*$/, '') + '…' : text.slice(b);
-  return [pre, text.slice(a, b), post];
-}
-
 const rules = Object.fromEntries(registry.rules.map(r => [r.id, { ...r, examples: [] }]));
 const cases = {};
 const voices = new Set();
@@ -32,17 +26,18 @@ for (const dir of dirs) {
   const speech = JSON.parse(fs.readFileSync(path.join(dir, 'speech.json'), 'utf8'));
   const lesson = JSON.parse(fs.readFileSync(path.join(dir, 'package', 'lesson.json'), 'utf8'));
   const live = new Set(Object.values(lesson.audio ?? {}));
+  const hard = hardWords(lesson);
   voices.add(speech.voice);
   const ok = new Set(registry.cases.filter(c => c.voice === speech.voice).map(c => c.key));
   for (const [clip, c] of Object.entries(speech.clips)) {
     if (!live.has(clip)) continue;
     const full = path.join(dir, 'package', clip);
-    const ex = (snip, o) => ({ lesson: id, ...o, context: around(c.spoken, o.at), snip: path.join(dir, 'speech', snip), size: fs.statSync(full).size });
+    const ex = (snip, o) => ({ lesson: id, ...o, context: sentenceAround(c.spoken, o.at), snip: path.join(dir, 'speech', snip), size: fs.statSync(full).size });
     for (const u of c.uses) {
       const r = rules[u.rule];
-      if (r && !(r.status === 'approved' && r.voice === speech.voice)) r.examples.push(ex(u.snip, { shown: u.shown, said: u.said, heard: u.heard }));
+      if (r && !(r.status === 'approved' && r.voice === speech.voice)) r.examples.push(ex(u.snip, { shown: u.shown, said: u.said, heard: u.heard, at: u.at }));
     }
-    for (const o of c.odd) if (!ok.has(o.key)) (cases[o.key] ??= []).push(ex(o.snip, { said: o.said, heard: o.heard }));
+    for (const o of c.odd) if (!ok.has(o.key) && (mode === 'all' || whyAsked(o, c, hard))) (cases[o.key] ??= []).push(ex(o.snip, { said: o.said, heard: o.heard, at: o.at }));
   }
 }
 if (voices.size > 1) { console.error(`lessons recorded in ${voices.size} voices: record them again first`); process.exit(1); }
