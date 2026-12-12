@@ -50,19 +50,25 @@ try: s = json.load(open(sys.argv[1]))
 except (OSError, ValueError): s = {}
 st = s.get("state") or ""
 print("go" if st.startswith("exam_") or st == "done" else "end" if s.get("status") in ("done", "stuck", "blocked", "error") else "wait")' "$run/h/state.json"; }
+# Watches the harness (pid $1): stops when it has ended, whatever state.json says (a harness that crashed writes no
+# final status, and waiting for one would hang make.sh and make-many.sh)
 voice_ahead() {
+  local at
   while :; do
-    case $(reviewed) in go) break ;; end) return ;; esac
+    at=$(reviewed)
+    [ "$at" = go ] && break
+    [ "$at" = end ] && return
+    kill -0 "$1" 2>/dev/null || { [ "$(reviewed)" = go ] && break; return; }
     sleep 10
   done
   setsid nohup tools/lessons/voice.sh "$dir/package" --warm > "$dir/.voice-warm.log" 2>&1 < /dev/null &
   echo $! > "$dir/.voice-warm.pid"
   echo "voice: the lesson is reviewed; recording it ahead in the GPU queue ($dir/.voice-warm.log)"
 }
+python3 tools/harness/harness.py run "$run/recipe.json" --model "${MODEL:-opus}" --run-dir "$run/h" & harness=$!
 watch=
-if [ "${VOICE:-1}" != 0 ]; then voice_ahead & watch=$!; fi
-python3 tools/harness/harness.py run "$run/recipe.json" --model "${MODEL:-opus}" --run-dir "$run/h"
-code=$?
+if [ "${VOICE:-1}" != 0 ]; then voice_ahead "$harness" & watch=$!; fi
+wait "$harness"; code=$?
 [ -z "$watch" ] || wait "$watch"
 # What the school asked (GLOSSARY.md: Asked, #157), the lesson's first line where listed: written by this script, not
 # the writer, so it is the owner's words whatever the run did
