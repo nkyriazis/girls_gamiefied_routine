@@ -58,6 +58,10 @@ As many pieces as the pages asked need to cover every section on them, and no mo
 at most, **one idea each** (attention fades on long text). Leave out what teaches nothing (a list of names nobody
 is asked about), not a part of the pages. Over 10 pieces the owner looks at the count.
 
+**Never leave out a main-text sentence to fit a budget.** A piece over the size is split: the idea goes over two
+pieces. Going over the words is allowed only when a single book sentence can't be split (the build passes a piece
+of 2 sentences whose longer one is over 50 words); then say so in your report, naming the piece.
+
 - **The book's own sentences.** You may cut a clause that only lists names nobody is asked about, or split a long
   sentence. Never add a fact, never reword: help goes beside the text (below).
 - End on a whole thought. A sentence that announces what the book says next («Θερμόμετρα δε χρησιμοποιούμε όμως

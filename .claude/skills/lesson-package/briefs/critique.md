@@ -11,7 +11,8 @@ you are given. The machine has already checked counts and shape; you check what 
 **True to the book**
 - The lesson covers the pages asked, not the chapter (#160): what lies outside them is its remainder (`leftOut`
   with `remainder: true`), never a finding. A section on the pages with no piece and no word in `leftOut` is one;
-  so is a sentence taken from a page not asked.
+  so is a sentence taken from a page not asked, and a main-text sentence left out of a section that has pieces
+  only to keep a piece short (should-fix: the idea is split over two pieces instead).
 - Every answer marked right is what the page says. Every `evidence` sentence really holds the answer.
 - A wrong option is not also true by the chapter.
 - An «Πιο απλά» says the same facts as its sentence: nothing added, nothing a question asks about left out.
