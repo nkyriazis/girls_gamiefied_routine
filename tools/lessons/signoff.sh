@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ $# -ge 1 ] || { sed -n 2,11p "$0"; exit 2; }
 what=$1; shift; work=tools/lessons/work; out=$work/.signoff
-node() { docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w node:24-alpine node "$@"; }
+node() { docker run --rm -u "$(id -u):$(id -g)" -e SPEECH_GATE -v "$PWD":/w -w /w node:24-alpine node "$@"; }
 listened() { [ $# -gt 0 ] && printf '%s\n' "$@" || (cd $work && find . -mindepth 2 -maxdepth 2 -name speech.json | cut -d/ -f2 | grep -v '^run[0-9]' | sort); }
 case $what in
   page)

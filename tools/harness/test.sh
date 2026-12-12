@@ -51,6 +51,36 @@ EOF
   [ $rc = 0 ] && [ -z "$out" ] && grep -q "injected fault" "$d/hook-errors" && pass "offline: hook raising -> allowed, error recorded" \
     || fail "offline: crash (rc=$rc out=$out)"
 
+  # A work stage tells the agent it has no subagents (the session has Agent for the reviews only)
+  python3 -c "import time;open('$d/heartbeat','w').write(str(time.time()))"
+  out=$(stop_in "$sid" | HARNESS_STATE=$d/state.json $PY hook Stop)
+  echo "$out" | grep -q 'No subagents in this stage' && pass "offline: a work stage says it has no subagents" \
+    || fail "offline: no-subagent note (out=$out)"
+
+  # recheck_brief: the first review gets the brief; after a fix round, the recheck with the last round's findings
+  local r=$OUT/recheck sid2=44444444-4444-4444-4444-444444444444
+  mkdir -p "$r/work"; echo '{"blocking": ["line 2: see is misspelt"], "notes": []}' > "$r/work/verdict.json"
+  python3 - "$r" "$sid2" "$H/recipes/test/recheck.json" "$$" <<'EOF'
+import json, sys, time
+d, sid, rec, pid = sys.argv[1:]
+json.dump({'session_id': sid, 'recipe': rec, 'state': 'review', 'status': 'running', 'driver_pid': int(pid), 'attempts': {},
+           'rounds': {}, 'malformed': {}}, open(d + '/state.json', 'w'))
+open(d + '/heartbeat', 'w').write(str(time.time()))
+EOF
+  agent_in() { printf '{"session_id":"%s","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"go","description":"r"}}' "$1"; }
+  out=$(agent_in "$sid2" | HARNESS_STATE=$r/state.json $PY hook PreToolUse)
+  echo "$out" | grep -q 'FIRST-READ' && ! echo "$out" | grep -q RECHECK && pass "offline: the first review gets its brief" \
+    || fail "offline: first review brief (out=$out)"
+  stop_in "$sid2" | HARNESS_STATE=$r/state.json $PY hook Stop >/dev/null     # the verdict blocks: on to fix
+  # the fix passed (as its check would): back to the review
+  python3 -c "import json; f='$r/state.json'; s=json.load(open(f)); s['state']='review'; json.dump(s, open(f, 'w'))"
+  out=$(agent_in "$sid2" | HARNESS_STATE=$r/state.json $PY hook PreToolUse)
+  echo "$out" | grep -q 'RECHECK' && echo "$out" | grep -q 'line 2: see is misspelt' && ! echo "$out" | grep -q FIRST-READ \
+    && pass "offline: after a fix round, the recheck brief with the last round's findings" || fail "offline: recheck brief (out=$out)"
+  python3 -c "import json; r=json.load(open('$H/recipes/test/recheck.json')); r['states']['review']['recheck_brief']='no placeholder'; json.dump(r, open('$r/bad-recheck.json', 'w'))"
+  $PY check-recipe "$r/bad-recheck.json" >/dev/null && fail "offline: a recheck_brief without {findings} accepted" \
+    || pass "offline: a recheck_brief without {findings} refused"
+
   printf '{"start":"x","states":{"x":{"instruction":"i","next":"nowhere"}},"limits":{"max_consecutive_blocks":9}}' > "$d/bad.json"
   $PY check-recipe "$d/bad.json" >/dev/null && fail "offline: bad recipe accepted" || pass "offline: bad recipe refused"
 
@@ -94,6 +124,7 @@ case_blocked()     { run_case blocked test/blocked.json 3 "'missing' in st['reas
 case_malformed()   { run_case malformed test/malformed.json 2 "'malformed 2 times' in st['reason']"; }
 case_silent()      { run_case silent test/silent.json 2 "'missing 2 times' in st['reason']"; }
 case_idle()        { run_case idle test/idle.json 2 "'without doing anything' in st['reason']"; }
+case_recheck()     { run_case recheck test/recheck.json 0 "st['rounds']['review']==1 and [e.get('recheck') for e in ev if e['event']=='reviewer_briefed']==[False, True]"; }
 case_review_fail() { run_case review_fail test/review_fail.json 2 "'still blocking after 2' in st['reason']"; }
 
 wait_running() {  # <run dir>: until the run's agent has made a tool call
@@ -175,7 +206,7 @@ case_concurrent() {
   else fail "concurrent: see $log"; fi
 }
 
-LIVE=(toy reviewer_escape turns always_fail crash_stop exit2_stop crash_pre hang_stop hanghard_stop escape blocked malformed silent idle review_fail kill driver_kill stale concurrent)
+LIVE=(toy recheck reviewer_escape turns always_fail crash_stop exit2_stop crash_pre hang_stop hanghard_stop escape blocked malformed silent idle review_fail kill driver_kill stale concurrent)
 if [ "${1:-}" = --offline ]; then offline
 else
   offline

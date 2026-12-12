@@ -26,10 +26,11 @@ when they get most first tries right).
   not a detail of its wording.
 - **Right wordings**: each true by the book, short, different words (not the same words reordered).
 - **Wrong answers**: what a child who half read it would give (a name, place or date from elsewhere in the chapter,
-  the opposite cause, a near miss). Never also true by the chapter, never silly, never giving itself away by length,
-  form or grammar.
+  the opposite cause, a near miss). Never also true by the chapter, never silly. The right wordings must not stand
+  out by form among them: not the only ones with a given first word («Με…»), an article (or none), the singular or
+  the plural, a number, a digit or a year, and not far longer. No «Μόνο», «Ποτέ», «Καθόλου» in a wrong answer.
 - **Statements** (true and false): a false one changes one thing a child could mix up (who, where, the cause); never a
-  negation trick («δεν») or a trap of wording.
+  negation trick («δεν»), a trap of wording, or an absolute word («Μόνο», «Ποτέ», «Καθόλου», «Πάντα»).
 - **Blanks**: your sentence with the key word's gap, the word in the case the gap needs, and decoys of the same kind
   and case that don't fit by the book.
 - **Sets**: the book must give the order of an order set; each pair's side fits only its partner; each card fits only
@@ -40,8 +41,11 @@ when they get most first tries right).
 The same to every child: no «έτοιμη/έτοιμος», no «ποια/ποιος» addressed to her, no gendered adjective about her.
 Singular, short, the book's words, plain Greek. No abbreviations, no brackets.
 
-**Too few facts.** The bank's minimum of facts follows the lesson's book pages (`examFactsNeeded`: 6 a page, at
-least 15, at most 25). If the pages still don't hold that many good facts, never
+**How many.** Write the minimum the build asks and at most 2 more: `examFactsNeeded` facts (6 a page, at least 15,
+at most 25) plus at most 2, and `EXAM_MIN.sets` sets plus at most 2. Every string is written, read and reviewed: a
+bigger bank costs more and isn't better (banks of 22-26 facts where 15-18 were needed, 2026-12).
+
+**Too few facts.** If the pages don't hold the minimum of good facts, never
 reach it with trivia, a fact twice in other words, or a fact from a page not asked: take `exam` out of the source
 again (the lesson builds as it was), write in your report how many facts the pages hold and which minimum they
 miss, and declare yourself blocked. The owner decides.

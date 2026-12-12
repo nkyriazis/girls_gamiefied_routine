@@ -72,7 +72,7 @@
       "checks": [
         {
           "name": "build",
-          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; [ $c != 0 ] || python3 {repo}/tools/lessons/exam-diff.py snap {repo}/tools/lessons/work/{{id}}/lesson.src.json {work}/exam.read.json; exit $c",
           "timeout_s": 240
         }
       ],
@@ -82,16 +82,17 @@
     "exam_review": {
       "type": "review",
       "instruction": "The exam bank builds. Have it read by a fresh, independent reader now (the Agent tool; the harness gives it its brief).",
-      "brief": "You are the exam bank's independent second reader. Someone else wrote `exam` in tools/lessons/work/{{id}}/lesson.src.json; you change nothing.\nRead .claude/skills/lesson-package/briefs/exam-critique.md first (all of it). Then read tools/lessons/work/{{id}}/lesson.md (the bank is at its end, «Το τεστ») and the pages tools/lessons/work/{{id}}/page-N.png where the text doesn't settle it.\nA finding is blocking when the brief grades it blocking or should-fix. Each blocking finding: the fact or set id, what, and the fix. Nits go in notes. Don't invent findings: none is a fine answer.",
+      "brief": "You are the exam bank's independent second reader. Someone else wrote `exam` in tools/lessons/work/{{id}}/lesson.src.json; you change nothing.\nRead .claude/skills/lesson-package/briefs/exam-critique.md first (all of it). Then read tools/lessons/work/{{id}}/lesson.md (the bank is at its end, «Το τεστ») and the pages tools/lessons/work/{{id}}/page-N.png where the text doesn't settle it.\nThis is the bank's one full reading (the brief's «The first reading»): go fact by fact and set by set through every string, and list every finding you see, not a sample. Later rounds check only the fixes and what they changed, so a fault you leave out now stays.\nA finding is blocking when the brief grades it blocking or should-fix. Each blocking finding: the fact or set id, the string, what, and the fix. Nits go in notes. Don't invent findings: none is a fine answer.",
       "verdict": "{work}/exam-verdict.json",
       "fix_state": "exam_fix",
       "max_rounds": 3,
       "malformed_retries": 1,
-      "next": "done"
+      "next": "done",
+      "recheck_brief": "You recheck the exam bank's fixes. Someone else wrote `exam` in tools/lessons/work/{{id}}/lesson.src.json and has fixed it for the last reading's findings; you change nothing.\nRead .claude/skills/lesson-package/briefs/exam-critique.md first (all of it; «Rounds after a fix» is yours). The last reading's blocking findings:\n{findings}\nWhat the fix changed, string by string, named by fact or set id: {work}/exam.diff. Where the writer disagreed with a finding and left it, the reason is in {work}/exam-report.md. Read each changed fact or set whole in tools/lessons/work/{{id}}/lesson.md («Το τεστ»), and its page where that settles a finding; don't read the rest of the bank again.\nBlocking: a finding not fixed (or left with a reason that doesn't hold), and a fault the brief grades blocking or should-fix in a string the fix changed or added. A fault in a string nobody changed is a note, not a finding. Each blocking finding: the fact or set id, the string, what, and the fix. Don't invent findings: none is a fine answer."
     },
     "exam_fix": {
       "type": "work",
-      "instruction": "Fix the exam bank (`exam` in tools/lessons/work/{{id}}/lesson.src.json) for the reader's blocking findings (below); change nothing else in the file. Where you disagree with one, leave it and say why in {work}/exam-report.md. Then end your turn: the build runs again, then the reader reads it again.",
+      "instruction": "Fix the exam bank (`exam` in tools/lessons/work/{{id}}/lesson.src.json) for the reader's blocking findings (below), every one of them; change nothing else in the file, and no string of the bank a finding doesn't ask you to: the reader checks each finding and every string you changed, nothing else. Where you disagree with one, leave it and say why in {work}/exam-report.md. Then end your turn: the build runs again, then the reader checks the fixes.",
       "allow_write": [
         "{repo}/tools/lessons/work/{{id}}/lesson.src.json",
         "{work}/exam-report.md"
@@ -99,7 +100,7 @@
       "checks": [
         {
           "name": "build",
-          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; exit $c",
+          "cmd": "{repo}/tools/lessons/build.sh {{id}} --no-voice > {work}/build.log 2>&1; c=$?; grep -vE '^(  |== |Look at)' {work}/build.log | tail -60; [ $c != 0 ] || { python3 {repo}/tools/lessons/exam-diff.py diff {repo}/tools/lessons/work/{{id}}/lesson.src.json {work}/exam.read.json > {work}/exam.diff && python3 {repo}/tools/lessons/exam-diff.py snap {repo}/tools/lessons/work/{{id}}/lesson.src.json {work}/exam.read.json; }; exit $c",
           "timeout_s": 240
         }
       ],

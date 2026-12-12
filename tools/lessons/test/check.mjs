@@ -51,9 +51,14 @@ check('at least 3 pieces', lesson.pieces.length >= 3, `${lesson.pieces.length}`)
 how('Split a piece that holds two ideas. If the pages asked hold fewer than 3 pieces of one idea, never pad, split one idea in two or take a sentence from a page not asked: declare yourself blocked, saying the pages hold no more; the owner decides (more pages, or as it is).');
 check('10 pieces or fewer (more: is each one idea, and is it all the pages asked?)', lesson.pieces.length <= 10, `${lesson.pieces.length}`, true);
 how('Attention fades on long text: one idea a piece. Too few: split a piece that holds two ideas. Too many: leave out the passage that matters least (never merge into a long piece).');
-const long = lesson.pieces.filter(p => wc(p) > 75 || p.sentences.length > 4 || p.sentences.length < 2);
+// Over the size, the idea is split over two pieces, never a sentence of the main text dropped to fit (the owner,
+// 2026-12-12: three remakes came from a writer dropping one). Pieces hold whole sentences, so only a piece that is one
+// book sentence over the words can't be split further: it passes whatever its length (the writer says so in the
+// report). A piece of 2 or more sentences meets the limit; one sentence under it still needs a second.
+const oneLongSentence = p => p.sentences.length === 1 && wc(p) > 75;
+const long = lesson.pieces.filter(p => !oneLongSentence(p) && (wc(p) > 75 || p.sentences.length > 4 || p.sentences.length < 2));
 check('pieces of 2-4 sentences, at most ~70 words', !long.length, long.map(p => `${p.id}: ${p.sentences.length} sentences, ${wc(p)} words`).join('; '));
-how("Split the piece at a change of idea, or cut a clause that only lists names nobody is asked about. Never rewrite the book's sentence to shorten it.");
+how("Split the idea over two pieces, at a change of idea, or cut a clause that only lists names nobody is asked about. Never leave out a sentence of the book's main text to fit, and never rewrite one to shorten it. Over the words only when a single book sentence can't be split: make it a piece of its own (one sentence over 75 words passes) and say so in your report.");
 
 // Each path is a lesson of its own (shared/lessons.ts LessonPath): the steps without `for`, and those for it.
 // What differs: the ADHD path moves and thinks first; the plain one has neither.

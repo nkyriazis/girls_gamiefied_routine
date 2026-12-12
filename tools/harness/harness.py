@@ -27,6 +27,7 @@ REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 WRITE_TOOLS = {'Write': 'file_path', 'Edit': 'file_path', 'MultiEdit': 'file_path',
                'NotebookEdit': 'notebook_path'}
 TERMINAL = {'done', 'stuck', 'blocked', 'error'}
+DEFAULT_TOOLS = ['Read', 'Write', 'Edit', 'Agent']
 EXIT = {'done': 0, 'stuck': 2, 'blocked': 3, 'error': 1}
 DEFAULT_LIMITS = {
     'max_consecutive_blocks': 6,   # blocks with no state change; Claude Code's own cap is 8
@@ -115,6 +116,8 @@ def recipe_problems(r):
                 p.append('%s: transition to unknown state %r' % (name, tgt))
         if t == 'review' and not s.get('verdict'):
             p.append('%s: review needs a verdict path' % name)
+        if s.get('recheck_brief') and (t != 'review' or '{findings}' not in s['recheck_brief']):
+            p.append('%s: recheck_brief is for a review, and names {findings} (the last round\'s)' % name)
         tsum = sum(c.get('timeout_s', r['limits']['check_timeout_s']) for c in s.get('checks', []))
         if tsum + 15 > r['limits']['hook_timeout_s']:
             p.append('%s: checks may run %ss, over hook_timeout_s - 15' % (name, tsum))
@@ -140,8 +143,14 @@ def real(p):
 
 # ---------------------------------------------------------------- state machine
 
+NO_AGENT = ('\n\n(No subagents in this stage: the Agent tool is refused here, so do the work yourself. '
+            'The session has it only for the review stages.)')
+
+
 def instruction(recipe, state_name, ctx):
     s = recipe['states'][state_name]
+    if s.get('type', 'work') == 'work' and 'Agent' in recipe.get('tools', DEFAULT_TOOLS) and not s.get('allow_agent'):
+        return subst(s['instruction'], ctx) + NO_AGENT
     if s.get('type') == 'review':
         return subst(s.get('instruction') or '', ctx) + (
             '\n\nLaunch the reviewer now: call the Agent tool once (subagent_type "general-purpose"). '
@@ -151,9 +160,15 @@ def instruction(recipe, state_name, ctx):
     return subst(s['instruction'], ctx)
 
 
-def reviewer_brief(recipe, state_name, ctx):
+def reviewer_brief(recipe, state_name, ctx, st=None):
+    """The reviewer's prompt. After a fix round, a review with `recheck_brief` gets that instead, with {findings}
+    the blocking findings of its last round, so the reviewer checks those fixes rather than reading it all anew."""
     s = recipe['states'][state_name]
-    return subst(s['brief'], ctx) + (
+    last = ((st or {}).get('review_findings') or {}).get(state_name)
+    brief = s['brief']
+    if s.get('recheck_brief') and last and (st or {}).get('rounds', {}).get(state_name, 0) > 0:
+        brief = s['recheck_brief'].replace('{findings}', '\n'.join('- ' + f for f in last))
+    return subst(brief, ctx) + (
         '\n\nWrite your verdict as JSON to %s, exactly this shape: '
         '{"blocking": ["<a finding that must be fixed>", ...], "notes": ["<optional>"]}. '
         'An empty "blocking" list means it passes. Write no other file. Then reply with one line.'
@@ -235,6 +250,7 @@ def evaluate(st, recipe, run_dir, ctx):
         st['reason'] = 'review still blocking after %d fix rounds' % (r - 1)
         return None, False
     st['findings'] = [x if isinstance(x, str) else json.dumps(x, ensure_ascii=False) for x in blocking]
+    st.setdefault('review_findings', {})[name] = st['findings']   # for its recheck_brief, next round
     enter_state(st, recipe, s['fix_state'], run_dir, ctx)
     return ('The reviewer found blocking problems (round %d):\n- %s' % (r, '\n- '.join(st['findings']))), True
 
@@ -333,9 +349,10 @@ def pre_tool_use(data, st, recipe, run_dir, ctx, sp):
             return deny('Stage %s does not use subagents.' % st['state'])
         if s.get('type') == 'review':
             # The harness, not the writer, briefs the reviewer: verbatim, in the foreground.
-            ti = dict(ti, prompt=reviewer_brief(recipe, st['state'], ctx), subagent_type='general-purpose',
+            ti = dict(ti, prompt=reviewer_brief(recipe, st['state'], ctx, st), subagent_type='general-purpose',
                       run_in_background=False, description='harness reviewer')
-            append_event(run_dir, 'reviewer_briefed')
+            append_event(run_dir, 'reviewer_briefed', recheck=st.get('rounds', {}).get(st['state'], 0) > 0
+                         and bool(recipe['states'][st['state']].get('recheck_brief')))
             return {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'allow',
                                            'updatedInput': ti}}
         return None
@@ -528,7 +545,7 @@ def run(recipe_path, model, run_dir=None, resumes=None, extra_env=None):
 
     env = dict(os.environ, HARNESS_STATE=sp, HARNESS_RECIPE=recipe_path)
     env.update(extra_env or {})
-    tools = recipe.get('tools', ['Read', 'Write', 'Edit', 'Agent'])
+    tools = recipe.get('tools', DEFAULT_TOOLS)
     base = ['claude', '-p', '--model', model, '--settings', settings, '--setting-sources', '',
             '--strict-mcp-config', '--tools', ','.join(tools), '--allowedTools', ','.join(tools),
             '--permission-prompts', 'none', '--max-turns', str(lim['max_turns']),

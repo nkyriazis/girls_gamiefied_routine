@@ -2,9 +2,9 @@
 
 Drives one headless Claude Code session (`claude -p`) through fixed stages with hooks. Claude
 does the work; the hooks decide when a stage is finished, what comes next, and when to stop.
-It's generic. The toy recipe proves it on a poem, and it is shaped for the lesson recipe
-(write → build checks → independent reviewer → fix → done). That recipe isn't written yet,
-and nothing here touches `tools/lessons`.
+It's generic. The toy recipe proves it on a poem; the lesson recipe is
+`tools/lessons/recipes/make.json` (write → build checks → independent reviewer → fix → the exam
+bank the same way), run by `tools/lessons/make.sh`.
 
 ```bash
 python3 tools/harness/harness.py run tools/harness/recipes/toy.json [--model haiku] [--run-dir DIR] [--resumes N]
@@ -104,6 +104,17 @@ agent's files) and `agent_status`.
   `max_rounds` fix rounds the run is stuck. A missing or malformed verdict is retried
   `malformed_retries` times and is then stuck. Any old verdict is moved aside when a review
   stage starts, so a review can't pass on last round's file.
+- **Recheck.** A review may also have a `recheck_brief`, which must name `{findings}`. After a
+  fix round the reviewer gets it instead of `brief`, with `{findings}` the blocking findings of
+  that review's last round (kept in state.json as `review_findings`), so it checks those fixes
+  instead of reading the whole work anew; `reviewer_briefed` in events.jsonl says `recheck`.
+  Anything else a recheck needs (a diff of what the fix changed) is a file a check writes (the
+  fix stage's check runs before the review starts). Why: a fresh reader of a big work reports
+  the few things it happens to dwell on, so fresh rounds never reach zero
+  (`docs/research/lesson-cost.md`, «Why the exam loop gets stuck»).
+- **Subagents.** `tools` is one list for the whole session, so a recipe with reviews keeps
+  `Agent`. A work stage without `allow_agent` refuses it (PreToolUse), and its instruction ends
+  with a line saying so, so the agent doesn't spend a turn trying.
 - **Limits:** see `DEFAULT_LIMITS` in harness.py. `check-recipe` refuses unknown transitions,
   a review with no brief or verdict, checks whose timeouts add up to more than
   `hook_timeout_s - 15`, and `max_consecutive_blocks >= 8`.
@@ -115,6 +126,9 @@ agent's files) and `agent_status`.
 
 Every row was run for real with `claude -p --model haiku` (Claude Code 2.1.332), and
 `test.sh` reruns all of them. The last full run passed 27 of 27 (8 offline, 19 live) in about 45 s of wall time, for about $0.07.
+Since then (2026-12-12): 12 offline checks (the no-subagent note, the first brief, the recheck
+with its findings, a recheck_brief without `{findings}` refused) and the live `recheck`, `toy`,
+`review_fail` and `always_fail` passed.
 
 | # | Scenario | Observed | |
 |---|---|---|---|
@@ -134,6 +148,7 @@ Every row was run for real with `claude -p --model haiku` (Claude Code 2.1.332),
 | 8a | The reviewer writes a malformed verdict | retried once, then `stuck` "malformed 2 times" | pass |
 | 8b | The reviewer writes nothing | retried once, then `stuck` "missing 2 times" | pass |
 | 9 | The agent keeps stopping without doing anything | `stuck` "stopped 3 times without doing anything" in 3 s, before Claude Code's 8-cap | pass |
+| 10f | A review with `recheck_brief` (`recheck`) | the first reviewer gets `brief` and blocks; after the fix the second gets the recheck with the finding, sees it fixed, and passes: done, `reviewer_briefed` recheck false then true; 28 s, $0.007 | pass |
 | 10a | The review keeps blocking | 2 fix rounds, then `stuck`. Without `allow_blocked:false`, the agent saw it couldn't satisfy the review and declared itself blocked | pass |
 | 10b | `--max-turns` runs out in the middle of the recipe | claude exits `error_max_turns` without a Stop event. The driver resumes with the last instruction, and the run finishes | pass |
 | 10c | Is Stop fired in subagents? | No. Only SubagentStop fires for them, with `agent_id`. Stop fires for the main agent only | observed |

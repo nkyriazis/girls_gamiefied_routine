@@ -62,7 +62,7 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 |---|---|---|
 | 36 | `id`: <subject>-<grade letter>-<printed pages> (`istoria-g-41-43`; #160), or <chapter> when a whole one was asked, ascii | brief find; check P «the id is the folder's name…» |
 | 37 | grade, subject as the book says, icon, chapter, title short, source | brief source «The file»; pack (schema) |
-| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the pages asked | check E (7) |
+| 38 | Pieces: 2–4 sentences, ~70 words, as many as cover the pages asked; over the size the idea is split over two pieces, never a main-text sentence left out to fit (the owner, 2026-12-12); over the words only for one book sentence that can't be split, said in the report | check E (7) (a piece of one sentence over 75 words passes); brief source «Pieces» |
 | 39 | You may cut a clause that only lists names, or split a long sentence; never add facts | brief source «Pieces»; brief fix; brief critique |
 | 40 | A piece ends on a whole thought, not on a sentence that announces what comes next | brief source «Pieces»; brief critique; check P «no piece ends on a sentence that announces…» (catches «:» only) |
 | 41 | `id` short; `title` 2–5 words | brief source; check P «piece titles of 2-5 words» |
@@ -125,12 +125,17 @@ Where a rule is both judged and checked, the brief says it so the first draft is
 | An agent changes its lesson's source and nothing else | script `guard.sh`; harness (`allow_write`) |
 | A check can't be loosened to pass a lesson | `test/regress.mjs` (run by guard.sh) |
 | The owner's corrections are kept, pending until promoted | `corrections.md`; skill (`NOTES=` run) |
-| Voice jobs sized by free GPU memory; out of memory is tried again | script `voices.sh` |
+| Voice workers sized by free GPU memory; out of memory is tried again | script `voice.sh`, `voices.sh` |
+| One GPU queue: one lesson records at a time; the voice starts when the lesson's review passes, under the exam stages; the final build records only what is missing | script `voice.sh` (its lock), `make.sh` (the voice ahead), `build.sh` (waits for it) |
+| Lessons made side by side by default, one after another only when the owner says limits are near; a run stuck at exam_review packed, its open findings reported | script `make-many.sh`; skill make-lesson (steps 3, 4) |
 | Each stage's time in the rounds log | script `stage.sh` (step `stage:<name>`) |
 | A lesson covers the pages asked, no more; what of the chapter lies outside is the remainder (GLOSSARY.md), in `leftOut` with `remainder: true`, no gap (#160) | skills make-lesson (step 1), lesson-package (intro); briefs find, source «Only the pages asked», critique, exam, exam-critique; harness (the write and review prompts); check E «every section on the pages has a piece…» (a remainder never excuses a section on the pages), the remainder said as a PASS line, not a LOOK; `show.mjs` lists it |
 | A section or sentence cut by the page edge: the section's part is taught, the sentence stays out | brief source «Only the pages asked» |
 | A minimum the pages asked can't meet (3 pieces, the exam bank's facts): never padded; the writer declares itself blocked, the owner decides | check E «at least 3 pieces» (its «→»); pack (`EXAM_MIN`); briefs source, exam, fix; harness (the exam_write prompt) |
 | Every request in the request log, `tools/lessons/work/requests.md` (git-ignored), updated when it is made and signed | skills make-lesson (steps 2, 4), lesson-package «The request log»; tools/lessons/README.md |
+| The exam bank at its minimum, at most 2 more facts and 2 more sets (2026-12-12) | brief exam «How many» |
+| An exam answer that gives itself away by form (the only first word, article, number, plural, digit or year; far the longest), and absolute words in wrong answers and falsehoods: should-fix | briefs exam «Wrong answers», «Statements», exam-critique «What is a fault» |
+| The exam's first reading is a sweep listing every finding; later rounds check only the findings and what the fix changed (`exam.diff`) | brief exam-critique «The first reading», «Rounds after a fix»; harness (`exam_review`'s `recheck_brief`; `exam-diff.py` in the exam checks) |
 
 ## Gone
 

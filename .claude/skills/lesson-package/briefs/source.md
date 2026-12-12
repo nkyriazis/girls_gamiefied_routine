@@ -58,6 +58,10 @@ As many pieces as the pages asked need to cover every section on them, and no mo
 at most, **one idea each** (attention fades on long text). Leave out what teaches nothing (a list of names nobody
 is asked about), not a part of the pages. Over 10 pieces the owner looks at the count.
 
+**Never leave out a main-text sentence to fit a budget.** A piece over the size is split: the idea goes over two
+pieces. Going over the words is allowed only when a single book sentence can't be split: it is then a piece of its
+own (the build passes a piece of one sentence over 75 words); say so in your report, naming the piece.
+
 - **The book's own sentences.** You may cut a clause that only lists names nobody is asked about, or split a long
   sentence. Never add a fact, never reword: help goes beside the text (below).
 - End on a whole thought. A sentence that announces what the book says next («Θερμόμετρα δε χρησιμοποιούμε όμως
@@ -152,6 +156,21 @@ A kid with the ADHD switch plays the `adhd` path, the others `plain`. `"for"` on
   brackets becomes its own short sentence, or goes.
 - **The book's sentences** stay as printed, brackets and «μ.» included; the speech rules say them. Never respell
   a word to help the voice.
+
+## What the build counts
+
+The limits that only the checks' code (`tools/lessons/test/check.mjs`) states, so you need not read it:
+
+- A piece: 2–4 sentences and at most 75 words; a piece of one sentence over 75 words passes (it can't be split).
+- A true `true-false` shares under 4 of 5 (80%) of its content words (4 letters or more, compared by their first 5)
+  with each sentence of its piece, and under 4 of 5 with that sentence's «Πιο απλά»; one of under 3 content words
+  passes.
+- At most one question with a digit anywhere in it (question, options, items), on each path.
+- No piece after the first opens on a capitalised word of 4 letters or more ending in -αν or -ουν (a verb whose
+  subject ended the piece before), «Όταν» and «Σαν» aside.
+- Each `talk` question is the book's: it shares at least 3 word stems (first 4 letters of words of 4 or more), or 60%
+  of its own, with one of the book's open questions on the pages (a sentence ending «;», or a prompt with the
+  book's question bullet or «Ας συζητήσουμε»). Pages with none: yours are a LOOK.
 
 ## Report back
 
