@@ -1,0 +1,6 @@
+{
+  "pairs": {
+    "steps": 60, "samples": 3000, "depth": 14, "inductive": true,
+    "witnesses": ["neverHit", "neverMiss", "neverMissPassed", "neverHitKeeps", "neverRejectedWrongKid", "neverRejectedStranger", "neverRejectedRepeat", "neverComplete", "neverCompleteAlone", "neverCompleteTogether", "neverAgain", "neverMissThenOverRejected"]
+  }
+}
