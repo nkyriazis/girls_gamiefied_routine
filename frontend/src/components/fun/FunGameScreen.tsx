@@ -84,11 +84,12 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
           .fun-screen { position: fixed; inset: 0; z-index: var(--z-player); display: flex; flex-direction: column; color: white;
             background: radial-gradient(circle at 50% 30%, #34346a 0%, #16162f 100%); user-select: none; -webkit-user-select: none; }
           .fun-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.7rem 0.4rem 66px; flex: none; }
-          /* The owl sits in the bar here, not in the corner: a board uses every corner, and a phone has none to spare */
-          body:has(.fun-screen) .help-anchor.floating { top: 8px; left: 10px; bottom: auto; right: auto; }
-          body:has(.fun-screen) .help-anchor.floating .help-btn { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; }
-          body:has(.fun-screen) .help-anchor.floating .help-offer { display: none; }
-          body:has(.fun-screen) .help-anchor.floating .help-btn-owl { font-size: 1.5rem; }
+          /* The owl sits in the bar here, not in the corner: a board uses every corner, and a phone has none
+             to spare. A routine or alarm over the game has the corner back */
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating { top: 8px; left: 10px; bottom: auto; right: auto; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-btn { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-offer { display: none; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-btn-owl { font-size: 1.5rem; }
           .fun-bar h2 { margin: 0; flex: 1; font-size: clamp(1rem, 3dvh, 1.5rem); white-space: nowrap; }
           .fun-bar h2 img { width: 44px; height: 44px; vertical-align: middle; }
           .fun-here { display: flex; align-items: center; gap: 0.4rem; }

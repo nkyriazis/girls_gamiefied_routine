@@ -30,7 +30,7 @@ export interface EchoState {
   best: number;
   over: boolean;
   won: boolean;
-  /** Counts every move, so a screen can tell a new one */
+  /** Counts every move; a move names the one it follows, so a repeat means nothing */
   seq: number;
   last: EchoLast | null;
 }
@@ -50,8 +50,9 @@ export const echoRules: FunRules<EchoState> = {
   move(state, userId, move, random) {
     if (state.over || state.order[state.turn] !== userId) return null;
     if (typeof move !== 'object' || move === null) return null;
-    const m = move as { type?: unknown; notes?: unknown; note?: unknown; length?: unknown };
-    if (m.length !== state.melody.length) return null;
+    const m = move as { type?: unknown; notes?: unknown; note?: unknown; seq?: unknown };
+    // The state she saw when she played: the same attempt sent twice would cost two hearts
+    if (m.seq !== state.seq) return null;
     const next = state.order.length === 1 ? 0 : (state.turn + 1) % state.order.length;
     if (m.type === 'repeat') {
       if (state.phase !== 'repeat' || !Array.isArray(m.notes)) return null;

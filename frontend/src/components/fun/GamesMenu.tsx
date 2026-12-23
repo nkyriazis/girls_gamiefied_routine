@@ -27,6 +27,12 @@ interface GamesMenuProps {
 export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOpen }) => {
   const { users, funGames } = useGame();
   const [kind, setKind] = useState<FunKind | null>(null);
+  // The running game whose ✕ asks before it stops for everyone
+  const [stopping, setStopping] = useState<string | null>(null);
+  const stop = (id: string) => {
+    setStopping(null);
+    api.closeFunGame(id, true).catch(err => { console.error('Could not stop the game:', err); sfx('nope'); });
+  };
   const kinds = READY_KINDS.filter(k => FUN_RULES[k].players.min <= users.length);
 
   return (
@@ -42,14 +48,23 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
             <div className="fun-scroll">
               {funGames.length > 0 && (
                 <div className="fun-running" {...help('fun.running')}>
-                  {funGames.map(g => (
-                    <button key={g.id} className="fun-join" {...sound('open')} onClick={() => onOpen(g.id)}>
-                      <img className="fun-badge" src={`/fun/badge-${g.kind}.webp`} alt="" />
-                      <span className="fun-name">Παίζεται τώρα: {FUN_WORDS[g.kind].title}</span>
-                      <span className="fun-faces">{users.filter(u => g.playerIds.includes(u.id)).map(u => (
-                        <span key={u.id} className="fun-face"><SmartIcon size={36} value={u.avatar || '👧'} /></span>))}</span>
-                    </button>
-                  ))}
+                  {funGames.map(g => (stopping === g.id ? (
+                    <div key={g.id} className="fun-join">
+                      <span className="fun-name">Να σταματήσει για όλα τα παιδιά;</span>
+                      <button className="fun-level" {...sound('close')} onClick={() => stop(g.id)}>Ναι</button>
+                      <button className="fun-level" {...sound('unselect')} onClick={() => setStopping(null)}>Όχι</button>
+                    </div>
+                  ) : (
+                    <div key={g.id} className="fun-row">
+                      <button className="fun-join" {...sound('open')} onClick={() => onOpen(g.id)}>
+                        <img className="fun-badge" src={`/fun/badge-${g.kind}.webp`} alt="" />
+                        <span className="fun-name">Παίζεται τώρα: {FUN_WORDS[g.kind].title}</span>
+                        <span className="fun-faces">{users.filter(u => g.playerIds.includes(u.id)).map(u => (
+                          <span key={u.id} className="fun-face"><SmartIcon size={36} value={u.avatar || '👧'} /></span>))}</span>
+                      </button>
+                      <button className="fun-round" aria-label="Σταμάτα το παιχνίδι" {...sound('select')} onClick={() => setStopping(g.id)}>✕</button>
+                    </div>
+                  )))}
                 </div>
               )}
               <div className="fun-grid" {...help('fun.menu')}>
@@ -85,7 +100,8 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
             background: rgba(255,255,255,0.07); color: white; cursor: pointer; font: inherit; }
           .fun-tile { flex-direction: column; gap: 0.3rem; padding: clamp(0.6rem, 2dvh, 1.1rem) 0.6rem; }
           .fun-running { display: flex; flex-direction: column; gap: 0.5rem; }
-          .fun-join { width: 100%; gap: 0.8rem; padding: 0.6rem 1rem; border-color: gold; background: rgba(255,215,0,0.12); text-align: left; }
+          .fun-row { display: flex; align-items: center; gap: 0.5rem; }
+          .fun-join { flex: 1; min-width: 0; gap: 0.8rem; padding: 0.6rem 1rem; border-color: gold; background: rgba(255,215,0,0.12); text-align: left; }
           .fun-join .fun-name { flex: 1; }
           .fun-icon { font-size: clamp(1.8rem, 6dvh, 2.6rem); line-height: 1.1; }
           .fun-badge { width: clamp(56px, 15dvh, 104px); aspect-ratio: 1; }

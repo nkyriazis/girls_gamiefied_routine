@@ -66,7 +66,8 @@ export function restartFunGame(id: string): boolean {
     const now = new Date().toISOString();
     const { completedAt: _, ...rest } = game;
     // The kid who went second starts now
-    const playerIds = [...game.playerIds.slice(1), game.playerIds[0]];
+    const playerIds = [...game.playerIds.slice(1), game.playerIds[0]].filter(id => config().users.some(u => u.id === id));
+    if (playerIds.length < rulesOf(game.kind).players.min) return false;
     store.funGames.put({
       ...rest, playerIds, state: rulesOf(game.kind).start(playersOf(playerIds), game.level, Math.random), startedAt: now, updatedAt: now
     } as FunGame);
@@ -75,8 +76,9 @@ export function restartFunGame(id: string): boolean {
   });
 }
 
-/** Takes a finished game off every screen. A running one stays: other screens may be playing it. */
-export const closeFunGame = (id: string): boolean => store.funGames.deleteWhere('id = ? AND completedAt IS NOT NULL', id) > 0;
+/** Takes a finished game off every screen. A running one only when asked to `stop` it (🎲's ✕): other screens may be playing it. */
+export const closeFunGame = (id: string, stop = false): boolean =>
+  store.funGames.deleteWhere(stop ? 'id = ?' : 'id = ? AND completedAt IS NOT NULL', id) > 0;
 
 /** Every minute, and at startup: the games nobody touched for a while go */
 export const dropIdleFunGames = (now = new Date()): number =>

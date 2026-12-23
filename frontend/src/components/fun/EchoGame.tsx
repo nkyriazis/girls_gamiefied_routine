@@ -84,11 +84,11 @@ const EchoBoard: React.FC<InnerBoardProps<'echo'>> = ({ game, players, delivery,
     playNote(pad, 1);
     setLit({ pad, soft: false });
     setTimeout(() => setLit(l => (l?.pad === pad ? null : l)), 220);
-    if (s.phase === 'add') { send({ type: 'add', note: pad, length: s.melody.length }, s.seq); return; }
+    if (s.phase === 'add') { send({ type: 'add', note: pad, seq: s.seq }, s.seq); return; }
     const notes = [...buf, pad];
     setTapped({ seq: s.seq, notes });
     const wrong = notes[notes.length - 1] !== s.melody[notes.length - 1];
-    if (wrong || notes.length === s.melody.length) send({ type: 'repeat', notes, length: s.melody.length }, s.seq);
+    if (wrong || notes.length === s.melody.length) send({ type: 'repeat', notes, seq: s.seq }, s.seq);
   };
 
   const canReplay = actor && !s.over && !playing && !sending && buf.length === 0;
