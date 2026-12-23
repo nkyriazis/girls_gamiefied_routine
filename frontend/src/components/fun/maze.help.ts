@@ -3,10 +3,11 @@ import type { FunGameWords } from './board';
 // Λαβύρινθος: its words on the menu, and what the owl says about how it is played
 
 export const mazeWords: FunGameWords<'maze'> = {
-  ready: false,
-  icon: '🌀',
+  ready: true,
   title: 'Λαβύρινθος',
-  blurb: 'Βγείτε από τον λαβύρινθο μαζί.',
-  howTo: { text: 'Βγείτε από τον λαβύρινθο μαζί.' },
-  headline: () => 'Τέλος παιχνιδιού!',
+  blurb: 'Ένα σαλιγκάρι, δύο παιδιά, κάθε παιδί τα δικά του βελάκια.',
+  howTo: {
+    text: 'Κάθε παιδί έχει δικά του βελάκια και το σαλιγκάρι τρέχει μέχρι να βρει τοίχο ή στροφή. Μαζέψτε όλα τα φρούτα και πηγαίνετε μαζί στην πόρτα!',
+  },
+  headline: (state) => `Το καταφέρατε μαζί, με ${state.moves} κινήσεις!`,
 };

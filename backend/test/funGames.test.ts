@@ -79,6 +79,20 @@ test('✕ takes only a finished game off, «Πάλι!» restarts it under the sa
   assert.equal(store.funGames.count(), 0);
 });
 
+test('a running game stops for everyone when asked, and «Πάλι!» goes on without a kid who left the config', () => {
+  store.funGames.deleteWhere('1');
+  const g = fun.startFunGame('maze', ['u1', 'u2'], 1);
+  assert.equal(fun.closeFunGame(g.id), false);
+  assert.equal(fun.closeFunGame(g.id, true), true);
+  const pairs = fun.startFunGame('pairs', ['u1', 'u2'], 1);
+  store.funGames.put({ ...pairs, playerIds: ['u1', 'gone'], completedAt: new Date().toISOString() });
+  assert.equal(fun.restartFunGame(pairs.id), true);
+  assert.deepEqual(store.funGames.get(pairs.id)!.playerIds, ['u1']);
+  const draw = fun.startFunGame('draw', ['u1', 'u2'], 1);
+  store.funGames.put({ ...draw, playerIds: ['u1', 'gone'], completedAt: new Date().toISOString() });
+  assert.equal(fun.restartFunGame(draw.id), false);
+});
+
 test('a game nobody touches goes, and none of it is in the state snapshot', () => {
   store.funGames.deleteWhere('1');
   const before = db.stateText().version;

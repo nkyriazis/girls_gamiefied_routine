@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { motion } from 'framer-motion';
-import type { FunGame } from '@shared/fun/types';
+import type { FunGame, FunGameOfKind, FunKind } from '@shared/fun/types';
 import type { User } from '@shared/types';
 import { api } from '../../api';
 import { useGame } from '../../context/GameContext';
@@ -8,26 +8,18 @@ import { help } from '../../help/anchors';
 import { HelpScreen } from '../../help/HelpProvider';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
-import { BoxesGame } from './BoxesGame';
-import { DrawGame } from './DrawGame';
-import { EchoGame } from './EchoGame';
+import type { FunBoard } from './board';
+import { FUN_BOARDS } from './boards';
+import { deliveryOf } from './delivery';
 import { funGameTour } from './FunGames.help';
-import { MazeGame } from './MazeGame';
-import { PairsGame } from './PairsGame';
 import { FUN_WORDS } from './words';
-import { WordsGame } from './WordsGame';
 
-type Shared = Omit<FunBoardProps<never>, 'game'>;
-const board = (game: FunGame, rest: Shared) => {
-  switch (game.kind) {
-    case 'pairs': return <PairsGame game={game} {...rest} />;
-    case 'maze': return <MazeGame game={game} {...rest} />;
-    case 'draw': return <DrawGame game={game} {...rest} />;
-    case 'echo': return <EchoGame game={game} {...rest} />;
-    case 'boxes': return <BoxesGame game={game} {...rest} />;
-    case 'words': return <WordsGame game={game} {...rest} />;
-  }
+/** The game's board for how it reaches this screen. A board's props follow its kind, which the switch on `kind` can't carry across */
+const Board: React.FC<{ game: FunGame; players: User[]; mine: string | null; move: (id: string, m: unknown) => Promise<boolean> }> = ({ game, players, mine, move }) => {
+  const d = deliveryOf(players, mine);
+  const boards = FUN_BOARDS[game.kind] as unknown as FunBoard<FunKind>;
+  const common = { game: game as FunGameOfKind<FunKind>, players, move };
+  return d.kind === 'shared' ? <boards.shared {...common} kids={d.kids} /> : <boards.own {...common} kid={d.kid} others={d.others} />;
 };
 const headline = (game: FunGame, players: User[]) =>
   (FUN_WORDS[game.kind].headline as (state: FunGame['state'], players: User[]) => string)(game.state, players);
@@ -41,7 +33,7 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
   const players = game.playerIds.flatMap(id => users.find(u => u.id === id) ?? []);
   // Everyone until a kid says this screen is hers
   const [mine, setMine] = useState<string | null>(null);
-  const here = mine && players.some(p => p.id === mine) ? [mine] : players.map(p => p.id);
+  const delivery = deliveryOf(players, mine);
   const [failed, setFailed] = useState(false);
   const { id } = game;
   const move = useCallback(async (userId: string, m: unknown) => {
@@ -66,13 +58,13 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
     <HelpScreen tour={funGameTour(game.kind)}>
       <motion.div className="fun-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
         <div className="fun-bar">
-          <h2>{FUN_WORDS[game.kind].icon} <span>{FUN_WORDS[game.kind].title}</span></h2>
+          <h2><img src={`/fun/badge-${game.kind}.webp`} alt="" /> <span>{FUN_WORDS[game.kind].title}</span></h2>
           {players.length > 1 && (
             <div className="fun-here" {...help('fun.here')}>
               <span className="fun-here-label">Εδώ παίζει:</span>
-              <button className={here.length > 1 ? 'on' : ''} aria-pressed={here.length > 1} {...sound('select')} onClick={() => setMine(null)}>Όλα</button>
+              <button className={delivery.kind === 'shared' ? 'on' : ''} aria-pressed={delivery.kind === 'shared'} {...sound('select')} onClick={() => setMine(null)}>Όλα</button>
               {players.map(p => (
-                <button key={p.id} aria-label={p.name} aria-pressed={mine === p.id} className={mine === p.id ? 'on' : ''}
+                <button key={p.id} aria-label={p.name} aria-pressed={delivery.kind === 'own' && delivery.kid.id === p.id} className={delivery.kind === 'own' && delivery.kid.id === p.id ? 'on' : ''}
                   {...sound('select')} onClick={() => setMine(p.id)}><SmartIcon size={42} value={p.avatar || '👧'} /></button>
               ))}
             </div>
@@ -80,7 +72,7 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
           <button className="fun-exit" aria-label="Κλείσιμο" {...help('fun.exit')} {...sound('close')} onClick={game.completedAt ? finish : onClose}>✕</button>
         </div>
         {failed && <div className="fun-failed" role="alert">Κάτι πήγε στραβά. Δοκίμασε ξανά.</div>}
-        <div className="fun-board" {...help('fun.board')}>{board(game, { players, here, move })}</div>
+        <div className="fun-board" {...help('fun.board')}><Board game={game} players={players} mine={mine} move={move} /></div>
         {game.completedAt && (
           <motion.div className="fun-end" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.8 }}>
             <strong>{headline(game, players)}</strong>
@@ -91,8 +83,15 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
         <style>{`
           .fun-screen { position: fixed; inset: 0; z-index: var(--z-player); display: flex; flex-direction: column; color: white;
             background: radial-gradient(circle at 50% 30%, #34346a 0%, #16162f 100%); user-select: none; -webkit-user-select: none; }
-          .fun-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.7rem; flex: none; }
+          .fun-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.7rem 0.4rem 66px; flex: none; }
+          /* The owl sits in the bar here, not in the corner: a board uses every corner, and a phone has none
+             to spare. A routine or alarm over the game has the corner back */
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating { top: 8px; left: 10px; bottom: auto; right: auto; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-btn { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-offer { display: none; }
+          body:has(.fun-screen):not(:has(.routine-slot)) .help-anchor.floating .help-btn-owl { font-size: 1.5rem; }
           .fun-bar h2 { margin: 0; flex: 1; font-size: clamp(1rem, 3dvh, 1.5rem); white-space: nowrap; }
+          .fun-bar h2 img { width: 44px; height: 44px; vertical-align: middle; }
           .fun-here { display: flex; align-items: center; gap: 0.4rem; }
           .fun-here button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; overflow: hidden; border-radius: 50%;
             border: 3px solid transparent; background: rgba(255,255,255,0.1); color: white; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
