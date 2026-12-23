@@ -12,6 +12,10 @@ const BACKDROP = 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)';
 
 const Blank = () => <div style={{ height: '100dvh', background: BACKDROP }} />;
 
+// The PIN was typed on this very page. The server's unlock can outlive the page it was for (a browser killed before it
+// could lock), so a page that loads later asks again, whatever STATE says.
+let typedHere = false;
+
 /** The kids' page `/`: the login screen on a device not logged in. */
 export function KidsGate({ children }: { children: ReactNode }) {
     const { view } = useGame();
@@ -29,11 +33,11 @@ export function ParentGate({ children }: { children: ReactNode }) {
     const { view, pins, device, adoptDevice } = useGame();
     // Whether /parent is open on a kid's or shared device is the server's word (STATE's `unlocked`), so a parent's
     // log-out of this device, or the end of the 15 minutes, asks for the PIN again at once
-    const unlocked = !!device?.unlocked;
+    const unlocked = typedHere && !!device?.unlocked;
     // Leaving the page locks it again
     useEffect(() => {
         if (!unlocked) return;
-        const leave = () => { void api.deviceLock(); };
+        const leave = () => { typedHere = false; void api.deviceLock(); };
         window.addEventListener('pagehide', leave);
         return () => { window.removeEventListener('pagehide', leave); leave(); };
     }, [unlocked]);
@@ -46,7 +50,7 @@ export function ParentGate({ children }: { children: ReactNode }) {
         <div style={{ height: '100dvh', background: BACKDROP, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <PinPad title="PIN γονιού" hint="Για τη σελίδα των γονιών."
                 onPin={async pin => {
-                    if (loggedIn) await api.deviceUnlock(pin);
+                    if (loggedIn) { typedHere = true; await api.deviceUnlock(pin); }
                     else adoptDevice((await api.deviceLogin({ as: 'parent', pin })).id);
                 }} />
         </div>
