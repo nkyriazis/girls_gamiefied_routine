@@ -63,8 +63,9 @@ export function PinPad({ title, hint, onPin, anchor = false }: {
                 .pinpad-said { margin: 0; min-height: 1.4em; color: var(--color-warning); font-size: var(--font-size-md); text-align: center; }
                 .pinpad-keys { --key: max(56px, min(76px, 10.5dvh)); display: grid; grid-template-columns: repeat(3, var(--key)); gap: clamp(0.4rem, 1.4dvh, 0.75rem); }
                 .pinpad-keys .pinpad-key:last-child { grid-column: 2; }
-                .pinpad-key { height: var(--key); border-radius: 50%; border: 1px solid var(--glass-border); background: var(--glass-bg);
-                    color: var(--color-text-main); font: inherit; font-size: clamp(1.4rem, 4.5dvh, 2rem); cursor: pointer; touch-action: manipulation; }
+                .pinpad-key { width: var(--key); height: var(--key); border-radius: 50%; border: 1px solid var(--glass-border); background: var(--glass-bg);
+                    color: var(--color-text-main); font: inherit; font-size: clamp(1.4rem, 4.5dvh, 2rem); cursor: pointer; touch-action: manipulation;
+                    padding: 0; display: flex; align-items: center; justify-content: center; }
                 .pinpad-key:active { background: rgba(255,255,255,0.25); }
                 .pinpad-key.back { grid-column: 1; }
             `}</style>

@@ -26,6 +26,10 @@ a long one). `kit.mjs` gives it `open()` (the kids' screen, past the start overl
 the video what is shown), `listen` (waits for a clip to end), `shot` and `finish`. Write the "before"
 scenario first, against master, and play the same one after the fix: the two videos then compare.
 
+`scenarios/kid-devices.mjs` (#181) plays a tablet for each kid in separate browsers (each its own cookie): a parent sets
+the PINs on an iPhone, each kid logs in (a wrong PIN, the keypad at 1280×800, 800×480 and 390×844), `/parent` on her
+tablet asks the parents' PIN, a shared screen, and a parent logs a tablet out. It sets the PINs and removes them again.
+
 `scenarios/reveal-fit.mjs` measures what the held «Η σωστή απάντηση» card fits at 1280×800, 800×480 and
 390×844 (`reveal-fit.json`, and a screenshot of the card holding a run and a match at the caps at each size):
 the numbers behind tools/problem-gen's `REVEAL_*` caps (#72). Its header sets the scene; rerun it after any
