@@ -19,7 +19,7 @@ function stateWith(n: number): AppState {
   return {
     build: 'dev',
     config: { schemaVersion: 3, users: [], tasks: [], routines: [], routineTasks: [], kidRoutines: [], flows: [], schedules: [], rewards: [], settings: { timezone: 'UTC' } },
-    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [], examSheets: [], examResults: [],
+    configVersion: { data: '', exercises: '' }, configError: null, configWarnings: [], users: [], gifts: [], deedInstances: [], groupGames: [], exerciseAssignments: [], flowRuns: [], routineRuns: [], helpSeen: [], lessons: [], lessonRuns: [], examSheets: [], examResults: [], devices: [], pins: { parent: false, kids: [] },
     purchases: Array.from({ length: n }, (_, i) => ({ id: String(i), userId: 'u', rewardId: 'r', cost: 1, createdAt: '', status: 'pending' as const }))
   };
 }
@@ -117,4 +117,17 @@ test('the store reports every runtime-state write, and only those', () => {
     deedInstances: [], groupGames: [], exerciseAssignments: []
   });
   assert.ok(changes > 0, 'replaceState');
+});
+
+test('a message for the connecting client alone comes before its state, and no other client gets it', async () => {
+  const sync = new Sync(() => stateWith(0));
+  const other = new FakeClient();
+  sync.connect(other);
+  await settle();
+  const client = new FakeClient();
+  sync.connect(client, { type: 'DEVICE', payload: { id: 'd1' } });
+  await settle();
+  assert.deepEqual(client.received.map(m => m.type), ['DEVICE', 'STATE']);
+  assert.deepEqual(client.received[0], { type: 'DEVICE', payload: { id: 'd1' } });
+  assert.ok(!other.received.some(m => m.type === 'DEVICE'));
 });

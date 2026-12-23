@@ -10,6 +10,8 @@
     "test": "node --require ts-node/register --test test/*.test.ts",
     "migrate": "node dist/backend/src/migrate-cli.js",
     "backup": "node dist/backend/src/backup-cli.js",
+    "forget-parent-pin": "node dist/backend/src/forget-parent-pin-cli.js",
+    "forget-parent-pin:dev": "TS_NODE_TRANSPILE_ONLY=true node --require ts-node/register src/forget-parent-pin-cli.ts",
     "backup:dev": "TS_NODE_TRANSPILE_ONLY=true node --require ts-node/register src/backup-cli.ts"
   },
   "keywords": [],

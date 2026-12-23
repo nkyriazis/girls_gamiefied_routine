@@ -614,7 +614,28 @@ export interface AppState {
   // and lesson how her exam goes, for the parents (kids × lessons, like the runs)
   examSheets: ExamSheet[];
   examResults: ExamResult[];
+  // The devices the server knows (#181, GLOSSARY.md: Device) and who has a PIN. Never a token, its hash or a PIN's hash.
+  // Bounded by the browsers the family logs in (a device unseen for DEVICE_DROP_DAYS is dropped).
+  devices: Device[];
+  pins: PinsView;
 }
+
+// A device (#181): a browser the server knows by its cookie. `kid`: her device, shows only `userId`; `shared`: shows
+// every kid, as before, but a parent logged it so; `parent`: shows every kid and may open /parent. `label` says what
+// it is, from the user agent: 'android', 'iphone', 'ipad', 'computer' or 'other' (the screens say it in Greek).
+export type DeviceKind = 'kid' | 'shared' | 'parent';
+export interface Device {
+  id: string;
+  kind: DeviceKind;
+  userId?: string; // the kid, for kind 'kid'
+  label: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+// Who has a PIN, never the PIN: `parent` the parents' (none: the whole thing is off, every device is as before),
+// `kids` the ids of the kids who have one
+export interface PinsView { parent: boolean; kids: string[] }
+export const DEVICE_DROP_DAYS = 400;
 
 // STATE's window for decided purchases and gifts, in days, and how many rewards given per kid it keeps
 // whatever their age. Anything added to AppState is bounded by time or count like this, never by how long
@@ -662,4 +683,6 @@ export type ServerEvent =
   // so. Sent before the STATE without the run; kidRoutineId is the run's (as RoutineRun.kidRoutineId).
   | { type: 'ROUTINE_CLOSED_BY_PARENT'; payload: { runId: string; userId: string; kidRoutineId: string } };
 
-export type ServerMessage = { type: 'STATE'; payload: AppState } | { type: 'HEARTBEAT' } | ServerEvent;
+// DEVICE: sent once to a socket, first thing after it connects: the id of the device its cookie names (#181), null for
+// none. A page finds itself in STATE's `devices` by it.
+export type ServerMessage = { type: 'STATE'; payload: AppState } | { type: 'HEARTBEAT' } | { type: 'DEVICE'; payload: { id: string | null } } | ServerEvent;
