@@ -19,8 +19,8 @@ export default {
     const m = s.lastMove;
     if (m.tag === 'Again') return { again: true };
     const v = m.value;
-    if (m.tag === 'Repeat') return { user: `k${int(v.user)}`, move: { type: 'repeat', notes: ints(v.notes), length: int(v.length) }, random: () => (int(v.rnd) + 0.5) / int(s.pads) };
-    return { user: `k${int(v.user)}`, move: { type: 'add', note: int(v.note), length: int(v.length) } };
+    if (m.tag === 'Repeat') return { user: `k${int(v.user)}`, move: { type: 'repeat', notes: ints(v.notes), seq: int(v.seq) }, random: () => (int(v.rnd) + 0.5) / int(s.pads) };
+    return { user: `k${int(v.user)}`, move: { type: 'add', note: int(v.note), seq: int(v.seq) } };
   },
   afterAgain: (s, _state, order) => ({ state: stateOf(s, order), players: order }),
   stat: (st, state, ev, s) => {
@@ -45,27 +45,27 @@ export default {
     let s = real.echoRules.start([{ id: 'a' }], 1, rnd(1));
     for (let i = 1; i < real.ECHO_WIN; i++) {
       assert.equal(s.over, false, `over early at ${s.melody.length}`);
-      s = real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, length: s.melody.length }, rnd(i % 4));
+      s = real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, seq: s.seq }, rnd(i % 4));
       assert.ok(s);
     }
     assert.equal(s.melody.length, real.ECHO_WIN); assert.equal(s.won, true); assert.equal(s.over, true); assert.equal(s.best, real.ECHO_WIN);
-    assert.equal(real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, length: s.melody.length }, rnd(0)), null, 'a won game takes no move');
+    assert.equal(real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, seq: s.seq }, rnd(0)), null, 'a won game takes no move');
     // together: repeat then add, round the table, 20 notes
     s = real.echoRules.start([{ id: 'a' }, { id: 'b' }], 2, rnd(1));
     let turns = 0;
     while (!s.over && turns++ < 100) {
       const who = s.order[s.turn];
-      s = real.echoRules.move(s, who, { type: 'repeat', notes: s.melody, length: s.melody.length }, rnd(0));
+      s = real.echoRules.move(s, who, { type: 'repeat', notes: s.melody, seq: s.seq }, rnd(0));
       assert.ok(s); assert.equal(s.phase, 'add');
-      s = real.echoRules.move(s, who, { type: 'add', note: turns % 5, length: s.melody.length }, rnd(0));
+      s = real.echoRules.move(s, who, { type: 'add', note: turns % 5, seq: s.seq }, rnd(0));
       assert.ok(s);
     }
     assert.equal(s.melody.length, real.ECHO_WIN); assert.equal(s.won, true); assert.equal(turns, real.ECHO_WIN - 1);
     // three wrong attempts end it, never as a win; the hearts never go under 0
     s = real.echoRules.start([{ id: 'a' }, { id: 'b' }], 1, rnd(1));
-    for (let i = 0; i < real.ECHO_HEARTS; i++) { assert.equal(s.over, false); s = real.echoRules.move(s, 'a', { type: 'repeat', notes: [(s.melody[0] + 1) % 4], length: 1 }, rnd(0)); assert.ok(s); }
+    for (let i = 0; i < real.ECHO_HEARTS; i++) { assert.equal(s.over, false); s = real.echoRules.move(s, 'a', { type: 'repeat', notes: [(s.melody[0] + 1) % 4], seq: s.seq }, rnd(0)); assert.ok(s); }
     assert.equal(s.hearts, 0); assert.equal(s.over, true); assert.equal(s.won, false);
-    assert.equal(real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, length: 1 }, rnd(0)), null);
+    assert.equal(real.echoRules.move(s, 'a', { type: 'repeat', notes: s.melody, seq: s.seq }, rnd(0)), null);
     return findings;
   },
 };

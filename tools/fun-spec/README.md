@@ -23,3 +23,7 @@ RULES_FROM=fun- tools/fun-spec/run.sh check pairs   # take shared/fun/<kind>.ts 
   constant in a *copy* of the rules (`patchedRules`, under `out/`), never in the repo. A spec move is the rules' move or its
   refusal (`moved` says which): every spec has `lastMove`, `moved`, and `inv` / `neverX` names as `kinds.json` lists.
 - A change to a game's rules: run `check` for it; a state field or a move that changes needs its spec and replay adapter too.
+- **A move sent again means nothing**: every spec has it as an invariant (`repeatIsNull`: the move just accepted, sent again, is
+  refused), and replay sends each accepted move a second time on the real rules and fails if it is taken (`repeatOk` in a
+  replay adapter lists what a design can't tell: pairs alone, after a miss, where the same flip is a fresh one). It caught the
+  old Echo (a wrong try carried only the melody's length, so two screens cost two hearts); Echo's moves now carry `seq`.

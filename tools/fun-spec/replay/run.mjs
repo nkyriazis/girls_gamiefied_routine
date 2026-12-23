@@ -44,6 +44,11 @@ for (const [t, trace] of traces.entries()) {
       else if (next !== null) { got = game.canon(next); expected = game.decode(sts[i], players); state = next; }
       else { got = expected = 'null'; }
       moved ? applied++ : rejected++;
+      // any accepted move sent again right after means nothing (two screens may send the same move), unless the design can't tell
+      if (next !== null && !game.repeatOk?.(next, ev)) {
+        const twice = wrapped(game.rules, players, next, ev.user, ev.move, ev.random ?? never);
+        if (twice !== null) { got = 'the same move sent again was taken'; expected = 'null'; }
+      }
     }
     if (!isDeepStrictEqual(got, expected) === false && typeof game.check === 'function') {
       try { game.check(state, before, ev.again ? 'again' : 'move'); } catch (e) {

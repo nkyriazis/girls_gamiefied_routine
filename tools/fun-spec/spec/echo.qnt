@@ -5,7 +5,7 @@ module echo {
   type Kind = KNone | KRepeat | KWrong | KAdd
   type Last = { by: int, kind: Kind, notes: List[int] }
   type Phase = PRepeat | PAdd
-  type Move = Begin | Repeat({ user: int, notes: List[int], length: int, rnd: int }) | Add({ user: int, note: int, length: int }) | Again({ first: int })
+  type Move = Begin | Repeat({ user: int, notes: List[int], seq: int, rnd: int }) | Add({ user: int, note: int, seq: int }) | Again({ first: int })
 
   pure val HEARTS = 3
   pure val WIN = 5
@@ -37,13 +37,13 @@ module echo {
     range(0, got.length()).foldl(-1, (acc, i) => if (acc == -1 and got[i] != m[i]) i else acc)
 
   def validRepeat(user: int, notes: List[int], ln: int): bool = and {
-    not(over), user == turn, ln == melody.length(), phase == PRepeat,
+    not(over), user == turn, ln == seq, phase == PRepeat,
     notes.length() >= 1, notes.length() <= melody.length(), notes.indices().forall(i => isNote(notes[i], pads)),
     // a right start that stops short of the whole melody means nothing yet
     wrongAt(notes, melody) >= 0 or notes.length() == melody.length(),
   }
   def validAdd(user: int, note: int, ln: int): bool = and {
-    not(over), user == turn, ln == melody.length(), phase == PAdd, isNote(note, pads),
+    not(over), user == turn, ln == seq, phase == PAdd, isNote(note, pads),
   }
 
   action keep(m: Move): bool = all {
@@ -54,7 +54,7 @@ module echo {
   pure def maxOf(a: int, b: int): int = if (a > b) a else b
 
   action repeat(user: int, notes: List[int], ln: int, rnd: int): bool = {
-    val m = Repeat({ user: user, notes: notes, length: ln, rnd: rnd })
+    val m = Repeat({ user: user, notes: notes, seq: ln, rnd: rnd })
     if (validRepeat(user, notes, ln)) {
       val w = wrongAt(notes, melody)
       if (w >= 0) all {
@@ -78,7 +78,7 @@ module echo {
     } else keep(m)
   }
   action add(user: int, note: int, ln: int): bool = {
-    val m = Add({ user: user, note: note, length: ln })
+    val m = Add({ user: user, note: note, seq: ln })
     if (validAdd(user, note, ln)) {
       val nm = melody.append(note)
       val win = nm.length() >= WIN
@@ -109,7 +109,7 @@ module echo {
     }
   }
 
-  // attempts a screen could send: the melody itself, a right start, a wrong note somewhere, a bad note, too long, empty
+  // attempts a screen could send (each carries the state's seq, a stale one means nothing): the melody itself, a right start, a wrong note somewhere, a bad note, too long, empty
   def attempts: Set[List[int]] = {
     val m = melody
     Set(m, List(), m.append(0)).union(m.indices().map(k => m.slice(0, k)))
@@ -123,12 +123,12 @@ module echo {
     nondet onTurn = Bool.oneOf()
     nondet exact = Bool.oneOf()
     nondet notes = attempts.oneOf()
-    nondet len = (-1).to(6).oneOf()
+    nondet len = (-1).to(9).oneOf()
     nondet atLen = Bool.oneOf()
     nondet note = (-1).to(6).oneOf()
     nondet rnd = 0.to(5).filter(x => x < pads).oneOf()
     val u = if (onTurn) turn else user
-    val l = if (atLen) melody.length() else len
+    val l = if (atLen) seq else len
     any { repeat(u, if (exact) melody else notes, l, rnd), add(u, note, l), again }
   }
 
@@ -167,8 +167,8 @@ module echo {
   // a move sent twice is null the second time wherever that can be told: a right repeat (the phase moved on), an add (the length moved)
   // — not a wrong attempt: that is a try, and the same try again is a new one
   val repeatIsNull = (moved and lastMove != Begin) implies match lastMove {
-    | Repeat(m) => last.kind == KWrong or not(validRepeat(m.user, m.notes, m.length))
-    | Add(m) => not(validAdd(m.user, m.note, m.length))
+    | Repeat(m) => not(validRepeat(m.user, m.notes, m.seq))
+    | Add(m) => not(validAdd(m.user, m.note, m.seq))
     | _ => true
   }
   val overTakesNothing = over implies (0.to(3).forall(u => (-1).to(6).forall(l => not(validAdd(u, 0, l)) and attempts.forall(a => not(validRepeat(u, a, l))))))
@@ -187,11 +187,11 @@ module echo {
   val neverWonAlone = not(won and players == 1)
   val neverWonTogether = not(won and players >= 2)
   val neverLostTogether = not(over and not(won) and players >= 2)
-  val neverRejectedStale = not(not(moved) and match lastMove { | Repeat(m) => m.length != melody.length() and m.user == turn and not(over) | Add(m) => m.length != melody.length() and m.user == turn and not(over) | _ => false })
-  val neverRejectedIncomplete = not(not(moved) and match lastMove { | Repeat(m) => m.user == turn and m.length == melody.length() and m.notes.length() >= 1 and m.notes.length() < melody.length() and wrongAt(m.notes, melody) == -1 and not(over) | _ => false })
-  val neverRejectedPhase = not(not(moved) and match lastMove { | Add(m) => m.user == turn and m.length == melody.length() and phase == PRepeat and not(over) | _ => false })
+  val neverRejectedStale = not(not(moved) and match lastMove { | Repeat(m) => m.seq != seq and m.user == turn and not(over) | Add(m) => m.seq != seq and m.user == turn and not(over) | _ => false })
+  val neverRejectedIncomplete = not(not(moved) and match lastMove { | Repeat(m) => m.user == turn and m.seq == seq and m.notes.length() >= 1 and m.notes.length() < melody.length() and wrongAt(m.notes, melody) == -1 and not(over) | _ => false })
+  val neverRejectedPhase = not(not(moved) and match lastMove { | Add(m) => m.user == turn and m.seq == seq and phase == PRepeat and not(over) | _ => false })
   val neverRejectedWrongKid = not(not(moved) and match lastMove { | Repeat(m) => m.user != turn and m.user >= 0 and m.user < players | _ => false })
-  val neverRejectedBadNote = not(not(moved) and match lastMove { | Add(m) => m.user == turn and m.length == melody.length() and phase == PAdd and not(isNote(m.note, pads)) | _ => false })
+  val neverRejectedBadNote = not(not(moved) and match lastMove { | Add(m) => m.user == turn and m.seq == seq and phase == PAdd and not(isNote(m.note, pads)) | _ => false })
   val neverAgain = games == 1
   val neverAfterOver = not(over and not(moved) and (match lastMove { | Repeat(m) => m.user == turn | _ => false }))
 }

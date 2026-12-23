@@ -13,6 +13,8 @@ export default {
   rules: pairsRules,
   first: (s) => { const players = kidIds(int(s.players)); return { state: stateOf(s, players), players }; },
   decode: (s, players) => stateOf(s, players),
+  // alone, after a miss the same flip is a fresh one (a miss stays open, the turn is hers again): the design can't tell it
+  repeatOk: (s) => s.order.length === 1 && s.open.length === 2,
   canon: (s) => s,
   event: (s) => {
     if (s.lastMove.tag === 'Again') return { again: true };
