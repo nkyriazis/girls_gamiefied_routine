@@ -34,7 +34,7 @@ export default {
     const findings = new Set();
     const sizes = { 1: [4, 3], 2: [5, 4], 3: [6, 5] };
     for (let level = 1; level <= 3; level++) for (let seed = 1; seed <= 60; seed++) {
-      const gradeSets = [[], [3, 5], [5, 3], [3, 3], [3, 8], [3, 5, 6], [1, 2, 3, 6], [undefined, 4]];
+      const gradeSets = [[], [3, 5], [5, 3], [3, 3], [3, 8], [3, 5, 6], [3, 4, 5, 6], [3, 3, 6, 6], [1, 2, 3, 6], [undefined, 4]];
       for (const grades of gradeSets) {
         const players = (grades.length ? grades : [undefined, undefined]).map((g, i) => ({ id: `k${i}`, grade: g }));
         const s = boxesStart(players, level, seq(seed));
