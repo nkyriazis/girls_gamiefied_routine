@@ -9,6 +9,7 @@ import {
 import { DrawGate, drawDailySet, drawGate, exercisePoolProvider, exercisesPerDay, fallbackOf, gateOrder, RetryMatch, retryFor, storyMarks, UserPools } from './exercisePool';
 import { calcSlip, checkCalc, checkPaint, storyWords, targetsFromMarks, type CalcLine } from '../../shared/problems';
 import { plainStars, plainTries, problemStars, rungOf, stepHelp, wrongTryCounts } from '../../shared/forgiveness';
+import { funGamesOnScreen } from './funGames';
 import { currentQuestion, playerOnTurn, type GameRefusalReason } from '../../shared/groupGame';
 import { MAX_SET_ASIDE, extraRefusals } from '../../shared/extraProblems';
 import { cronMatchesAt } from './cron';
@@ -63,6 +64,7 @@ export async function appState(): Promise<AppState> {
     gifts: recentGifts(),
     deedInstances: getDeedsWithInstances().instances,
     groupGames: groupGamesOnScreen(),
+    funGames: funGamesOnScreen(),
     exerciseAssignments: await todaysAssignments(),
     flowRuns: flowRunsView(),
     routineRuns: runsOnScreen(),

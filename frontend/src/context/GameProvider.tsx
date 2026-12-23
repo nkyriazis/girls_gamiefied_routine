@@ -37,6 +37,7 @@ const EMPTY_STATE: AppState = {
     gifts: [],
     deedInstances: [],
     groupGames: [],
+    funGames: [],
     exerciseAssignments: [],
     flowRuns: [],
     routineRuns: [],

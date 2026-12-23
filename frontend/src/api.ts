@@ -2,6 +2,7 @@ import type {
   ActionLog, DeedInstance, ConfigSaveSource, ConfigWarning, DataConfig, Exercise, ExerciseAssignmentWithExercise, Category,
   GroupGame, HistoryPage, Purchase, Gift, StateSnapshot, TriggerResult
 } from '@shared/types';
+import type { FunGame, FunKind, FunLevel } from '@shared/fun/types';
 import type { Lesson, LessonRun, ScriptStepResult, LessonSummary } from '@shared/lessons';
 import type { ExamSheet } from '@shared/exam';
 import { LESSON_MAX_BYTES, UPLOAD_MAX_BYTES, lessonTooBig, uploadFailed, uploadTooBig } from '@shared/uploads';
@@ -169,6 +170,13 @@ export const api = {
     post<{ correct: boolean, earnedStars: number, game: GroupGame }>(`/group-games/${gameId}/answer`, { userId, exerciseId, answer }, 'Failed to submit answer'),
   // A running game is cancelled; a finished one is taken off the screens (its record stays)
   closeGroupGame: (gameId: string) => request<void>('DELETE', `/group-games/${gameId}`, undefined, 'Failed to close the group game'),
+  // The fun games (🎲, shared/fun): the state comes with STATE; `played` false is a move that meant nothing
+  startFunGame: (kind: FunKind, playerIds: string[], level: FunLevel) =>
+    post<FunGame>('/fun-games', { kind, playerIds, level }, 'Failed to start the game'),
+  moveFunGame: (gameId: string, userId: string, move: unknown) =>
+    post<{ played: boolean }>(`/fun-games/${gameId}/move`, { userId, move }, 'Failed to send the move'),
+  restartFunGame: (gameId: string) => post<{ played: boolean }>(`/fun-games/${gameId}/again`, undefined, 'Failed to start again'),
+  closeFunGame: (gameId: string) => request<{ closed: boolean }>('DELETE', `/fun-games/${gameId}`, undefined, 'Failed to close the game'),
   startExtraProblem: (userId: string) =>
     post<ExerciseAssignmentWithExercise>('/exercise-assignments/extra', { userId }, 'Failed to start a problem'),
   // Help tours played (the owl stops offering them), and letting it offer again

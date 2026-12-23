@@ -103,6 +103,7 @@ test('a missing body is a 400, never a TypeError or a 500', async () => {
     ['POST', `/api/deeds/${AVAILABLE}/claim`], ['POST', '/api/deeds/x/claim'],
     ['POST', '/api/users/u1/stars'], ['POST', '/api/exercise-assignments/extra'], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/answer`],
     ['POST', `/api/group-games/${GAME}/answer`], ['POST', '/api/group-games'], ['POST', '/api/help/seen'],
+    ['POST', '/api/fun-games'], ['POST', '/api/fun-games/x/move'],
     ['POST', '/api/hooks/push'], ['POST', '/api/debug/time'], ['POST', '/api/admin/validate-cron'],
     ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`], ['POST', `/api/exercise-assignments/${ASSIGNMENT}/reset`],
     ['POST', '/api/admin/lessons/x/reset'],
@@ -210,6 +211,12 @@ test('an answer must be there (any JSON value), and the other bodies name what t
   await refused('POST', `/api/group-games/${GAME}/answer`, '{"userId":"u1","exerciseId":"mc"}');
   await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":""}');
   await refused('POST', `/api/deeds/${AVAILABLE}/claim`, '{"userId":"nobody"}', 404, /nobody/);
+  // The fun games (🎲): a known game, 1 to 6 kids, a level; and a move is there, whatever it is
+  await refused('POST', '/api/fun-games', '{"kind":"chess","playerIds":["u1"],"level":1}', 400, /^body\/kind /);
+  await refused('POST', '/api/fun-games', '{"kind":"pairs","playerIds":[],"level":1}');
+  await refused('POST', '/api/fun-games', '{"kind":"pairs","playerIds":["u1"],"level":4}');
+  await refused('POST', '/api/fun-games', '{"kind":"pairs","playerIds":["nobody"],"level":1}', 400, /nobody/);
+  await refused('POST', '/api/fun-games/x/move', '{"userId":"u1"}', 400, /must have required property 'move'/);
   await refused('POST', '/api/help/seen', '{"tourIds":"store"}');
   await refused('POST', '/api/help/seen', '{"tourIds":[]}');
   await refused('POST', '/api/help/reset', '{"userId":5}');

@@ -14,6 +14,8 @@ import { useGame } from '../context/GameContext';
 import { useTouchDevice } from '../hooks/useTouchDevice';
 import { GroupGameSetup } from './GroupGameSetup';
 import { GroupGameScreen } from './GroupGameScreen';
+import { FunGameScreen } from './fun/FunGameScreen';
+import { GamesMenu } from './fun/GamesMenu';
 import { ExercisesDrawer } from './ExercisesDrawer';
 import { waitingCount } from './exerciseCounts';
 import { openCount } from './deedKinds';
@@ -49,7 +51,7 @@ const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected'
 export const Dashboard: React.FC = () => {
   const {
     users, deeds, deedInstances,
-    groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe
+    groupGames, funGames, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
   const dismissDeedNotification = useCallback((id: string) => {
@@ -71,6 +73,11 @@ export const Dashboard: React.FC = () => {
 
   // Exercise State
   const [setupOpen, setSetupOpen] = useState(false);
+
+  // The games menu (🎲), and the fun game this screen shows: others open the same one from their menu
+  const [gamesOpen, setGamesOpen] = useState(false);
+  const [funGameId, setFunGameId] = useState<string | null>(null);
+  const funGame = funGames.find(g => g.id === funGameId);
 
   // Daily Exercises Drawer State
   const [dailyExercisesOpen, setDailyExercisesOpen] = useState(false);
@@ -272,19 +279,20 @@ export const Dashboard: React.FC = () => {
         </motion.button>
       )}
 
-      {/* Floating group game button (📚) */}
+      {/* Floating games button (🎲): the fun games and the group game */}
       {totalActiveCount === 0 && (
         <motion.button
           className="group-game-fab"
           {...help('home.game')}
           {...sound('open')}
-          onClick={() => setSetupOpen(true)}
+          onClick={() => setGamesOpen(true)}
           initial={{ x: 100 }}
           animate={{ x: 0 }}
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
-          📚
+          🎲
+          {funGames.length > 0 && <span className="daily-exercises-fab-badge">{funGames.length}</span>}
         </motion.button>
       )}
 
@@ -330,6 +338,20 @@ export const Dashboard: React.FC = () => {
       />
 
       {/* Exercise Overlays */}
+      <AnimatePresence>
+        {gamesOpen && (
+          <GamesMenu
+            onClose={() => setGamesOpen(false)}
+            onGroupGame={() => { setGamesOpen(false); setSetupOpen(true); }}
+            onOpen={id => { setFunGameId(id); setGamesOpen(false); }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {funGame && <FunGameScreen key={funGame.id} game={funGame} onClose={() => setFunGameId(null)} />}
+      </AnimatePresence>
+
       <AnimatePresence>
         {setupOpen && (
           <GroupGameSetup

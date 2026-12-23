@@ -21,6 +21,7 @@ import {
   logAction, getExerciseAssignments, answerExerciseAssignment, revealExerciseAssignment, resetExerciseAssignment, startExtraProblem, usersView,
   stateText, replaceState, StateConflict, logConfigReload, ensureDailyAssignments, markHelpSeen, resetHelp, cronDue
 } from './db';
+import { closeFunGame, dropIdleFunGames, moveFunGame, restartFunGame, startFunGame } from './funGames';
 import { config, configError, configWarnings, dataConfig, exercisesConfig, reloadConfig, seedConfig, watchConfig } from './config';
 import { importLegacy } from './migrate';
 import { migrateSnapshot } from './stateMigrations';
@@ -30,7 +31,7 @@ import { BackupJob, scheduleBackups } from './backupSchedule';
 import { check, dataSchema, exercisesSchema, stateSchema } from './schemas';
 import { cronError, nextCronRun } from './cron';
 import {
-  answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
+  funGameBody, FunGameBody, funMoveBody, FunMoveBody, answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
   helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
   userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody
@@ -725,6 +726,29 @@ server.delete('/api/group-games/:id', async (request, reply) => {
   }
 });
 
+// The fun games (🎲, GLOSSARY.md: Fun game). A move that means nothing now answers { played: false }: two screens may send the same one
+server.post<{ Body: FunGameBody }>('/api/fun-games', { schema: { body: funGameBody } }, async (request, reply) => {
+  try {
+    const { kind, playerIds, level } = request.body;
+    return startFunGame(kind, playerIds, level);
+  } catch (error) {
+    return reply.code(400).send({ error: (error as Error).message });
+  }
+});
+
+server.post<{ Params: Id; Body: FunMoveBody }>('/api/fun-games/:id/move', { schema: { body: funMoveBody } }, async request =>
+  ({ played: moveFunGame(request.params.id, request.body.userId, request.body.move) }));
+
+server.post<{ Params: Id }>('/api/fun-games/:id/again', async (request, reply) => {
+  try {
+    return { played: restartFunGame(request.params.id) };
+  } catch (error) {
+    return reply.code(400).send({ error: (error as Error).message });
+  }
+});
+
+server.delete<{ Params: Id }>('/api/fun-games/:id', async request => ({ closed: closeFunGame(request.params.id) }));
+
 // ============================================
 // DAILY EXERCISE ASSIGNMENTS (per-user)
 // ============================================
@@ -865,6 +889,7 @@ const start = async () => {
       : `Migrated ${f.file} from format v${f.from} to v${f.to}; the old file is kept as ${f.keptAs}`));
     // An alarm left ringing while the server was down doesn't come back late
     expireAlarms();
+    dropIdleFunGames();
     if (change?.type === 'invalid') {
       console.error('Config is invalid; running with an empty config until it is fixed:', change.error);
     }
@@ -894,6 +919,11 @@ const start = async () => {
       // A finished game's results leave the screens when their window ends: nothing is written, so say so
       if (gameResultsLeaving(gamesCheckedAt, now).length > 0) sync.changed();
       gamesCheckedAt = now;
+      try {
+        dropIdleFunGames(now);
+      } catch (err) {
+        console.error('Error dropping idle fun games:', err);
+      }
       backups?.tick?.(now);
       setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
     };

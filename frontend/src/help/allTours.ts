@@ -12,6 +12,8 @@ import { historyTour } from '../components/store/KidHistory.help';
 import { giftTour } from '../components/store/GiftForm.help';
 import { lessonsTour } from '../components/store/KidLessons.help';
 import { problemTour, type ProblemHelpKind } from '../components/exercises/ProblemPlayer.help';
+import { funGameTour, funMenuTour, funSetupTour } from '../components/fun/FunGames.help';
+import { READY_KINDS } from '../components/fun/words';
 import type { Tour } from './tour';
 
 // Every tour the owl can play, in every variant: what the voice is recorded from
@@ -39,5 +41,6 @@ export const allTours = (): Tour[] => [
   ...types.flatMap(t => RUNGS.map(r => exerciseTour('u', t, r))), ...types.map(t => exerciseTour('u', t, 'forgiving', true)), answerTour('u'),
   ...LESSON_HELP_KINDS.map(k => lessonTour('u', k)), ...EXAM_HELP_KINDS.map(k => examTour('u', k)),
   gameSetupTour(), gameTour(undefined), ...types.map(t => gameTour(t)), gameResultsTour(),
+  funMenuTour(), funSetupTour(), ...READY_KINDS.map(funGameTour),
   ...(Object.keys(PROBLEM_KINDS) as ProblemHelpKind[]).flatMap(k => RUNGS.flatMap(r => [problemTour('u', k, r), problemTour('u', k, r, true)])),
 ];

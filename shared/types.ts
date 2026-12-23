@@ -1,3 +1,4 @@
+import type { FunGame } from './fun/types';
 import type { LessonRun, LessonSummary } from './lessons';
 import type { ExamResult, ExamSheet } from './exam';
 
@@ -602,6 +603,7 @@ export interface AppState {
   gifts: Gift[];
   deedInstances: DeedInstance[]; // open ones, plus ones closed in the last 24h
   groupGames: GroupGame[]; // running group games, then those finished in the last 30 minutes and not closed
+  funGames: FunGame[]; // the fun games on the screens (shared/fun), at most FUN_GAMES_MAX, last touched first
   exerciseAssignments: ExerciseAssignmentWithExercise[]; // today's
   flowRuns: FlowRun[];
   routineRuns: RoutineRunOnScreen[];

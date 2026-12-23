@@ -3,6 +3,8 @@
 // handler) that changes nothing. Unknown fields are ignored: the handlers read only the fields named here.
 // What a value means (a balance, a game's size) is db.ts's to check; GAME_LIMITS is shared, not repeated.
 // A new route that reads a body gets its schema here and a case in test/bodies.test.ts.
+import { FUN_KINDS } from '../../shared/fun';
+import { FUN_PLAYERS_MAX, type FunKind, type FunLevel } from '../../shared/fun/types';
 import { GAME_LIMITS } from './db';
 
 const id = { type: 'string', minLength: 1 } as const;
@@ -43,6 +45,18 @@ export type GameBody = { playerIds: string[]; categories: string[]; totalRounds:
 /** An answer is any JSON value (an index, a boolean, pairs, a problem step), checked per exercise type, but it is there. */
 export const gameAnswerBody = object({ userId: id, exerciseId: id, answer: {} }, ['userId', 'exerciseId', 'answer']);
 export type GameAnswerBody = { userId: string; exerciseId: string; answer: unknown };
+
+/** A fun game's start (shared/fun). How many kids it takes is its rules' to say. */
+export const funGameBody = object({
+  kind: { type: 'string', enum: FUN_KINDS },
+  playerIds: { type: 'array', items: id, minItems: 1, maxItems: FUN_PLAYERS_MAX, uniqueItems: true },
+  level: { type: 'integer', minimum: 1, maximum: 3 },
+}, ['kind', 'playerIds', 'level']);
+export type FunGameBody = { kind: FunKind; playerIds: string[]; level: FunLevel };
+
+/** A kid's move in a fun game: any JSON value, which the game's rules read */
+export const funMoveBody = object({ userId: id, move: {} }, ['userId', 'move']);
+export type FunMoveBody = { userId: string; move: unknown };
 
 export const answerBody = object({ answer: {} }, ['answer']);
 export type AnswerBody = { answer: unknown };

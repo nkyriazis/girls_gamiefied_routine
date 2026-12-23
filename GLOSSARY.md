@@ -138,6 +138,9 @@ boxes). Every exam rule holds for any shape, so a new one joins without new rule
 **Group game**: kids answer questions in turns on one screen, paid per right answer. UI: «Παιχνίδι παρέας», 📚.
 _Avoid_: exercise session, school exercises, session.
 
+**Fun game**: a game played just for fun, on one screen or on several at once: it pays no stars. UI: «παιχνίδι», with
+its own name («Ζευγάρια», «Λαβύρινθος»…); 🎲 «Παιχνίδια» lists them and the group game. _Avoid_: mini-game, arcade.
+
 **Category**: a group of the game's questions (maths, language). UI: «κατηγορία». _Avoid_: «μάθημα».
 
 ### Store

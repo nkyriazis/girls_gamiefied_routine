@@ -1,4 +1,5 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type { FunGame } from '../../shared/fun/types';
 import {
   ActionLog, DeedInstance, ExerciseAssignment, GroupGame, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
   RoutineRunTask, Gift, Purchase, StateSnapshot
@@ -246,6 +247,13 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   );
   CREATE INDEX exam_sheets_kid ON exam_sheets (userId, lessonId);
   `,
+  // The fun games on the screens (shared/fun). Gone when they end or nobody plays; not in the snapshot, like flow_runs
+  `
+  CREATE TABLE fun_games (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, playerIds TEXT NOT NULL, level INTEGER NOT NULL, state TEXT NOT NULL,
+    startedAt TEXT NOT NULL, updatedAt TEXT NOT NULL, completedAt TEXT
+  );
+  `,
 ];
 
 // How a record field maps to its column. Column names equal the field names.
@@ -354,6 +362,7 @@ export class Store {
   readonly helpSeen: Table<HelpSeen>;
   readonly lessonRuns: Table<LessonRun>;
   readonly examSheets: Table<ExamSheet>;
+  readonly funGames: Table<FunGame>;
 
   constructor(file: string, private readonly onChange: () => void = () => {}) {
     this.db = new DatabaseSync(file);
@@ -402,6 +411,9 @@ export class Store {
       id: 'text', userId: 'text', lessonId: 'text', questions: 'json', answers: 'json', createdAt: 'text', updatedAt: 'text',
       checkedAt: 'text', results: 'json', starsAwarded: 'int'
     });
+    this.funGames = new Table<FunGame>(db, 'fun_games', onChange, {
+      id: 'text', kind: 'text', playerIds: 'json', level: 'int', state: 'json', startedAt: 'text', updatedAt: 'text', completedAt: 'text'
+    });
     this.logs = new Table<ActionLog>(db, 'action_logs', () => {}, {
       id: 'text', timestamp: 'text', type: 'text', details: 'json'
     }, 'timestamp, rowid');
@@ -447,7 +459,7 @@ export class Store {
   hasHistory(): boolean {
     const tables = ['user_stars', 'routine_runs', 'routine_run_tasks', 'purchases', 'gifts',
       'deed_instances', 'group_games', 'exercise_assignments', 'action_logs', 'flow_runs',
-      'routine_run_places', 'help_seen', 'lesson_runs', 'exam_sheets'];
+      'routine_run_places', 'help_seen', 'lesson_runs', 'exam_sheets', 'fun_games'];
     const sql = `SELECT ${tables.map(t => `EXISTS (SELECT 1 FROM ${t})`).join(' OR ')} AS used`;
     return (this.db.prepare(sql).get() as { used: number }).used === 1;
   }
@@ -520,7 +532,7 @@ export class Store {
         DELETE FROM user_stars; DELETE FROM routine_run_places; DELETE FROM routine_runs; DELETE FROM routine_run_tasks;
         DELETE FROM purchases; DELETE FROM gifts; DELETE FROM deed_instances;
         DELETE FROM group_games; DELETE FROM exercise_assignments;
-        DELETE FROM flow_runs;
+        DELETE FROM flow_runs; DELETE FROM fun_games;
       `);
       this.onChange();
       this.mergeState(state);

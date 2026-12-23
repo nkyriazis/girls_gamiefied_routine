@@ -29,6 +29,8 @@ export const ANCHORS = [
   // The group game
   'game.players', 'game.categories', 'game.length', 'game.start',
   'game.turn', 'game.progress', 'game.question', 'game.answer', 'game.exit', 'game.scores', 'game.finish',
+  // The fun games (🎲): the menu, the setup, and any game's screen
+  'fun.running', 'fun.menu', 'fun.players', 'fun.level', 'fun.start', 'fun.here', 'fun.board', 'fun.again', 'fun.exit',
   // A word problem, step by step
   'problem.phases', 'problem.story', 'problem.prompt', 'problem.hint', 'problem.check', 'problem.show',
   'problem.brushes', 'problem.phrase', 'problem.paint', 'problem.brush-extra',

@@ -8,7 +8,7 @@ const OWL: HelpStep = { el: 'help.owl', title: 'Είμαι πάντα εδώ', t
 // questions are «Ερωτήσεις», never her own exercises' «Ασκήσεις»; a kid's picture is her «φατσούλα»; #169: the owl
 // is «Βάγια» and says so)
 export const homeTour = (): Tour => ({
-  id: 'home-5',
+  id: 'home-6',
   steps: [
     { id: 'hello', title: 'Γεια σου! 🦉', text: 'Είμαι η Βάγια, η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.' },
     { el: 'home.clock', title: 'Η ώρα', text: 'Η ώρα και η μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.', say: 'Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.' },
@@ -17,7 +17,7 @@ export const homeTour = (): Tour => ({
     // The two side buttons say the pay rule alike (GLOSSARY.md: a parent confirms both), each with its drawer's own words
     { el: 'home.chores', title: 'Δουλειές', text: 'Δουλειές του σπιτιού. Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.', side: 'left', say: 'Δουλειές του σπιτιού! Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.' },
     { el: 'home.achievements', title: 'Επιτυχίες', text: 'Επιτυχίες στο σχολείο και έξω. Πατάς «Το πέτυχα!», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.', side: 'left', say: 'Επιτυχίες στο σχολείο και έξω! Πατάς «Το πέτυχα», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.' },
-    { el: 'home.game', title: 'Παιχνίδι παρέας', text: 'Ερωτήσεις για όλα τα παιδιά μαζί, με τη σειρά, μπροστά στην οθόνη.', side: 'left' },
+    { el: 'home.game', title: 'Παιχνίδια', text: 'Παιχνίδια για ένα παιδί ή για παρέα. Ο αριθμός λέει πόσα παίζονται τώρα.', side: 'left' },
     OWL,
   ],
 });
