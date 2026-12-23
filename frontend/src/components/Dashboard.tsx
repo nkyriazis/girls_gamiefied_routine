@@ -48,7 +48,7 @@ const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected'
 
 export const Dashboard: React.FC = () => {
   const {
-    users, deeds, deedInstances,
+    users, kids, deeds, deedInstances,
     groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
@@ -431,7 +431,7 @@ export const Dashboard: React.FC = () => {
         {sortedActiveItems.map((item) => {
           if (item.type === 'alarm') {
             const { run } = item;
-            const alarmUsers = users.filter(u => item.userIds.includes(u.id));
+            const alarmUsers = kids.filter(u => item.userIds.includes(u.id));
             return (
               <motion.div
                 key={item.key}
@@ -498,7 +498,7 @@ export const Dashboard: React.FC = () => {
           initial={{ y: 100 }}
           animate={{ y: 0 }}
         >
-          {users.map(user => (
+          {kids.map(user => (
             <motion.div
               key={user.id}
               className="dock-item"

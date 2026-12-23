@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DATA_SCHEMA_VERSION, type AppState, type ServerMessage } from '@shared/types';
-import { GameContext, type EventListener } from './GameContext';
+import { FullGameContext, GameContext, type EventListener, type GameState } from './GameContext';
+import { eventShown, kidsOf, narrow, viewOf } from './kidView';
+import { api } from '../api';
 import { decide, fetchServed, pageBuild, reloadedFor, reloadFor } from './build';
 
 // The server is the source of truth. It sends the whole AppState on connect and
@@ -44,19 +46,42 @@ const EMPTY_STATE: AppState = {
     lessons: [],
     lessonRuns: [],
     examSheets: [],
-    examResults: []
+    examResults: [],
+    devices: [],
+    pins: { parent: false, kids: [] }
 };
 
 export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [state, setState] = useState<AppState>(EMPTY_STATE);
     const [isConnected, setIsConnected] = useState(false);
     const [hasState, setHasState] = useState(false);
-    const listeners = useRef(new Set<EventListener>());
+    // Which device this page is (the DEVICE message, #181): null for none, undefined until the server says
+    const [deviceId, setDeviceId] = useState<string | null | undefined>(undefined);
+    // `filtered`: hears only the events of what this device shows (the kids' screens); the parents' page hears all
+    const listeners = useRef(new Set<{ fn: EventListener; filtered: boolean }>());
 
-    const subscribe = useCallback((listener: EventListener) => {
-        listeners.current.add(listener);
-        return () => { listeners.current.delete(listener); };
+    const view = viewOf({
+        hasState, deviceKnown: deviceId !== undefined, deviceId: deviceId ?? null, devices: state.devices,
+        pins: state.pins, userIds: state.users.map(u => u.id)
+    });
+    // The events a screen hears follow what it shows: on her device the toasts and the closed-routine notice are hers only
+    const viewRef = useRef(view);
+    useEffect(() => { viewRef.current = view; });
+
+    const subscribeAll = useCallback((fn: EventListener) => {
+        const entry = { fn, filtered: false };
+        listeners.current.add(entry);
+        return () => { listeners.current.delete(entry); };
     }, []);
+    const subscribe = useCallback((fn: EventListener) => {
+        const entry = { fn, filtered: true };
+        listeners.current.add(entry);
+        return () => { listeners.current.delete(entry); };
+    }, []);
+    const adoptDevice = useCallback((id: string) => setDeviceId(id), []);
+
+    // A page load renews the cookie's 400 days (and the server notes the device was seen)
+    useEffect(() => { void api.touchDevice().catch(() => undefined); }, []);
 
     useEffect(() => {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -133,8 +158,10 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                         held = message.payload;
                         void check();
                     }
+                } else if (message.type === 'DEVICE') {
+                    setDeviceId(message.payload.id);
                 } else if (message.type !== 'HEARTBEAT' && !held && !reloading) {
-                    listeners.current.forEach(listener => listener(message));
+                    listeners.current.forEach(l => { if (!l.filtered || eventShown(viewRef.current, message)) l.fn(message); });
                 }
             };
         };
@@ -150,17 +177,28 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         };
     }, []);
 
+    const device = state.devices.find(d => d.id === deviceId) ?? null;
+    const gameState = (of: AppState, kids: GameState['kids']): Omit<GameState, 'subscribe'> => ({
+        ...of,
+        flows: of.config.flows,
+        rewards: of.config.rewards,
+        deeds: of.config.deeds ?? [],
+        isConnected,
+        hasState,
+        kids,
+        view,
+        device,
+        adoptDevice
+    });
+    // On her device the lists are hers (kidView.ts, the one place that decides it); the parents' page reads `full`
+    const full: GameState = { ...gameState(state, state.users), subscribe: subscribeAll };
+    const shown: GameState = { ...gameState(narrow(state, view), kidsOf(state.users, view)), subscribe };
+
     return (
-        <GameContext.Provider value={{
-            ...state,
-            flows: state.config.flows,
-            rewards: state.config.rewards,
-            deeds: state.config.deeds ?? [],
-            isConnected,
-            hasState,
-            subscribe
-        }}>
-            {children}
-        </GameContext.Provider>
+        <FullGameContext.Provider value={full}>
+            <GameContext.Provider value={shown}>
+                {children}
+            </GameContext.Provider>
+        </FullGameContext.Provider>
     );
 };

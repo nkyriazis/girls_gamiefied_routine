@@ -214,7 +214,8 @@ takes them back by hand), and a lesson's starred script steps don't pay again. U
 |---|---|---|
 | wrong try | «Δοκίμασε ξανά!» | «Προσπάθησε ξανά!» |
 | check an answer | «Έλεγχος ✓» | |
-| close a screen | ✕, or «Κλείσιμο» as text | «Έξοδος» (that is a device's log-out, on the parents' page) |
+| close a screen | ✕, or «Κλείσιμο» as text | |
+| log in, and log a device out (a parent) | «Μπες», «Έξοδος» | |
 | all done today | «Όλα έτοιμα! 🎉» | «Τα σημερινά τελείωσαν!» |
 | her exercises on her own screen (daily set, extra problems, lessons) | «✏️ Ασκήσεις» | «Κέρδισε αστέρια» |
 | daily limit | «Για σήμερα φτάνει! 🎉» | |
