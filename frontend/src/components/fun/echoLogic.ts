@@ -62,3 +62,8 @@ export function branchY(t: number): number {
   const ends = 66, ctrl = 6;
   return (1 - t) * (1 - t) * ends + 2 * t * (1 - t) * ctrl + t * t * ends;
 }
+
+/** Where pad i of n sits on a tall screen: a vine zigzagging down */
+export function vineSpot(i: number, n: number): { x: number; y: number } {
+  return { x: i % 2 === 0 ? 30 : 70, y: ((i + 0.5) / n) * 100 };
+}

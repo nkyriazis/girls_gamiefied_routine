@@ -4,7 +4,7 @@ import { ECHO_HEARTS } from '@shared/fun/echo';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
 import type { FunBoardProps } from './board';
-import { branchY, PAD_LOOKS, padSpot, playNote, stepMs } from './echoLogic';
+import { branchY, PAD_LOOKS, padSpot, playNote, stepMs, vineSpot } from './echoLogic';
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
@@ -116,16 +116,21 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
       </div>
 
       <div className="echo-branch">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <svg className="echo-arc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path d={`M0 ${branchY(0)} Q50 6 100 ${branchY(1)}`} fill="none" stroke="#8a5a34"
             strokeWidth="14" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
+        <svg className="echo-vine" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={Array.from({ length: s.pads }, (_, i) => { const v = vineSpot(i, s.pads); return `${v.x},${v.y}`; }).join(' ')}
+            fill="none" stroke="#8a5a34" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
         {Array.from({ length: s.pads }, (_, i) => {
           const { x, y } = padSpot(i, s.pads);
+          const v = vineSpot(i, s.pads);
           const look = PAD_LOOKS[i];
           const on = lit?.pad === i;
           return (
-            <div key={i} className="echo-slot" style={{ left: `${x}%`, top: `${y}%`, ['--n' as string]: s.pads }}>
+            <div key={i} className="echo-slot" style={{ ['--x' as string]: `${x}%`, ['--y' as string]: `${y}%`, ['--vx' as string]: `${v.x}%`, ['--vy' as string]: `${v.y}%`, ['--n' as string]: s.pads }}>
               <motion.button className="echo-pad" aria-label={`Νότα ${i + 1}`} {...sound('none')}
                 style={{ background: `radial-gradient(circle at 35% 30%, #fff8 0%, ${look.color} 45%, ${look.color}cc 100%)`, boxShadow: on ? `0 0 5cqmin 1.5cqmin ${look.color}` : `0 0.6cqmin 0 #0005` }}
                 animate={{ scale: on ? (lit?.soft ? 1.08 : 1.2) : 1, y: on ? -6 : 0, opacity: !actor && !on ? 0.85 : 1 }}
@@ -159,7 +164,8 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
         .echo-hearts span { display: inline-block; }
         .echo-branch { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 1100px; }
         .echo-branch svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-        .echo-slot { position: absolute; width: 0; height: 0; }
+        .echo-vine { display: none; }
+        .echo-slot { position: absolute; width: 0; height: 0; left: var(--x); top: var(--y); }
         .echo-pad { position: absolute; left: 0; top: 0; translate: -50% -50%; --s: clamp(46px, min(calc(86cqw / var(--n)), 27cqh), 150px);
           width: var(--s); height: var(--s); padding: 0; border: 0.5cqmin solid rgba(255,255,255,0.7); border-radius: 46% 46% 50% 50%; cursor: pointer; display: grid; place-items: center; }
         .echo-pad::before { content: ''; position: absolute; left: 50%; top: -22%; width: 3px; height: 22%; background: #d9c3a5; translate: -50% 0; }
@@ -172,6 +178,13 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
         .echo-again { min-height: 48px; padding: 0.3rem 1.2rem; border: none; border-radius: 2rem; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer;
           color: #1a1a3a; background: linear-gradient(to right, #8be0ff, #6ec6ff); }
         .echo-again:disabled { opacity: 0.35; cursor: default; }
+        @container (max-aspect-ratio: 4/5) {
+          .echo-arc { display: none; }
+          .echo-vine { display: block; }
+          .echo-slot { left: var(--vx); top: var(--vy); }
+          .echo-pad { --s: clamp(46px, min(40cqw, calc(62cqh / var(--n))), 150px); }
+          .echo-pad::before { display: none; }
+        }
       `}</style>
     </div>
   );
