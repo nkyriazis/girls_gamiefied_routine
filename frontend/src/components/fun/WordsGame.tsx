@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cheerOf, WORD_PUZZLES, wordFor, wordKey, wordTyped, type WordsState } from '@shared/fun/words';
 import type { User } from '@shared/types';
@@ -80,6 +80,10 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
     const total = puzzle.words.length;
     const left = over ? puzzle.words.filter(w => !isFound(state, wordKey(w))).sort((a, b) => a.length - b.length) : [];
     const size = state.found.length + left.length > 24 ? 2.2 : state.found.length + left.length > 14 ? 2.7 : 3.3;
+    // The newest word stays in sight when the list outgrows its box
+    const chips = useRef<HTMLDivElement>(null);
+    const count = state.found.length;
+    useEffect(() => { const el = chips.current; if (el) el.scrollTop = el.scrollHeight; }, [count]);
     const pct = Math.min(100, Math.round((state.found.length / state.goal) * 100));
     return (
       <div className="words-list" style={{ '--wfs': size } as React.CSSProperties}>
@@ -96,7 +100,7 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
             </span>
           )}
         </div>
-        <div className="words-chips">
+        <div className="words-chips" ref={chips}>
           <AnimatePresence initial={false}>
             {state.found.map(f => {
               const k = wordKey(f.w);
@@ -200,7 +204,7 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
         .words-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5ad2ff, #8cf08c); border-radius: 1rem; transition: width 0.4s; }
         .words-reached { color: #ffe27a; }
         .words-head-buttons { display: flex; gap: 0.5rem; }
-        .words-chips { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.35rem 0.4rem; overflow: hidden; }
+        .words-chips { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.35rem 0.4rem; overflow-y: auto; overscroll-behavior: contain; }
         .words-chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.15em 0.7em; border-radius: 2em; font-weight: 700;
           font-size: max(0.72rem, calc(var(--wfs, 3) * 1cqmin)); color: #fff; background: color-mix(in srgb, var(--kc, #8ad) 38%, #1b1b3a); border: 2px solid var(--kc, #8ad); }
         .words-chip.ghost { border-style: dashed; background: rgba(255,255,255,0.1); border-color: #ffe27a; color: #ffe27a; letter-spacing: 0.08em; }
