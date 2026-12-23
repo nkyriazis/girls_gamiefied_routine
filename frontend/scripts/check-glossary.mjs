@@ -186,10 +186,11 @@ const ENFORCED = [
   {
     term: 'Alarm',
     // «Ειδοποίηση» where an alarm is: its card, the owl's alarm step, the warning about an «alarm» id, and the
-    // uploads' hint for its sound. It owns «ξυπνητήρι», so the word means only the alarm.
+    // uploads' hint for its sound, and the devices' hint before the first PIN (#181). It owns «ξυπνητήρι», so the word means only the alarm.
     scope: [
       'frontend/src/components/GlobalAlarm.tsx', { file: 'frontend/src/components/Dashboard.help.ts', parts: ['alarm.dismiss'] },
       { file: 'backend/src/configChecks.ts', parts: ['reservedIds'] }, 'frontend/src/components/parent/advanced/UploadsPanel.tsx',
+      'frontend/src/components/parent/settings/DevicesEditor.tsx',
     ],
     owns: [{ word: 'ξυπνητήρι', stem: 'ξυπνητηρ' }],
   },
