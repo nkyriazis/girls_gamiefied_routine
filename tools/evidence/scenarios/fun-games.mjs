@@ -22,10 +22,10 @@ const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'content-type
 const ARROW = { up: '▲', down: '▼', left: '◀', right: '▶' };
 
 const until = async (fn, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return true; await pause(40); } return false; };
-const watch = page => {
-  const seen = { game: null };
+const watch = page => { // `game` is the one `want` names, else the newest
+  const seen = { all: [], want: null, get game() { return this.all.find(g => g.id === this.want) ?? (this.want ? null : this.all[0] ?? null); } };
   page.on('websocket', ws => ws.on('framereceived', f => {
-    try { const m = JSON.parse(f.payload); if (m.type === 'STATE') seen.game = m.payload.funGames?.[0] ?? null; } catch { /* not a state */ }
+    try { const m = JSON.parse(f.payload); if (m.type === 'STATE') seen.all = m.payload.funGames ?? []; } catch { /* not a state */ }
   }));
   return seen;
 };
@@ -175,18 +175,21 @@ const TOUCH = {
       const key = WORD_PUZZLES[s.puzzle].words.map(wordKey).find(k => !s.found.some(f => wordKey(f.w) === k));
       const slot = ctx.shared ? page.locator('.words-slot').nth(ctx.kids.indexOf(kid)) : page.locator('.words-slot').first();
       const tiles = slot.locator('.words-tile');
-      const n = await tiles.count();
-      const used = new Set();
-      for (const ch of key) {
+      await until(async () => (await tiles.count()) === s.letters.length, 4000);
+      for (const ch of key) { // each time from the tiles as they are now: a tapped one is `used`
+        const n = await tiles.count();
         let hit = -1;
-        for (let i = 0; i < n && hit < 0; i++) if (!used.has(i) && (await tiles.nth(i).innerText()).toLowerCase() === ch.toLowerCase()) hit = i;
-        if (hit < 0) return ctx.fail(`no tile for «${ch}»`);
-        used.add(hit);
+        for (let i = 0; i < n && hit < 0; i++) {
+          if ((await tiles.nth(i).getAttribute('class')).includes('used')) continue;
+          if ((await tiles.nth(i).innerText()).toLowerCase() === ch.toLowerCase()) hit = i;
+        }
+        if (hit < 0) return ctx.fail(`no tile for «${ch}» in ${s.letters}: ${JSON.stringify(await tiles.evaluateAll(els => els.map(e => e.innerText + (e.className.includes('used') ? '*' : ''))))}`);
         await touch.tapEl(page, tiles.nth(hit));
+        await pause(300); // the typed row may grow and move the tiles
       }
       const found = s.found.length;
       await touch.tapEl(page, slot.locator('.words-btn.go'));
-      if (!await until(() => ctx.game().state.found.length > found)) return ctx.fail(`the word ${key} was not played`);
+      if (!await until(() => ctx.game().state.found.length > found)) { await page.screenshot({ path: 'words-fail.png' }); return ctx.fail(`the word ${key} was not played`); }
       await ctx.moved(kid.id);
     }
   },
@@ -259,9 +262,13 @@ for (const size of SIZES) {
       if (!TOUCH[kind] || !FINISH[kind] || !SIGNS[kind]) { f('no moves for this game in fun-games.mjs'); continue; }
       await a.open('/');
       if (way === 'own') await b.open('/');
+      for (const g of sa.all) await fetch(`${API}/api/fun-games/${g.id}?stop=1`, { method: 'DELETE' }); // leftovers of an earlier run
+      sa.want = sb.want = null;
+      await until(() => !sa.all.length, 3000);
       await startFromMenu(a, kind);
       if (!await until(() => sa.game?.kind === kind, 6000)) { f('the game did not start from the menu'); continue; }
       const id = sa.game.id;
+      sa.want = sb.want = id;
       if (way === 'own') {
         await a.page.getByLabel(A.name, { exact: true }).click();
         await b.page.locator('.group-game-fab').click();
@@ -333,7 +340,7 @@ for (const size of SIZES) {
           }
         }
       }
-      await fetch(`${API}/api/fun-games/${id}`, { method: 'DELETE' });
+      await fetch(`${API}/api/fun-games/${id}?stop=1`, { method: 'DELETE' });
     } catch (e) {
       f(`threw: ${e.message.split('\n')[0]}`);
     }
