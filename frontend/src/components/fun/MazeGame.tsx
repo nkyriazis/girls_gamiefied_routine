@@ -133,10 +133,10 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
           <svg viewBox={`-0.15 -0.15 ${s.w + 0.3} ${s.h + 0.3}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Λαβύρινθος">
             <rect x="0" y="0" width={s.w} height={s.h} rx="0.2" fill="#23234d" />
             {s.path.length > 1 && (
-              <polyline points={s.path.map(c => `${xy(c).x},${xy(c).y}`).join(' ')} fill="none" stroke="rgba(255,209,102,0.22)"
-                strokeWidth="0.5" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={s.path.map(c => `${xy(c).x},${xy(c).y}`).join(' ')} fill="none" stroke="rgba(255,209,102,0.16)"
+                strokeWidth="0.3" strokeLinecap="round" strokeLinejoin="round" />
             )}
-            <path d={walls} stroke="#9aa0ff" strokeWidth="0.14" strokeLinecap="round" fill="none" className="maze-walls" />
+            <path d={walls} stroke="#9aa0ff" strokeWidth="0.09" strokeLinecap="round" fill="none" className="maze-walls" />
             <motion.g animate={doorOpen ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ repeat: doorOpen ? Infinity : 0, duration: 1.4 }}
               style={{ originX: `${door.x}px`, originY: `${door.y}px`, transformBox: 'view-box' }}>
               <circle cx={door.x} cy={door.y} r="0.46" fill={doorOpen ? 'rgba(120,255,160,0.35)' : 'rgba(255,255,255,0.08)'} />
@@ -154,7 +154,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
                 animate={bump.n === 0 ? undefined : { x: [0, bump.dir === 'left' ? -0.12 : bump.dir === 'right' ? 0.12 : 0, 0, bump.dir === 'left' ? -0.06 : bump.dir === 'right' ? 0.06 : 0, 0],
                   y: [0, bump.dir === 'up' ? -0.12 : bump.dir === 'down' ? 0.12 : 0, 0, bump.dir === 'up' ? -0.06 : bump.dir === 'down' ? 0.06 : 0, 0] }}
                 transition={{ duration: 0.3 }}>
-                <motion.g animate={s.done ? { y: [0, -0.3, 0], rotate: [0, 360] } : { y: [0, -0.04, 0] }}
+                <motion.g animate={s.done ? { y: [0, -0.3, 0], scaleY: [1, 1.15, 0.9, 1] } : { y: [0, -0.04, 0] }}
                   transition={{ repeat: Infinity, duration: s.done ? 0.8 : 1.6 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
                   <ellipse cx="0" cy="0.32" rx="0.3" ry="0.08" fill="rgba(0,0,0,0.35)" />
                   <circle cx="0" cy="0" r="0.33" fill={CREATURE} stroke="#fff3c4" strokeWidth="0.04" />
@@ -174,7 +174,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
           gap: clamp(0.3rem, 1.5cqw, 1rem); padding: 0.2rem clamp(0.3rem, 1.5cqw, 1rem) 0.4rem;
           --btn: clamp(56px, 17cqh, 96px); }
         .maze-root.solo { --btn: clamp(64px, 22cqh, 120px); }
-        .maze-side.side-0 { grid-column: 1; grid-row: 1; }
+        .maze-side.side-0 { grid-column: 1; grid-row: 1; padding-bottom: 84px; } /* the owl sits at the bottom left */
         .maze-side.side-1 { grid-column: 3; grid-row: 1; }
         .maze-stage { grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
         .maze-side { display: flex; flex-direction: column; justify-content: center; gap: clamp(0.4rem, 2cqh, 1rem); }
@@ -193,11 +193,11 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
         .maze-svg-box svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 6px rgba(120,130,255,0.35)); }
         @container (orientation: portrait) {
           .maze-root { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto;
-            --btn: clamp(48px, min(15cqh, 92cqw / (var(--cols) + 0.7)), 96px); }
-          .maze-root.solo { --btn: clamp(64px, min(15cqh, 92cqw / (var(--cols) + 0.7)), 120px); }
+            --btn: clamp(48px, min(15cqh, (92cqw - 96px) / (var(--cols) + 0.7)), 96px); }
+          .maze-root.solo { --btn: clamp(64px, min(17cqh, (92cqw - 96px) / (var(--cols) + 0.7)), 120px); }
           .maze-stage { grid-column: 1 / -1; grid-row: 1; }
-          .maze-side.side-0 { grid-column: 1; grid-row: 2; flex-direction: row; justify-content: flex-start; align-items: flex-end; }
-          .maze-side.side-1 { grid-column: 2; grid-row: 2; flex-direction: row; justify-content: flex-end; align-items: flex-end; }
+          .maze-side.side-0 { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; padding: 0 0 0 96px; }
+          .maze-side.side-1 { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; }
           .maze-ghost { max-width: 7rem; font-size: 0.8rem; }
         }
       `}</style>
