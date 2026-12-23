@@ -131,7 +131,7 @@ export const BoxesGame: React.FC<FunBoardProps<'boxes'>> = ({ game, players, her
                     style={{ transformOrigin: `${x + CELL / 2}px ${y + CELL / 2}px` }} transition={{ type: 'spring', stiffness: 260, damping: 12 }}>
                     <rect x={x + 6} y={y + 6} width={CELL - 12} height={CELL - 12} rx={14} fill={colour(o!)} fillOpacity={0.4} />
                     <foreignObject x={x + 20} y={y + 20} width={CELL - 40} height={CELL - 40}>
-                      <div className="boxes-face">{p ? <SmartIcon size={Math.max(20, (CELL - 40) * scale)} value={p.avatar || '👧'} /> : null}</div>
+                      <div className="boxes-face">{p ? <SmartIcon size={CELL - 44} value={p.avatar || '👧'} /> : null}</div>
                     </foreignObject>
                   </motion.g>
                 );
