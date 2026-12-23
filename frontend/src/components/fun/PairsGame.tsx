@@ -27,7 +27,7 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
     return () => ro.disconnect();
   }, []);
   const gap = Math.max(4, Math.min(12, Math.round(Math.min(box.w, box.h) / 45)));
-  const grid = pairsGrid(n, box.w, box.h, gap);
+  const grid = pairsGrid(n, box.w - 16, box.h - 12, gap);
 
   // A miss stays on show for a moment, then turns back here; one already there at load is face down
   const missKey = s.open.length === 2 ? s.flips : null;
