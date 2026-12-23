@@ -41,7 +41,7 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
         <motion.div className="fun-card" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}>
           <div className="fun-head">
             {kind && <button className="fun-round" aria-label="Πίσω" {...sound('close')} onClick={() => setKind(null)}>←</button>}
-            <h2>{kind ? <><img className="fun-badge small" src={`/fun/badge-${kind}.webp`} alt="" /> {FUN_WORDS[kind].title}</> : '🎲 Παιχνίδια'}</h2>
+            <h2>{kind ? <><img className="fun-badge small" src={`/fun/badge-${kind}.webp`} alt="" /> {FUN_WORDS[kind].title}</> : <><img className="fun-badge small" src="/fun/badge-games.webp" alt="" /> Παιχνίδια</>}</h2>
             <button className="fun-round" aria-label="Κλείσιμο" {...sound('close')} onClick={onClose}>✕</button>
           </div>
           {kind ? <Setup kind={kind} users={users} onStarted={onOpen} /> : (
@@ -76,7 +76,7 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
                   </button>
                 ))}
                 <button className="fun-tile" {...sound('open')} onClick={onGroupGame}>
-                  <span className="fun-icon">📚</span>
+                  <img className="fun-badge" src="/fun/badge-group.webp" alt="" />
                   <span className="fun-name">Παιχνίδι παρέας</span>
                   <span className="fun-blurb">Ερωτήσεις με τη σειρά, για αστέρια.</span>
                 </button>
@@ -92,7 +92,7 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
             background: linear-gradient(135deg, #2a2a4a 0%, #1a1a3a 100%); border: 2px solid rgba(255,255,255,0.1); }
           .fun-head { display: flex; align-items: center; gap: 0.75rem; }
           .fun-head h2 { flex: 1; margin: 0; font-size: clamp(1.3rem, 4dvh, 1.8rem); }
-          .fun-round { width: 48px; height: 48px; flex: none; border: none; border-radius: 50%; font-size: 1.3rem; color: white;
+          .fun-round { display: grid; place-items: center; padding: 0; width: 48px; height: 48px; flex: none; border: none; border-radius: 50%; font-size: 1.3rem; color: white;
             background: rgba(255,255,255,0.12); cursor: pointer; }
           .fun-scroll { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 1rem; }
           .fun-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 0.8rem; }
@@ -103,7 +103,6 @@ export const GamesMenu: React.FC<GamesMenuProps> = ({ onClose, onGroupGame, onOp
           .fun-row { display: flex; align-items: center; gap: 0.5rem; }
           .fun-join { flex: 1; min-width: 0; gap: 0.8rem; padding: 0.6rem 1rem; border-color: gold; background: rgba(255,215,0,0.12); text-align: left; }
           .fun-join .fun-name { flex: 1; }
-          .fun-icon { font-size: clamp(1.8rem, 6dvh, 2.6rem); line-height: 1.1; }
           .fun-badge { width: clamp(56px, 15dvh, 104px); aspect-ratio: 1; }
           .fun-badge.small, .fun-join .fun-badge { width: 48px; vertical-align: middle; }
           .fun-name { font-weight: 700; font-size: 1.05rem; }

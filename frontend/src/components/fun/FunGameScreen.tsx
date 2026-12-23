@@ -97,7 +97,7 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
             border: 3px solid transparent; background: rgba(255,255,255,0.1); color: white; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
           .fun-here button.on { border-color: gold; background: rgba(255,215,0,0.2); }
           .fun-here-label { font-size: 0.9rem; color: #b8b8d8; }
-          .fun-exit { width: 48px; height: 48px; flex: none; border: none; border-radius: 50%; font-size: 1.3rem; color: white;
+          .fun-exit { display: grid; place-items: center; padding: 0; width: 48px; height: 48px; flex: none; border: none; border-radius: 50%; font-size: 1.3rem; color: white;
             background: rgba(255,255,255,0.12); cursor: pointer; }
           .fun-board { flex: 1; min-height: 0; container-type: size; position: relative; }
           .fun-failed { flex: none; text-align: center; font-weight: 600; color: #ff8a8a; }
