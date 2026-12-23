@@ -14,7 +14,8 @@ const never = () => { throw new Error('the rules asked for a random number the t
 const wrapped = (rules, players, state, user, move, random) =>
   !rules.over(state) && players.includes(user) ? rules.move(state, user, move, random) : null;
 
-game.startChecks?.();
+const findings = game.startChecks?.() ?? [];
+for (const f of findings) console.error(`FINDING ${kind}: start: ${f}`);
 
 const traces = generateTraces(kind, { traces: Number(nTraces), steps: Number(nSteps) });
 let steps = 0, applied = 0, rejected = 0, again = 0, mismatches = 0;
@@ -57,4 +58,4 @@ for (const [t, trace] of traces.entries()) {
 console.log(`${mismatches ? 'FAIL' : 'ok  '}  ${kind}: replayed ${traces.length} traces, ${steps} steps (${applied} moves played, ${rejected} refused, ${again} again), ${mismatches} mismatches; ${JSON.stringify(stats)}`);
 const need = game.needs?.(stats, { applied, rejected, again }) ?? [];
 for (const n of need) { console.error(`FAIL  ${kind}: vacuous replay: ${n}`); mismatches++; }
-process.exit(mismatches ? 1 : 0);
+process.exit(mismatches || findings.length ? 1 : 0);

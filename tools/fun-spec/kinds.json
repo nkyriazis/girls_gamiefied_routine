@@ -1,6 +1,44 @@
 {
-  "pairs": {
-    "steps": 60, "samples": 3000, "depth": 14, "inductive": true,
-    "witnesses": ["neverHit", "neverMiss", "neverMissPassed", "neverHitKeeps", "neverRejectedWrongKid", "neverRejectedStranger", "neverRejectedRepeat", "neverComplete", "neverCompleteAlone", "neverCompleteTogether", "neverAgain", "neverMissThenOverRejected"]
-  }
+ "pairs": {
+  "steps": 60,
+  "samples": 3000,
+  "depth": 14,
+  "inductive": false,
+  "witnesses": [
+   "neverHit",
+   "neverMiss",
+   "neverMissPassed",
+   "neverHitKeeps",
+   "neverRejectedWrongKid",
+   "neverRejectedStranger",
+   "neverRejectedRepeat",
+   "neverComplete",
+   "neverCompleteAlone",
+   "neverCompleteTogether",
+   "neverAgain",
+   "neverMissThenOverRejected"
+  ]
+ },
+ "boxes": {
+  "steps": 60,
+  "samples": 3000,
+  "depth": 14,
+  "inductive": false,
+  "witnesses": [
+   "neverClose",
+   "neverKeepsTurn",
+   "neverPasses",
+   "neverDouble",
+   "neverOver",
+   "neverTie",
+   "neverThreeKids",
+   "neverHeadStart",
+   "neverOverWithHead",
+   "neverRejectedWrongKid",
+   "neverRejectedStranger",
+   "neverRejectedTaken",
+   "neverRejectedOffBoard",
+   "neverAgain"
+  ]
+ }
 }

@@ -16,6 +16,8 @@ export function generateTraces(kind, { traces, steps, invariant = 'inv' }) {
       '--max-samples', String(traces), '--n-traces', String(traces), '--max-steps', String(steps), '--seed', SEED,
       '--out-itf', join(dir, 'trace_{seq}.itf.json')], { stdio: 'pipe', env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=3072' } });
     return readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  } catch (e) {
+    throw new Error(`quint run failed on ${kind}: ${e.stdout ?? ''}${e.stderr ?? ''}`.slice(0, 3000));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
