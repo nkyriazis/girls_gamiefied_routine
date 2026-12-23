@@ -444,17 +444,6 @@ const styles = `
           color: #a0a0ff;
         }
 
-        /* A short screen (800x480): the question, the turn line and the first answers fit above the fold */
-        @media (max-height: 560px) {
-          .game-header { padding: 0.5rem 1.5rem; }
-          .exercise-stage { padding: 0.5rem 1.5rem; }
-          .exercise-content { gap: 0.5rem; }
-          .exercise-reward { font-size: 1rem; padding: 0.15rem 0.8rem; }
-          .exercise-title { font-size: 1.6rem; }
-          .exercise-question { font-size: 1.4rem; margin: 0.25rem 0; }
-          .renderer-container { min-height: 0; }
-        }
-
         .turn-line {
           font-size: clamp(1rem, 3.2dvh, 1.4rem);
           font-weight: bold;
@@ -464,12 +453,23 @@ const styles = `
         }
         .turn-line.mine { color: #1a1a2e; background: gold; }
         .turn-line.waiting { color: #fff; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.3); }
-        .renderer-container.not-yours { opacity: 0.45; filter: grayscale(0.6); }
+        .renderer-container.not-yours { filter: grayscale(0.6); } /* disabled already dims them; still readable */
 
         .renderer-container {
           width: 100%;
           max-width: 800px;
           min-height: 200px;
+        }
+
+        /* A short screen (800x480): the question, the turn line and the first answers fit above the fold */
+        @media (max-height: 560px) {
+          .game-header { padding: 0.5rem 1.5rem; }
+          .exercise-stage { padding: 0.5rem 1.5rem; }
+          .exercise-content { gap: 0.5rem; }
+          .exercise-reward { font-size: 1rem; padding: 0.15rem 0.8rem; }
+          .exercise-title { font-size: 1.6rem; }
+          .exercise-question { font-size: 1.4rem; margin: 0.25rem 0; }
+          .renderer-container { min-height: 0; }
         }
 
         /* Results Screen */
