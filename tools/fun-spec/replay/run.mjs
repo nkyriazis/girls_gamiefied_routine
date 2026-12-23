@@ -22,9 +22,11 @@ let steps = 0, applied = 0, rejected = 0, again = 0, mismatches = 0;
 const stats = {};
 for (const [t, trace] of traces.entries()) {
   const sts = trace.states;
-  let { state, players } = game.first(sts[0]);
+  let { state, players } = game.first(sts[0], t);
+  game.check?.(state, null, 'first');
   for (let i = 1; i < sts.length; i++) {
-    const ev = game.event(sts[i], sts[i - 1]);
+    const ev = game.event(sts[i], sts[i - 1], state);
+    const before = state;
     let got, expected, label;
     if (ev.again) {
       // «Πάλι!»: only a finished game starts over; the deal is new (the screens follow the same id), the order rotates
@@ -42,6 +44,11 @@ for (const [t, trace] of traces.entries()) {
       else if (next !== null) { got = game.canon(next); expected = game.decode(sts[i], players); state = next; }
       else { got = expected = 'null'; }
       moved ? applied++ : rejected++;
+    }
+    if (!isDeepStrictEqual(got, expected) === false && typeof game.check === 'function') {
+      try { game.check(state, before, ev.again ? 'again' : 'move'); } catch (e) {
+        got = `the rules' own property failed: ${e.message}`; expected = 'holds';
+      }
     }
     steps++;
     if (!isDeepStrictEqual(got, expected)) {

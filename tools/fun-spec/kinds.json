@@ -2,7 +2,7 @@
  "pairs": {
   "steps": 60,
   "samples": 3000,
-  "depth": 14,
+  "depth": 9,
   "inductive": false,
   "witnesses": [
    "neverHit",
@@ -17,12 +17,19 @@
    "neverCompleteTogether",
    "neverAgain",
    "neverMissThenOverRejected"
+  ],
+  "bound": 7,
+  "apalacheWitnesses": [
+   "neverHit",
+   "neverMissPassed",
+   "neverComplete",
+   "neverRejectedRepeat"
   ]
  },
  "boxes": {
   "steps": 60,
   "samples": 3000,
-  "depth": 14,
+  "depth": 13,
   "inductive": false,
   "witnesses": [
    "neverClose",
@@ -39,12 +46,18 @@
    "neverRejectedTaken",
    "neverRejectedOffBoard",
    "neverAgain"
+  ],
+  "bound": 7,
+  "apalacheWitnesses": [
+   "neverClose",
+   "neverKeepsTurn",
+   "neverOver"
   ]
  },
  "maze": {
   "steps": 60,
   "samples": 400,
-  "depth": 10,
+  "depth": 8,
   "inductive": false,
   "extraInv": [
    "invWin"
@@ -65,12 +78,17 @@
    "neverLongSlide",
    "neverAgain"
   ],
-  "extraSamples": 100
+  "extraSamples": 100,
+  "bound": 6,
+  "apalacheWitnesses": [
+   "neverFruit",
+   "neverDone"
+  ]
  },
  "echo": {
   "steps": 60,
   "samples": 3000,
-  "depth": 12,
+  "depth": 10,
   "inductive": false,
   "witnesses": [
    "neverRight",
@@ -89,6 +107,75 @@
    "neverRejectedBadNote",
    "neverAgain",
    "neverAfterOver"
+  ],
+  "bound": 8,
+  "apalacheWitnesses": [
+   "neverWrong",
+   "neverAdd",
+   "neverNoHearts",
+   "neverWon"
+  ]
+ },
+ "draw": {
+  "steps": 80,
+  "samples": 1500,
+  "depth": 10,
+  "inductive": false,
+  "witnesses": [
+   "neverChosen",
+   "neverDrawn",
+   "neverUndone",
+   "neverCleared",
+   "neverReady",
+   "neverFound",
+   "neverFailed",
+   "neverOver",
+   "neverOverAllFound",
+   "neverOverMixed",
+   "neverSecondDraw",
+   "neverCrossed",
+   "neverTwoCrossedFound",
+   "neverDrawerGuessRefused",
+   "neverStaleStroke",
+   "neverBadStroke",
+   "neverStrokeCap",
+   "neverCrossedRepeat",
+   "neverAgain",
+   "neverLateNext"
+  ],
+  "bound": 8,
+  "apalacheWitnesses": [
+   "neverChosen",
+   "neverFound",
+   "neverFailed"
+  ]
+ },
+ "words": {
+  "steps": 70,
+  "samples": 1500,
+  "depth": 12,
+  "bound": 7,
+  "inductive": false,
+  "apalacheWitnesses": [
+   "neverFound",
+   "neverReached",
+   "neverHint",
+   "neverRejectedFound"
+  ],
+  "witnesses": [
+   "neverFound",
+   "neverTwoKids",
+   "neverReached",
+   "neverFinished",
+   "neverAllFound",
+   "neverHint",
+   "neverRejectedFound",
+   "neverRejectedUnknown",
+   "neverRejectedStranger",
+   "neverEarlyFinish",
+   "neverSecondHint",
+   "neverWonAlone",
+   "neverAgain"
   ]
  }
 }

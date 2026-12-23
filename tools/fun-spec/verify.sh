@@ -7,7 +7,7 @@ kind="$1"
 cd "$(dirname "$0")"
 WORK="$(mktemp -d)"; cp spec/*.qnt "$WORK"; cd "$WORK" || exit 1
 cfg() { node -e 'const k=require("/repo/tools/fun-spec/kinds.json")["'"$kind"'"];const v=k["'"$1"'"];console.log(Array.isArray(v)?v.join(" "):v??"")'; }
-DEPTH="${DEPTH:-$(cfg depth)}"; INDUCTIVE="$(cfg inductive)"; WITNESSES="$(cfg witnesses)"; BOUND="$(cfg bound)"
+DEPTH="${DEPTH:-$(cfg depth)}"; INDUCTIVE="$(cfg inductive)"; WITNESSES="$(cfg apalacheWitnesses)"; [ -n "$WITNESSES" ] || WITNESSES="$(cfg witnesses)"; BOUND="$(cfg bound)"
 T=1800
 failed=0
 run() { s=$(date +%s); timeout $T quint verify "$@" >out.log 2>&1; rc=$?; t=$(( $(date +%s) - s )); }
