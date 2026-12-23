@@ -168,7 +168,7 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
   const actor = trays[0]?.id;
 
   return (
-    <div className={`words-board n${Math.min(trays.length, 2)}`}>
+    <div className={`words-board n${Math.min(trays.length, 2)}`} data-found={state.found.length}>
       <List state={state} players={players} wiggle={wiggle} over={over} canAct={!!actor} cheer={cheer}
         onHint={() => { if (actor) void move(actor, { type: 'hint' }); }}
         onFinish={() => { if (actor) void move(actor, { type: 'finish' }); }} />

@@ -139,7 +139,7 @@ const DrawBoard: React.FC<InnerBoardProps<'draw'>> = ({ game, players, delivery,
   const pendingShown = pending.filter(p => p.n >= s.seq);
 
   return (
-    <div className="draw-root">
+    <div className="draw-root" data-phase={s.phase} data-round={s.round} data-strokes={s.strokes.length} data-wrong={s.wrong.length}>
       <div className="draw-top">
         <span className="draw-chip">Γύρος {s.round + 1}/{s.rounds}</span>
         <span className="draw-chip">Λέξεις: {s.found}</span>

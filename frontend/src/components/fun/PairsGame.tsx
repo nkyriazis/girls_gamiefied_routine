@@ -74,7 +74,7 @@ const PairsBoard: React.FC<InnerBoardProps<'pairs'>> = ({ game, players, deliver
   const pairsOf = (id: string) => s.found.filter(f => f === id).length / 2;
 
   return (
-    <div className="pairs-board">
+    <div className="pairs-board" data-flips={s.flips}>
       <div className="pairs-strip">
         {solo ? (
           <div className="pairs-chip on" style={{ ['--kid' as string]: colorOf(s.order[0]) }}>
