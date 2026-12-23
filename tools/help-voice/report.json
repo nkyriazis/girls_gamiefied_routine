@@ -2,7 +2,7 @@
  {
   "say": "Γεια σου! Είμαι η Βάγια, η κουκουβάγια-βοηθός. Έλα να σου δείξω τι κάνει κάθε κουμπί.",
   "where": [
-   "home-5/hello"
+   "home-6/hello"
   ],
   "id": "01e7695f4697",
   "ok": true,
@@ -34,7 +34,7 @@
  {
   "say": "Εδώ βλέπεις την ώρα και τη μέρα. Όταν είναι ώρα για ρουτίνα, εμφανίζεται εδώ.",
   "where": [
-   "home-5/home.clock"
+   "home-6/home.clock"
   ],
   "id": "81cc494f6809",
   "ok": true,
@@ -65,7 +65,7 @@
  {
   "say": "Η δική σου γωνιά. Πάτα τη φατσούλα σου: βλέπεις τα αστέρια σου, κερδίζεις κι άλλα και τα ξοδεύεις σε ανταμοιβές.",
   "where": [
-   "home-5/home.kid"
+   "home-6/home.kid"
   ],
   "id": "2197a02efa47",
   "ok": true,
@@ -95,41 +95,41 @@
   "lufs": -16.2
  },
  {
-  "say": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.",
+  "say": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις. Ο αριθμός λέει πόσες περιμένουν.",
   "where": [
-   "home-5/home.exercises"
+   "home-6/home.exercises"
   ],
-  "id": "e2814f506bc6",
+  "id": "946d31f300be",
   "ok": true,
   "takes": 3,
-  "tried": 6,
-  "seed": 5,
-  "heard": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.",
+  "tried": 3,
+  "seed": 2,
+  "heard": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις. Ο αριθμός λέει πόσες περιμένουν.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.9961,
-  "f0": 306,
-  "lively": 5.49,
-  "secs": 5.79,
-  "peak": 0.736,
-  "rate": 14.0,
+  "greek": 0.9917,
+  "f0": 233,
+  "lively": 5.1,
+  "secs": 5.06,
+  "peak": 0.649,
+  "rate": 15.0,
   "clean": {
-   "pesq": 3.95,
-   "stoi": 0.99,
-   "si_sdr": 29.9,
+   "pesq": 3.94,
+   "stoi": 0.988,
+   "si_sdr": 27.6,
    "outlier": false
   },
-  "same_voice": 0.907,
-  "clip": "help-voice/e2814f506bc6.mp3",
+  "same_voice": 0.923,
+  "clip": "help-voice/946d31f300be.mp3",
   "shipped_cer": 0.0,
-  "shipped_heard": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις όλων. Ο αριθμός λέει πόσες περιμένουν.",
-  "kb": 45.8,
+  "shipped_heard": "Ασκήσεις της ημέρας. Οι σημερινές ασκήσεις. Ο αριθμός λέει πόσες περιμένουν.",
+  "kb": 40.0,
   "lufs": -16.1
  },
  {
   "say": "Δουλειές του σπιτιού! Αναλαμβάνεις μία, την κάνεις, ένας γονιός την επιβεβαιώνει και παίρνεις αστέρια.",
   "where": [
-   "home-5/home.chores"
+   "home-6/home.chores"
   ],
   "id": "0cc5e478af19",
   "ok": true,
@@ -161,7 +161,7 @@
  {
   "say": "Επιτυχίες στο σχολείο και έξω! Πατάς «Το πέτυχα», ένας γονιός το επιβεβαιώνει και παίρνεις αστέρια.",
   "where": [
-   "home-5/home.achievements"
+   "home-6/home.achievements"
   ],
   "id": "f1cb490edc68",
   "ok": true,
@@ -193,7 +193,7 @@
  {
   "say": "Παιχνίδι παρέας. Ερωτήσεις για όλα τα παιδιά μαζί, με τη σειρά, μπροστά στην οθόνη.",
   "where": [
-   "home-5/home.game"
+   "home-6/home.game"
   ],
   "id": "a3bda84a091b",
   "ok": true,
@@ -225,7 +225,7 @@
  {
   "say": "Είμαι πάντα εδώ. Όποτε δεν ξέρεις τι να κάνεις, πάτα τη Βάγια, την κουκουβάγια, και θα σου δείξω.",
   "where": [
-   "home-5/help.owl",
+   "home-6/help.owl",
    "routine-3/help.owl"
   ],
   "id": "86fca530fdb9",
@@ -412,6 +412,102 @@
    "si_sdr": 28.0,
    "outlier": false
   },
+  "lufs": -16.1
+ },
+ {
+  "say": "Ποιο παιδί είσαι; Πάτα τη φατσούλα σου.",
+  "where": [
+   "login/login.kids"
+  ],
+  "id": "361929fa8be0",
+  "ok": true,
+  "takes": 3,
+  "tried": 3,
+  "seed": 2,
+  "heard": "Ποιο παιδί είσαι? Πάτα τη φατσούλα σου!",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.9951,
+  "f0": 203,
+  "lively": 6.1,
+  "secs": 2.54,
+  "peak": 0.582,
+  "rate": 15.4,
+  "clean": {
+   "pesq": 4.15,
+   "stoi": 0.998,
+   "si_sdr": 30.8,
+   "outlier": false
+  },
+  "same_voice": 0.922,
+  "clip": "help-voice/361929fa8be0.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Ποιο παιδί είσαι? Πάτα τη φατσούλα σου!",
+  "kb": 20.5,
+  "lufs": -16.9
+ },
+ {
+  "say": "Βάλε τα τέσσερα νούμερά σου. Αν κάνεις λάθος, δοκίμασε ξανά.",
+  "where": [
+   "login/login.keypad"
+  ],
+  "id": "5b45b2c7e025",
+  "ok": true,
+  "takes": 3,
+  "tried": 3,
+  "seed": 2,
+  "heard": "Βάλε τα τέσσερα νούμερά σου. Αν κάνεις λάθος, δοκίμασε ξανά.",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.999,
+  "f0": 233,
+  "lively": 5.17,
+  "secs": 3.83,
+  "peak": 0.544,
+  "rate": 15.7,
+  "clean": {
+   "pesq": 4.08,
+   "stoi": 0.997,
+   "si_sdr": 28.4,
+   "outlier": false
+  },
+  "same_voice": 0.927,
+  "clip": "help-voice/5b45b2c7e025.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Βάλε τα τέσσερα νούμερά σου. Αν κάνεις λάθος, δοκίμασε ξανά.",
+  "kb": 30.5,
+  "lufs": -16.2
+ },
+ {
+  "say": "Όλα τα παιδιά. Αυτό το κουμπί είναι για τους γονείς.",
+  "where": [
+   "login/login.all"
+  ],
+  "id": "4c8415b3c4c7",
+  "ok": true,
+  "takes": 3,
+  "tried": 3,
+  "seed": 3,
+  "heard": "Όλα τα παιδιά. Αυτό το κουμπί είναι για τους γονείς.",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.9902,
+  "f0": 229,
+  "lively": 6.77,
+  "secs": 4.03,
+  "peak": 0.531,
+  "rate": 12.9,
+  "clean": {
+   "pesq": 3.86,
+   "stoi": 0.988,
+   "si_sdr": 27.7,
+   "outlier": false
+  },
+  "same_voice": 0.894,
+  "clip": "help-voice/4c8415b3c4c7.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Όλα τα παιδιά. Αυτό το κουμπί είναι για τους γονείς.",
+  "kb": 32.1,
   "lufs": -16.1
  },
  {
@@ -793,10 +889,10 @@
    "store-2-revision-extra-library/exercises.extra",
    "store-2-revision-retry-extra/exercises.extra",
    "store-2-revision-retry-extra-library/exercises.extra",
-   "exercises-extra/exercises.extra",
-   "exercises-retry-extra/exercises.extra",
-   "exercises-revision-extra/exercises.extra",
-   "exercises-revision-retry-extra/exercises.extra"
+   "exercises-2-extra/exercises.extra",
+   "exercises-2-retry-extra/exercises.extra",
+   "exercises-2-revision-extra/exercises.extra",
+   "exercises-2-revision-retry-extra/exercises.extra"
   ],
   "id": "8cc921ee84a3",
   "ok": true,
@@ -836,10 +932,10 @@
    "store-2-revision-retry-library/exercises.retry",
    "store-2-revision-retry-extra/exercises.retry",
    "store-2-revision-retry-extra-library/exercises.retry",
-   "exercises-retry/exercises.retry",
-   "exercises-retry-extra/exercises.retry",
-   "exercises-revision-retry/exercises.retry",
-   "exercises-revision-retry-extra/exercises.retry"
+   "exercises-2-retry/exercises.retry",
+   "exercises-2-retry-extra/exercises.retry",
+   "exercises-2-revision-retry/exercises.retry",
+   "exercises-2-revision-retry-extra/exercises.retry"
   ],
   "id": "2d1aca9e77e5",
   "ok": true,
@@ -879,10 +975,10 @@
    "store-2-revision-retry-library/exercises.revision",
    "store-2-revision-retry-extra/exercises.revision",
    "store-2-revision-retry-extra-library/exercises.revision",
-   "exercises-revision/exercises.revision",
-   "exercises-revision-extra/exercises.revision",
-   "exercises-revision-retry/exercises.revision",
-   "exercises-revision-retry-extra/exercises.revision"
+   "exercises-2-revision/exercises.revision",
+   "exercises-2-revision-extra/exercises.revision",
+   "exercises-2-revision-retry/exercises.revision",
+   "exercises-2-revision-retry-extra/exercises.revision"
   ],
   "id": "b54ae5aa6869",
   "ok": true,
@@ -1388,54 +1484,55 @@
   "lufs": -16.2
  },
  {
-  "say": "Οι ασκήσεις σου. Κάθε παιδί έχει τις δικές του ασκήσεις για σήμερα.",
+  "say": "Οι ασκήσεις σου. Οι ασκήσεις που έχεις για σήμερα.",
   "where": [
-   "exercises/exercises.kid",
-   "exercises-extra/exercises.kid",
-   "exercises-retry/exercises.kid",
-   "exercises-retry-extra/exercises.kid",
-   "exercises-revision/exercises.kid",
-   "exercises-revision-extra/exercises.kid",
-   "exercises-revision-retry/exercises.kid",
-   "exercises-revision-retry-extra/exercises.kid"
+   "exercises-2/exercises.kid",
+   "exercises-2-extra/exercises.kid",
+   "exercises-2-retry/exercises.kid",
+   "exercises-2-retry-extra/exercises.kid",
+   "exercises-2-revision/exercises.kid",
+   "exercises-2-revision-extra/exercises.kid",
+   "exercises-2-revision-retry/exercises.kid",
+   "exercises-2-revision-retry-extra/exercises.kid"
   ],
-  "id": "9e092ab97845",
+  "id": "63f59572214a",
   "ok": true,
   "takes": 3,
+  "tried": 3,
   "seed": 2,
-  "heard": "Οι ασκήσεις σου. Κάθε παιδί έχει τις δικές του ασκήσεις για σήμερα.",
+  "heard": "Οι ασκήσεις σου. Οι ασκήσεις που έχεις για σήμερα.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.998,
-  "f0": 342,
-  "lively": 5.58,
-  "secs": 3.92,
-  "peak": 0.575,
-  "rate": 17.1,
-  "same_voice": 0.906,
-  "clip": "help-voice/9e092ab97845.mp3",
-  "shipped_cer": 0.0,
-  "shipped_heard": "Οι ασκήσεις σου. Κάθε παιδί έχει τις δικές του ασκήσεις για σήμερα.",
-  "kb": 31.1,
+  "greek": 0.9902,
+  "f0": 225,
+  "lively": 5.03,
+  "secs": 2.89,
+  "peak": 0.322,
+  "rate": 17.3,
   "clean": {
-   "pesq": 4.16,
-   "stoi": 0.99,
-   "si_sdr": 27.4,
+   "pesq": 4.12,
+   "stoi": 0.995,
+   "si_sdr": 29.3,
    "outlier": false
   },
-  "lufs": -16.1
+  "same_voice": 0.895,
+  "clip": "help-voice/63f59572214a.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Οι ασκήσεις σου. Οι ασκήσεις που έχεις για σήμερα.",
+  "kb": 23.1,
+  "lufs": -16.2
  },
  {
   "say": "Μια άσκηση. Πάτα την για να την ξεκινήσεις. Δεξιά βλέπεις πόσα αστέρια δίνει.",
   "where": [
-   "exercises/exercises.card",
-   "exercises-extra/exercises.card",
-   "exercises-retry/exercises.card",
-   "exercises-retry-extra/exercises.card",
-   "exercises-revision/exercises.card",
-   "exercises-revision-extra/exercises.card",
-   "exercises-revision-retry/exercises.card",
-   "exercises-revision-retry-extra/exercises.card"
+   "exercises-2/exercises.card",
+   "exercises-2-extra/exercises.card",
+   "exercises-2-retry/exercises.card",
+   "exercises-2-retry-extra/exercises.card",
+   "exercises-2-revision/exercises.card",
+   "exercises-2-revision-extra/exercises.card",
+   "exercises-2-revision-retry/exercises.card",
+   "exercises-2-revision-retry-extra/exercises.card"
   ],
   "id": "17307bcbe838",
   "ok": true,
@@ -1466,14 +1563,14 @@
  {
   "say": "Κι άλλο πρόβλημα. Τελείωσες; Ζήτα κι άλλο πρόβλημα, για κι άλλα αστέρια.",
   "where": [
-   "exercises/exercises.more",
-   "exercises-extra/exercises.more",
-   "exercises-retry/exercises.more",
-   "exercises-retry-extra/exercises.more",
-   "exercises-revision/exercises.more",
-   "exercises-revision-extra/exercises.more",
-   "exercises-revision-retry/exercises.more",
-   "exercises-revision-retry-extra/exercises.more"
+   "exercises-2/exercises.more",
+   "exercises-2-extra/exercises.more",
+   "exercises-2-retry/exercises.more",
+   "exercises-2-retry-extra/exercises.more",
+   "exercises-2-revision/exercises.more",
+   "exercises-2-revision-extra/exercises.more",
+   "exercises-2-revision-retry/exercises.more",
+   "exercises-2-revision-retry-extra/exercises.more"
   ],
   "id": "88fe115c6902",
   "ok": true,
@@ -3044,29 +3141,29 @@
   "id": "93fef38807ac",
   "ok": true,
   "takes": 3,
-  "tried": 3,
-  "seed": 2,
+  "tried": 6,
+  "seed": 4,
   "heard": "Ας δούμε! Εδώ βλέπεις ποιες βρήκες. Σε κάθε λάθος, διάβασε τι λέει το βιβλίο.",
   "cer": 0.0,
   "language": "el",
-  "greek": 0.9956,
-  "f0": 316,
-  "lively": 6.65,
-  "secs": 5.21,
-  "peak": 0.672,
-  "rate": 14.8,
+  "greek": 0.9941,
+  "f0": 200,
+  "lively": 6.93,
+  "secs": 5.39,
+  "peak": 0.577,
+  "rate": 14.3,
   "clean": {
-   "pesq": 3.75,
-   "stoi": 0.987,
-   "si_sdr": 19.3,
-   "outlier": true
+   "pesq": 4.05,
+   "stoi": 0.996,
+   "si_sdr": 30.6,
+   "outlier": false
   },
-  "same_voice": 0.935,
+  "same_voice": 0.948,
   "clip": "help-voice/93fef38807ac.mp3",
   "shipped_cer": 0.0,
   "shipped_heard": "Ας δούμε. Εδώ βλέπεις ποιες βρήκες. Σε κάθε λάθος, διάβασε τι λέει το βιβλίο.",
-  "kb": 41.3,
-  "lufs": -16.1
+  "kb": 42.7,
+  "lufs": -16.2
  },
  {
   "say": "Κι άλλες; Θες άλλες πέντε; Πάτα εδώ. Είναι πάντα καινούργιες ερωτήσεις.",
