@@ -75,3 +75,11 @@ test('one line can close two boxes; the game ends when every box is closed', () 
   s = boxesRules.move(s, 'a', { type: 'line', edge: shared }, Math.random)!;
   assert.equal(s.boxes[0], 0); assert.equal(s.boxes[1], 0); assert.equal(s.turn, 0);
 });
+
+test('head start: a board too small for all of them promises only the boxes it gave', () => {
+  for (const grades of [[3, 4, 5, 6], [3, 3, 6, 6], [1, 2, 3, 6]]) for (const level of [1, 2, 3] as const) for (let n = 1; n <= 20; n++) {
+    const s = boxesRules.start(grades.map((grade, i) => ({ id: `k${i}`, grade })), level, seeded(n));
+    assert.deepEqual(s.head, grades.map((_, i) => s.boxes.filter(o => o === i).length));
+    assert.ok(s.head[0] >= s.head[3] && s.head[0] > 0);
+  }
+});

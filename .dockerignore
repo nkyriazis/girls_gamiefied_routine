@@ -35,6 +35,7 @@ backend/*.tmp
 backend/*.invalid-*
 backend/*.pre-v*
 tools/help-voice/out
+tools/fun-spec/out
 tools/problem-gen/.out
 docs
 

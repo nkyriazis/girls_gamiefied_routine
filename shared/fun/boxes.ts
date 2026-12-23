@@ -57,10 +57,21 @@ export function boxesStart(players: FunPlayer[], level: FunLevel, random: Random
   const grades = players.map(p => p.grade);
   const known = grades.filter((g): g is number => typeof g === 'number');
   const top = known.length ? Math.max(...known) : 0;
-  const head = players.map(p => (typeof p.grade === 'number' ? Math.min(HEAD_START_MAX, Math.max(0, top - p.grade)) : 0));
-  const owners = head.flatMap((n, i) => Array<number>(n).fill(i));
+  const wanted = players.map(p => (typeof p.grade === 'number' ? Math.min(HEAD_START_MAX, Math.max(0, top - p.grade)) : 0));
+  // A small board may not hold them all: the kid furthest behind is served first, and `head` says what each really got
+  const owners: number[] = [];
+  const left = [...wanted];
+  while (Math.max(0, ...left) > 0) {
+    const i = left.indexOf(Math.max(...left));
+    owners.push(i);
+    left[i]--;
+  }
   let spots: number[] = [];
-  for (let tries = 0; tries < 200 && spots.length < owners.length; tries++) spots = apart(cols, rows, owners.length, random);
+  for (let tries = 0; tries < 200 && spots.length < owners.length; tries++) {
+    const found = apart(cols, rows, owners.length, random);
+    if (found.length > spots.length) spots = found;
+  }
+  const head = players.map((_, i) => owners.slice(0, spots.length).filter(o => o === i).length);
   spots.forEach((b, k) => {
     boxes[b] = owners[k];
     for (const e of boxEdges(cols, rows, b % cols, Math.floor(b / cols))) edges[e] = owners[k];
