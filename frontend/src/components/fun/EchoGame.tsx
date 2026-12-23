@@ -102,7 +102,7 @@ const EchoBoard: React.FC<InnerBoardProps<'echo'>> = ({ game, players, delivery,
   else say = 'Τώρα παίξε εσύ!';
 
   return (
-    <div className="echo-board">
+    <div className="echo-board" data-seq={s.seq}>
       <div className="echo-top">
         <div className="echo-turn" style={{ borderColor: color }}>
           {turnKid && <SmartIcon size={44} value={turnKid.avatar || '👧'} />}

@@ -116,7 +116,7 @@ const MazeBoard: React.FC<InnerBoardProps<'maze'>> = ({ game, players, delivery,
   const solo = real.length <= 1;
 
   return (
-    <div className={`maze-root ${solo ? 'solo' : ''}`} style={{ '--cols': colsOf(sides[0]) + colsOf(sides[1]) } as React.CSSProperties}>
+    <div className={`maze-root ${solo ? 'solo' : ''}`} data-moves={s.moves} style={{ '--cols': colsOf(sides[0]) + colsOf(sides[1]) } as React.CSSProperties}>
       {[0, 1].map(i => (
         <div key={i} className={`maze-side side-${i}`}>
           {sides[i].map(p => <Pad key={p.id} user={p} state={s} mine={actsHere(delivery, p.id)} faceSize={faceSize} press={press} />)}

@@ -44,7 +44,7 @@ const Tray: React.FC<TrayProps> = ({ player, letters, submit }) => {
   return (
     <div className="words-tray" style={{ '--kc': player.color, '--per': Math.ceil(n / 2) } as React.CSSProperties}>
       <div className="words-tray-head">
-        <SmartIcon size={34} value={player.avatar || '👧'} />
+        <span className="words-who"><SmartIcon size={34} value={player.avatar || '👧'} /></span>
         <span className="words-typed" aria-live="polite">
           {typed.length === 0 && <span className="words-typed-empty">Πάτα γράμματα…</span>}
           {typed.map(t => (
@@ -62,8 +62,8 @@ const Tray: React.FC<TrayProps> = ({ player, letters, submit }) => {
         ))}
       </div>
       <div className="words-buttons">
-        <button className="words-btn" {...sound('erase')} onClick={() => { setTyped([]); setSaid(null); }}>Σβήσε</button>
-        <button className="words-btn" {...sound('place')} onClick={() => setOrder(o => reshuffle(n, o, Math.random))}>Ανακάτεψε</button>
+        <button className="words-btn" aria-label="Σβήσε" {...sound('erase')} onClick={() => { setTyped([]); setSaid(null); }}><span className="words-bt">Σβήσε</span><span className="words-bi" aria-hidden="true">⌫</span></button>
+        <button className="words-btn" aria-label="Ανακάτεψε" {...sound('place')} onClick={() => setOrder(o => reshuffle(n, o, Math.random))}><span className="words-bt">Ανακάτεψε</span><span className="words-bi" aria-hidden="true">🔀</span></button>
         <button className="words-btn go" disabled={typed.length === 0 || busy} {...sound('none')} onClick={go}>Βάλ' τη!</button>
       </div>
     </div>
@@ -168,7 +168,7 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
   const actor = trays[0]?.id;
 
   return (
-    <div className={`words-board n${Math.min(trays.length, 2)}`}>
+    <div className={`words-board n${Math.min(trays.length, 2)}`} data-found={state.found.length}>
       <List state={state} players={players} wiggle={wiggle} over={over} canAct={!!actor} cheer={cheer}
         onHint={() => { if (actor) void move(actor, { type: 'hint' }); }}
         onFinish={() => { if (actor) void move(actor, { type: 'finish' }); }} />
@@ -223,7 +223,7 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
         .words-tray-head { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
         .words-typed { flex: 1; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 0.8rem; background: rgba(0,0,0,0.3); }
         .words-typed-empty { color: #8f8fb8; font-size: 0.95rem; }
-        .words-typed-tile { min-width: 36px; height: 40px; padding: 0; border: none; border-radius: 0.6rem; font: inherit; font-size: 1.4rem; font-weight: 800; color: #1a1a3a; background: #fff3c4; cursor: pointer; }
+        .words-typed-tile { min-width: 44px; height: 44px; padding: 0; border: none; border-radius: 0.6rem; font: inherit; font-size: 1.4rem; font-weight: 800; color: #1a1a3a; background: #fff3c4; cursor: pointer; }
         .words-say { min-height: 1.3em; font-size: 0.95rem; font-weight: 600; color: #ffd27a; text-align: center; }
         .words-tiles { --tw: clamp(44px, 12cqw, 76px); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
         @container (max-width: 520px) { .words-tiles { max-width: calc(var(--per) * (var(--tw) + 0.4rem)); } }
@@ -236,6 +236,9 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
         .words-btn.go { color: #1a1a3a; background: linear-gradient(to right, #8cf08c, #3ed6a0); }
         .words-btn.hint { color: #1a1a3a; background: #ffe27a; }
         .words-btn.finish { color: #1a1a3a; background: linear-gradient(to right, #ffcc33, #ffb300); }
+        .words-bi { display: none; }
+        /* A narrow tray (two kids side by side on a short screen): the buttons are icons in one row, and her face leaves the head to the typed word */
+        @container (max-width: 300px) { .words-bt, .words-who { display: none; } .words-bi { display: inline; font-size: 1.3rem; } .words-btn { min-width: 44px; padding: 0.3rem 0.7rem; } }
         .words-btn:disabled { opacity: 0.4; cursor: default; }
       `}</style>
     </div>

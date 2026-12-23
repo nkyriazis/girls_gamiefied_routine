@@ -96,7 +96,7 @@ const BoxesBoard: React.FC<InnerBoardProps<'boxes'>> = ({ game, players, deliver
   const boxes = s.boxes.map((o, b) => ({ o, b })).filter(x => x.o !== null);
 
   return (
-    <div className={`boxes-root ${wide ? 'wide' : 'tall'}`}>
+    <div className={`boxes-root ${wide ? 'wide' : 'tall'}`} data-edges={s.edges.filter(o => o !== null).length}>
       <div className="boxes-side">
         <div className="boxes-scores">
           {s.ids.map((id, i) => {
