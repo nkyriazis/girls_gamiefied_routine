@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
-import { type AlarmProps, type FlowRun, type KidRoutine, type RoutineRunOnScreen, type User } from '@shared/types';
+import { type AlarmProps, type FlowRun, type GroupGame, type KidRoutine, type RoutineRunOnScreen, type User } from '@shared/types';
 import { api } from '../api';
 import { InlineRoutinePlayer } from './InlineRoutinePlayer';
 import { GlobalAlarm } from './GlobalAlarm';
@@ -12,6 +12,7 @@ import { StoreModal } from './store/StoreModal';
 import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
 import { dismissAs } from '../context/kidView';
+import { backToBoard, hideResults, loadHiddenResults, resultsHidden } from '../context/groupTurn';
 import { useTouchDevice } from '../hooks/useTouchDevice';
 import { GroupGameSetup } from './GroupGameSetup';
 import { GroupGameScreen } from './GroupGameScreen';
@@ -52,6 +53,14 @@ export const Dashboard: React.FC = () => {
     users, kids, deeds, deedInstances,
     groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe, view
   } = useGame();
+  // Results she took off her own device (#181 part 3): hers only, the other kid still sees hers
+  const [hiddenResults, setHiddenResults] = useState(loadHiddenResults);
+  const shownGames = React.useMemo(() => groupGames.filter(g => !resultsHidden(view, g, hiddenResults)), [groupGames, view, hiddenResults]);
+  // «Επιστροφή στο Ταμπλό» on her device takes the results off that device; anywhere else, and «✕ Κλείσιμο» on a running game, close it for all
+  const closeGame = (game: GroupGame) => {
+    if (game.completedAt && backToBoard(view) === 'hide-here') setHiddenResults(list => hideResults(list, game.id));
+    else api.closeGroupGame(game.id);
+  };
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
   const dismissDeedNotification = useCallback((id: string) => {
     setDeedNotifications(prev => prev.filter(n => n.id !== id));
@@ -345,11 +354,11 @@ export const Dashboard: React.FC = () => {
       </AnimatePresence>
 
       <AnimatePresence>
-        {groupGames.length > 0 && (
+        {shownGames.length > 0 && (
           <GroupGameScreen
-            key={groupGames[0].id}
-            game={groupGames[0]}
-            onClose={() => api.closeGroupGame(groupGames[0].id)}
+            key={shownGames[0].id}
+            game={shownGames[0]}
+            onClose={() => closeGame(shownGames[0])}
           />
         )}
       </AnimatePresence>
