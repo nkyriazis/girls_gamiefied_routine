@@ -209,7 +209,7 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
                     {...sound('select')} onClick={() => setSize(i)}><span style={{ width: 8 + i * 12, height: 8 + i * 12 }} /></button>
                 ))}
                 <button className="draw-act" {...sound('none')} onClick={undo}>↩ Πίσω</button>
-                <button className="draw-act" {...sound('none')} onClick={clear}>🗑 Καθάρισε</button>
+                <button className="draw-act" {...sound('none')} onClick={clear}>🗑 Σβήσε</button>
               </div>
               {shared && <button className="draw-go" {...sound('none')} onClick={ready}>Έτοιμο, μαντέψτε!</button>}
             </div>
@@ -302,11 +302,11 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
           .draw-panel { width: clamp(230px, 36cqw, 380px); }
         }
         @container (max-aspect-ratio: 5/4) {
+          .draw-root { padding-bottom: 84px; } /* the owl sits in the bottom corner */
           .draw-options { grid-template-columns: repeat(3, 1fr); }
           .draw-choices { flex-direction: row; flex-wrap: wrap; }
           .draw-choices > * { flex: 1 1 30%; }
           .draw-secret, .draw-peek { flex: 1 1 100% !important; }
-          .draw-colors { grid-template-columns: repeat(8, 1fr); }
         }
       `}</style>
     </div>
