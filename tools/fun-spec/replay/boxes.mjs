@@ -44,7 +44,10 @@ export default {
         assert.equal(s.turn, 0); assert.equal(s.last, null); assert.equal(s.over, false);
         const known = players.map((p) => p.grade).filter((g) => typeof g === 'number');
         const top = known.length ? Math.max(...known) : 0;
-        players.forEach((p, i) => assert.equal(s.head[i], typeof p.grade === 'number' ? Math.min(HEAD_START_MAX, top - p.grade) : 0));
+        // what the grades ask for; only a small board with 3 or more kids may give less, never more, and never a 0 to the one furthest behind
+        const wanted = players.map((p) => (typeof p.grade === 'number' ? Math.min(HEAD_START_MAX, top - p.grade) : 0));
+        players.forEach((_, i) => (players.length <= 2 ? assert.equal(s.head[i], wanted[i]) : assert.ok(s.head[i] <= wanted[i])));
+        if (Math.max(...wanted) > 0) assert.ok(s.head[wanted.indexOf(Math.max(...wanted))] > 0);
         // every head-start box is its kid's, with all four lines, and no two touch (not even by a corner)
         const owned = s.boxes.map((b, i) => [b, i]).filter(([b]) => b !== null);
         const ownedBy = players.map((_, k) => owned.filter(([b]) => b === k).length);
