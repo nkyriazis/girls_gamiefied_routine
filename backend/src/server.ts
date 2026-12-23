@@ -38,7 +38,7 @@ import {
 } from './bodies';
 import {
   DeviceError, cookieFor, deviceFrom, dropStaleDevices, firstParentPin, lock, login, logout, mayParent, parentPinMovedOutside,
-  parentPinSet, removePin, setPin, tokenFrom, touch, unlock
+  parentPinSet, removePin, setPin, tokenFrom, touch, unlock, expireUnlocks, onUnlockChange, renewUnlock, watchPins
 } from './devices';
 import { LessonError, answerExam, deleteLesson, getLesson, importLesson, lessonFile, openExamSheet, playScriptStep, replayLesson, resetLesson } from './lessons';
 
@@ -62,6 +62,10 @@ server.setErrorHandler((error, request, reply) => {
   if ((error as { validation?: unknown }).validation) return reply.code(400).send({ error: (error as Error).message });
   throw error;
 });
+
+onUnlockChange(() => sync.changed()); // an unlock beginning or ending is in STATE
+// A parent acting from a device she unlocked keeps it unlocked (15 minutes from her last request)
+server.addHook('onRequest', async (request) => { renewUnlock(request.headers.cookie); });
 
 /** The routes only a parent may use (#181): true when the request may, else it has sent a 403. Off while no parent PIN exists. */
 function requireParent(request: { headers: { cookie?: string } }, reply: FastifyReply): boolean {
@@ -970,6 +974,7 @@ const start = async () => {
     });
     
     setInterval(() => sync.heartbeat(), HEARTBEAT_MS);
+    watchPins();
 
     // The daily backup, in a child process (backupSchedule.ts)
     backups = scheduleBackups({ cron: BACKUP_CRON, dir: BACKUP_DIR, dbFile: DB_FILE, timeoutMs: BACKUP_TIMEOUT_MS, log: logAction });
@@ -984,7 +989,7 @@ const start = async () => {
       // A finished game's results leave the screens when their window ends: nothing is written, so say so
       if (gameResultsLeaving(gamesCheckedAt, now).length > 0) sync.changed();
       // Devices unseen for 400 days go; a parent PIN forgotten from the command line (forget-parent-pin) reaches the screens
-      if (dropStaleDevices() > 0 || parentPinMovedOutside()) sync.changed();
+      if (dropStaleDevices() > 0 || expireUnlocks() || parentPinMovedOutside()) sync.changed();
       gamesCheckedAt = now;
       backups?.tick?.(now);
       setTimeout(tick, 60000 - (Date.now() % 60000) + 50);

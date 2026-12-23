@@ -631,6 +631,8 @@ export interface Device {
   label: string;
   createdAt: string;
   lastSeenAt: string;
+  // A kid's or shared device a parent unlocked /parent on, for 15 minutes from her last action: the page follows this
+  unlocked?: true;
 }
 // Who has a PIN, never the PIN: `parent` the parents' (none: the whole thing is off, every device is as before),
 // `kids` the ids of the kids who have one

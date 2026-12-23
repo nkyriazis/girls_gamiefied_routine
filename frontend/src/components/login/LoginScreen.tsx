@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { User } from '@shared/types';
-import { api } from '../../api';
+import { ApiError, api } from '../../api';
 import { useGame } from '../../context/GameContext';
 import { help } from '../../help/anchors';
 import { HelpScreen } from '../../help/HelpProvider';
@@ -17,6 +17,14 @@ type Who = { kind: 'kid'; user: User } | { kind: 'all' } | null;
 export function LoginScreen() {
     const { users, pins, adoptDevice } = useGame();
     const [who, setWho] = useState<Who>(null);
+    // 409: this device was logged in from another tab; ask who it is and take it
+    const login = async (body: Parameters<typeof api.deviceLogin>[0]) => {
+        try { adoptDevice((await api.deviceLogin(body)).id); }
+        catch (e) {
+            if (e instanceof ApiError && e.status === 409) { const r = await api.touchDevice(); if (r.id) adoptDevice(r.id); }
+            throw e;
+        }
+    };
     const withPin = users.filter(u => pins.kids.includes(u.id));
 
     return (
@@ -43,14 +51,14 @@ export function LoginScreen() {
                     <>
                         <PinPad anchor
                             title={<><span className="login-avatar small" style={{ background: who.user.color }}><SmartIcon value={who.user.avatar} size={40} /></span>{who.user.name}</>}
-                            onPin={async pin => { adoptDevice((await api.deviceLogin({ as: 'kid', userId: who.user.id, pin })).id); }} />
+                            onPin={pin => login({ as: 'kid', userId: who.user.id, pin })} />
                         <button type="button" className="login-back" {...sound('close')} onClick={() => setWho(null)}>← Πίσω</button>
                     </>
                 )}
                 {who?.kind === 'all' && (
                     <>
                         <PinPad anchor title="PIN γονιού" hint="Για να δείχνει αυτή η οθόνη όλα τα παιδιά."
-                            onPin={async pin => { adoptDevice((await api.deviceLogin({ as: 'shared', pin })).id); }} />
+                            onPin={pin => login({ as: 'shared', pin })} />
                         <button type="button" className="login-back" {...sound('close')} onClick={() => setWho(null)}>← Πίσω</button>
                     </>
                 )}

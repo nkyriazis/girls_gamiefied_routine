@@ -329,3 +329,48 @@ test('forget-parent-pin: the parents’ PIN goes and the feature is off', async 
   assert.equal(logsOf('PIN_REMOVED').some(l => (l.details as { by?: string }).by === 'forget-parent-pin'), true);
   assert.equal(dev.parentPinMovedOutside(), false, 'first look only records');
 });
+
+test('wrong parent PINs from a kid’s device make only that device wait; devices not logged in count together', async () => {
+  reset();
+  const parent = await parentBrowser();
+  await parent.call('PUT', '/api/pins/kids/u1', { pin: ELECTRA });
+  const tablet = browser();
+  await tablet.call('POST', '/api/device/login', { as: 'kid', userId: 'u1', pin: ELECTRA });
+  for (let i = 0; i < 5; i++) assert.equal((await tablet.call('POST', '/api/device/unlock', { pin: '0000' })).statusCode, 401);
+  assert.equal((await tablet.call('POST', '/api/device/unlock', { pin: PARENT })).statusCode, 429, 'her tablet waits');
+  assert.equal((await browser().call('POST', '/api/device/login', { as: 'parent', pin: PARENT })).statusCode, 200, 'another device does not');
+  // Devices with no cookie share one count: clearing cookies gains nothing
+  for (let i = 0; i < 5; i++) assert.equal((await browser().call('POST', '/api/device/login', { as: 'parent', pin: '0000' })).statusCode, 401);
+  assert.equal((await browser().call('POST', '/api/device/login', { as: 'parent', pin: PARENT })).statusCode, 429);
+});
+
+test('STATE says which device is unlocked; the unlock ends by itself, is renewed by use, and a lock ends it', async () => {
+  reset();
+  const parent = await parentBrowser();
+  await parent.call('PUT', '/api/pins/kids/u1', { pin: ELECTRA });
+  const tablet = browser();
+  const id = (await tablet.call('POST', '/api/device/login', { as: 'kid', userId: 'u1', pin: ELECTRA })).json().id;
+  const flag = async () => (await state()).devices.find(d => d.id === id)!.unlocked;
+  assert.ok(!(await flag()));
+  await tablet.call('POST', '/api/device/unlock', { pin: PARENT });
+  assert.equal(await flag(), true);
+  now += 10 * 60_000;
+  await tablet.call('PUT', '/api/pins/kids/u2', { pin: IFIGENIA }); // a parent action from this device renews it
+  now += 10 * 60_000;
+  assert.equal(await flag(), true, '20 minutes after, renewed 10 minutes ago');
+  now += 6 * 60_000;
+  assert.equal(dev.expireUnlocks(), true);
+  assert.ok(!(await flag()));
+  await tablet.call('POST', '/api/device/unlock', { pin: PARENT });
+  await tablet.call('POST', '/api/device/lock');
+  assert.ok(!(await flag()));
+  assert.ok(!(await state()).devices.find(d => d.kind === 'parent')!.unlocked, 'a parent device has no flag');
+});
+
+test('a forget-parent-pin right after the start is seen: the baseline is taken at startup', async () => {
+  reset();
+  await parentBrowser();
+  dev.watchPins();
+  store.pins.deleteWhere("id = 'parent'");
+  assert.equal(dev.parentPinMovedOutside(), true);
+});

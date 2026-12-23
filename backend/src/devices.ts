@@ -76,7 +76,8 @@ export function dropStaleDevices(): number {
 // ---- what STATE carries ----------------------------------------------------
 
 export function devicesView(): Device[] {
-  return store.devices.all('1').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ tokenHash: _hash, ...device }) => device);
+  return store.devices.all('1').sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(({ tokenHash: _hash, ...device }) => (isUnlocked(device.id) ? { ...device, unlocked: true } : device));
 }
 
 export function pinsView(): PinsView {
@@ -102,33 +103,38 @@ export function setPin(who: string, pin: string): void {
   checkKid(who);
   const salt = randomBytes(16).toString('hex');
   store.pins.put({ id: pinId(who), salt, hash: hashPin(pin, salt) });
-  tries.delete(pinId(who));
+  clearTries(pinId(who));
   logAction('PIN_SET', { who });
 }
 
 export function removePin(who: string): void {
   if (store.pins.deleteWhere('id = ?', pinId(who)) > 0) logAction('PIN_REMOVED', { who });
-  tries.delete(pinId(who));
+  clearTries(pinId(who));
 }
 
-// Wrong PINs in a row, per kid or for the parents, in memory (a restart forgives)
+// Wrong PINs in a row, per PIN (a kid's, or the parents') and per logged-in device, in memory (a restart forgives).
+// Every device not logged in counts as one ('anon'), so clearing cookies gains nothing, and a kid's tablet
+// guessing the parents' PIN makes only itself wait.
+const clearTries = (pinKey: string) => { for (const k of tries.keys()) if (k.startsWith(`${pinKey}|`)) tries.delete(k); };
 const tries = new Map<string, { wrong: number; until: number }>();
 
 /** Throws unless `pin` is `who`'s: 401 wrong, 429 while that PIN waits after PIN_TRIES wrong ones in a row. */
-export function checkPin(who: string, pin: string): void {
-  const id = pinId(who);
+export function checkPin(who: string, pin: string, deviceKey = 'anon'): void {
+  const pinKey = pinId(who);
+  const id = pinKey;
   const row = store.pins.get(id);
   if (!row) throw new DeviceError(400, who === 'parent' ? 'Δεν υπάρχει PIN γονιού.' : 'Αυτό το παιδί δεν έχει PIN.');
-  const state = tries.get(id) ?? { wrong: 0, until: 0 };
+  const key = `${pinKey}|${deviceKey}`;
+  const state = tries.get(key) ?? { wrong: 0, until: 0 };
   if (state.until > clock.now()) throw new DeviceError(429, 'Πολλά λάθη. Περίμενε λίγο και δοκίμασε ξανά.');
   const given = Buffer.from(hashPin(pin, row.salt), 'hex');
   if (timingSafeEqual(given, Buffer.from(row.hash, 'hex'))) {
-    tries.delete(id);
+    tries.delete(key);
     return;
   }
   state.wrong += 1;
   if (state.wrong >= PIN_TRIES) { state.until = clock.now() + PIN_WAIT_MS; state.wrong = 0; }
-  tries.set(id, state);
+  tries.set(key, state);
   logAction('PIN_WRONG', { who, waiting: state.until > clock.now() });
   throw new DeviceError(401, 'Λάθος PIN. Δοκίμασε ξανά.');
 }
@@ -139,10 +145,29 @@ export function checkPin(who: string, pin: string): void {
 const unlocked = new Map<string, number>();
 
 export function unlock(device: DeviceRow, pin: string): void {
-  checkPin('parent', pin);
+  checkPin('parent', pin, device.id);
   unlocked.set(device.id, clock.now() + UNLOCK_MS);
+  changed();
 }
-export const lock = (deviceId: string) => { unlocked.delete(deviceId); };
+export const lock = (deviceId: string) => { if (unlocked.delete(deviceId)) changed(); };
+
+/** Who hears that a device's unlock began or ended (STATE carries it): set by the server. */
+let changed = () => {};
+export const onUnlockChange = (fn: () => void) => { changed = fn; };
+
+/** A parent acting from an unlocked device keeps it unlocked: 15 minutes from the last thing she did. */
+export function renewUnlock(cookieHeader: string | undefined): void {
+  if (unlocked.size === 0) return;
+  const device = deviceFrom(cookieHeader);
+  if (device && isUnlocked(device.id)) unlocked.set(device.id, clock.now() + UNLOCK_MS);
+}
+
+/** Ends the unlocks whose time is up; true when one ended (the tick then sends a STATE). */
+export function expireUnlocks(): boolean {
+  let ended = false;
+  for (const [id, until] of unlocked) if (until <= clock.now()) { unlocked.delete(id); ended = true; }
+  return ended;
+}
 export function isUnlocked(deviceId: string): boolean {
   const until = unlocked.get(deviceId);
   if (until === undefined) return false;
@@ -170,9 +195,9 @@ export function login(current: DeviceRow | undefined, body: LoginAs, userAgent: 
   if (body.as === 'kid') {
     if (!body.userId) throw new DeviceError(400, 'Ποιο παιδί;');
     checkKid(body.userId);
-    checkPin(body.userId, body.pin);
+    checkPin(body.userId, body.pin, current?.id);
   } else {
-    checkPin('parent', body.pin);
+    checkPin('parent', body.pin, current?.id);
   }
   if (current) store.devices.deleteWhere('id = ?', current.id);
   return enrol(body.as, body.as === 'kid' ? body.userId : undefined, userAgent);
@@ -191,7 +216,7 @@ function enrol(kind: DeviceKind, userId: string | undefined, userAgent: string |
 export function firstParentPin(current: DeviceRow | undefined, pin: string, userAgent: string | undefined): { device: DeviceRow; token?: string } {
   setPin('parent', pin);
   if (!current) return enrol('parent', undefined, userAgent);
-  if (current.kind !== 'parent') unlocked.set(current.id, clock.now() + UNLOCK_MS);
+  if (current.kind !== 'parent') { unlocked.set(current.id, clock.now() + UNLOCK_MS); changed(); }
   return { device: current };
 }
 
@@ -203,6 +228,9 @@ export function logout(id: string, byDeviceId: string | undefined): void {
   unlocked.delete(id);
   logAction('DEVICE_LOGOUT', { deviceId: id, kind: device.kind, userId: device.userId, by: byDeviceId });
 }
+
+/** Takes the baseline at startup, so a forget-parent-pin run just after it is seen too. */
+export const watchPins = () => { seenParentPin = parentPinSet(); };
 
 /** The parent PINs' presence as the last tick saw it: a PIN forgotten from the command line (forget-parent-pin) moves it. */
 let seenParentPin: boolean | undefined;

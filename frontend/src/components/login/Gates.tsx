@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { api } from '../../api';
 import { useGame } from '../../context/GameContext';
 import { ParentScope } from '../../context/ParentScope';
@@ -9,7 +9,6 @@ import { PinPad } from './PinPad';
 // right screen up. Until the first STATE and DEVICE nothing shows but the background, so neither the login nor
 // the other kid's things flash. With no parent PIN both gates are open, as before.
 const BACKDROP = 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)';
-const UNLOCK_MS = 15 * 60_000; // as the server's (devices.ts)
 
 const Blank = () => <div style={{ height: '100dvh', background: BACKDROP }} />;
 
@@ -27,27 +26,27 @@ export function KidsGate({ children }: { children: ReactNode }) {
  * page is left, and the device stays hers.
  */
 export function ParentGate({ children }: { children: ReactNode }) {
-    const { view, pins, adoptDevice } = useGame();
-    const [until, setUntil] = useState(0);
-    const unlocked = until > 0;
-    // Leaving the page locks it again, and so does the 15 minutes' end
+    const { view, pins, device, adoptDevice } = useGame();
+    // Whether /parent is open on a kid's or shared device is the server's word (STATE's `unlocked`), so a parent's
+    // log-out of this device, or the end of the 15 minutes, asks for the PIN again at once
+    const unlocked = !!device?.unlocked;
+    // Leaving the page locks it again
     useEffect(() => {
         if (!unlocked) return;
-        const timer = setTimeout(() => setUntil(0), Math.max(0, until - Date.now()));
         const leave = () => { void api.deviceLock(); };
         window.addEventListener('pagehide', leave);
-        return () => { clearTimeout(timer); window.removeEventListener('pagehide', leave); leave(); };
-    }, [unlocked, until]);
+        return () => { window.removeEventListener('pagehide', leave); leave(); };
+    }, [unlocked]);
 
     if (view.mode === 'wait') return <Blank />;
-    const open = !pins.parent || (view.mode === 'all' && view.device?.kind === 'parent') || unlocked;
+    const open = !pins.parent || (view.mode === 'all' && view.device?.kind === 'parent') || (view.mode !== 'login' && unlocked);
     if (open) return <ParentScope>{children}</ParentScope>;
     const loggedIn = view.mode === 'kid' || (view.mode === 'all' && !!view.device);
     return (
         <div style={{ height: '100dvh', background: BACKDROP, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <PinPad title="PIN γονιού" hint="Για τη σελίδα των γονιών."
                 onPin={async pin => {
-                    if (loggedIn) { await api.deviceUnlock(pin); setUntil(Date.now() + UNLOCK_MS); }
+                    if (loggedIn) await api.deviceUnlock(pin);
                     else adoptDevice((await api.deviceLogin({ as: 'parent', pin })).id);
                 }} />
         </div>

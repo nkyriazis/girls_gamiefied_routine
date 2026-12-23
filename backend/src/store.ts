@@ -258,7 +258,7 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
 ];
 
 // A device as stored (#181): the public Device and the sha256 of its cookie's token. A PIN as stored: its salt and scrypt hash.
-export type DeviceRow = Device & { tokenHash: string };
+export type DeviceRow = Omit<Device, 'unlocked'> & { tokenHash: string };
 export type PinRow = { id: string; salt: string; hash: string };
 
 // How a record field maps to its column. Column names equal the field names.

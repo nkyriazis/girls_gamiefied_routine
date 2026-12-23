@@ -81,7 +81,14 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const adoptDevice = useCallback((id: string) => setDeviceId(id), []);
 
     // A page load renews the cookie's 400 days (and the server notes the device was seen)
-    useEffect(() => { void api.touchDevice().catch(() => undefined); }, []);
+    // A second tab of a device logged in from another tab learns it when it becomes visible
+    useEffect(() => {
+        const ask = () => { void api.touchDevice().then(r => { if (r.id) setDeviceId(r.id); }).catch(() => undefined); };
+        ask();
+        const visible = () => { if (document.visibilityState === 'visible') ask(); };
+        document.addEventListener('visibilitychange', visible);
+        return () => document.removeEventListener('visibilitychange', visible);
+    }, []);
 
     useEffect(() => {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
