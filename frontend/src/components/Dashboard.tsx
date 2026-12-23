@@ -11,6 +11,7 @@ import { SmartIcon } from './SmartIcon';
 import { StoreModal } from './store/StoreModal';
 import { DeedsDrawer } from './DeedsDrawer';
 import { useGame } from '../context/GameContext';
+import { dismissAs } from '../context/kidView';
 import { useTouchDevice } from '../hooks/useTouchDevice';
 import { GroupGameSetup } from './GroupGameSetup';
 import { GroupGameScreen } from './GroupGameScreen';
@@ -49,7 +50,7 @@ const DEED_TOAST_TYPE = { DEED_CONFIRMED: 'confirmed', DEED_REJECTED: 'rejected'
 export const Dashboard: React.FC = () => {
   const {
     users, kids, deeds, deedInstances,
-    groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe
+    groupGames, exerciseAssignments, flowRuns, routineRuns, subscribe, view
   } = useGame();
   const [deedNotifications, setDeedNotifications] = useState<DeedNotification[]>([]);
   const dismissDeedNotification = useCallback((id: string) => {
@@ -445,7 +446,7 @@ export const Dashboard: React.FC = () => {
                   flowId={run.id}
                   users={alarmUsers}
                   alarmProps={item.props}
-                  onDismiss={() => api.dismissAlarm(run.id, run.stepIndex).catch(console.error)}
+                  onDismiss={() => api.dismissAlarm(run.id, run.stepIndex, dismissAs(view)).catch(console.error)}
                 />
               </motion.div>
             );

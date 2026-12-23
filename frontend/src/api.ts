@@ -102,7 +102,8 @@ export const api = {
   // Close a routine (GLOSSARY.md: Close): the kids' ✕ or reward, or a parent from Σήμερα (#63), the same close;
   // the kids' screens hear it was a parent's
   closeRoutine: (runId: string, by?: 'parent') => post(`/routine-runs/${runId}/close`, by ? { by } : {}, 'Failed to close routine'),
-  dismissAlarm: (runId: string, stepIndex: number) => post(`/flow-runs/${runId}/steps/${stepIndex}/dismiss`, {}, 'Failed to dismiss alarm'),
+  // On her own device (#181) it ends for her alone; with no kid (a shared screen) for everyone
+  dismissAlarm: (runId: string, stepIndex: number, userId?: string) => post(`/flow-runs/${runId}/steps/${stepIndex}/dismiss`, userId ? { userId } : {}, 'Failed to dismiss alarm'),
 
   // Stars and rewards
   adjustStars: (userId: string, amount: number) =>
