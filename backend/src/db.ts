@@ -15,7 +15,7 @@ import { cronMatchesAt } from './cron';
 import { changedKeys, config, ConfigChange, ConfigFile, versionOf, configError, configWarnings, dataConfig, exercisesConfig, exercisesFile, ExercisesConfig } from './config';
 import { BUILD_ID, DB_FILE, UPLOADS_DIR } from './paths';
 import { summarize } from './schemas';
-import { Store, Table } from './store';
+import { Store, Table, StoredFlowRun } from './store';
 import { examResults, examSheetsOpen, lessonRuns, lessonSummaries } from './lessons';
 import { Sync } from './sync';
 import { devicesView, pinsView } from './devices';
@@ -340,10 +340,12 @@ let cyclesRefused = 0; // how many actions were refused so, for triggerAction's 
 // ends at once must not move the parent on before its siblings have started.
 const starting = new Set<string>();
 
-function enterStep(run: FlowRun, stepIndex: number): void {
+function enterStep(run: StoredFlowRun, stepIndex: number): void {
   const step = run.steps[stepIndex];
   if (!step) return endFlow(run);
-  store.flowRuns.put({ ...run, stepIndex, stepStartedAt: new Date().toISOString() });
+  // Who an alarm is for, fixed when it begins, and who dismissed it: of that step only
+  const named = step.type === 'alarm' ? [...alarmUserIds(run.steps, stepIndex + 1)] : [];
+  store.flowRuns.put({ ...run, stepIndex, stepStartedAt: new Date().toISOString(), dismissedBy: undefined, alarmFor: named.length ? named : undefined });
   if (step.type === 'alarm') return; // waits for dismissAlarm
 
   const actions = step.type === 'routine' ? [step] : step.actions;
@@ -393,6 +395,7 @@ function childClosed(runId: string): void {
  */
 export function expireAlarms(now: Date = new Date()): number {
   return store.transaction(() => {
+    settleAlarms();
     const limit = (config().settings?.alarmMinutes ?? 60) * 60_000;
     const expired = store.flowRuns.all().filter(run =>
       run.steps[run.stepIndex]?.type === 'alarm' &&
@@ -407,15 +410,51 @@ export function expireAlarms(now: Date = new Date()): number {
   });
 }
 
-/** A kid dismissed the alarm at `stepIndex` of a run. Repeats (a second device) are no-ops. */
-export function dismissAlarm(runId: string, stepIndex: number): boolean {
+/**
+ * Someone dismissed the alarm at `stepIndex` of a run. Without `userId` (a shared screen, a parent's device, the PINs
+ * off, an older page) it ends for everyone. With one (her own device, #181 part 2) it ends for her alone: the flow
+ * moves on once every kid it is for has dismissed it. A kid it isn't for, or who already did, and repeats, are no-ops.
+ */
+export function dismissAlarm(runId: string, stepIndex: number, userId?: string): boolean {
   return store.transaction(() => {
     const run = store.flowRuns.get(runId);
     if (!run || run.stepIndex !== stepIndex || run.steps[stepIndex]?.type !== 'alarm') return false;
-    logAction('ALARM_DISMISSED', { runId, flowId: run.flowId, stepIndex });
-    enterStep(run, stepIndex + 1);
+    if (userId === undefined) {
+      logAction('ALARM_DISMISSED', { runId, flowId: run.flowId, stepIndex });
+      enterStep(run, stepIndex + 1);
+      return true;
+    }
+    const left = alarmAudience(run).left;
+    if (!left.includes(userId)) return false;
+    logAction('ALARM_DISMISSED', { runId, flowId: run.flowId, stepIndex, userId });
+    if (left.length === 1) enterStep(run, stepIndex + 1);
+    else store.flowRuns.put({ ...run, dismissedBy: [...(run.dismissedBy ?? []), userId] });
     return true;
   });
+}
+
+/**
+ * The kids an alarm still waits for, in config order: the kids it is for (those of the routines after it; none
+ * named: every kid) minus those who dismissed it. `named`: it is for kids its flow names, so if all of them left
+ * the config nobody is left, and the alarm never falls back to everyone.
+ */
+function alarmAudience(run: StoredFlowRun): { left: string[]; everyone: boolean } {
+  const { users } = config();
+  const named = new Set(run.alarmFor ?? alarmUserIds(run.steps, run.stepIndex + 1)); // runs from before alarmFor: as the config says now
+  const everyone = named.size === 0;
+  const dismissed = run.dismissedBy ?? [];
+  const left = users.map(u => u.id).filter(id => (everyone || named.has(id)) && !dismissed.includes(id));
+  return { left, everyone };
+}
+
+/** Alarms with no kid left to wait for (every kid it was for left the config): they move on. Runs with expireAlarms. */
+function settleAlarms(): void {
+  for (const run of store.flowRuns.all()) {
+    const current = store.flowRuns.get(run.id);
+    if (current?.steps[current.stepIndex]?.type !== 'alarm' || alarmAudience(current).left.length > 0) continue;
+    logAction('ALARM_DISMISSED', { runId: run.id, flowId: run.flowId, stepIndex: run.stepIndex, reason: 'no kid left' });
+    enterStep(current, current.stepIndex + 1);
+  }
 }
 
 /**
@@ -459,16 +498,22 @@ export function closeStaleRoutines(userId?: string): number {
 
 /** Flow runs as clients render them: a run waiting at an alarm says whom the alarm is for. */
 function flowRunsView(): FlowRun[] {
-  return store.flowRuns.all().map(run =>
-    run.steps[run.stepIndex]?.type === 'alarm' ? { ...run, userIds: alarmUserIds(run.steps, run.stepIndex + 1) } : run);
+  return store.flowRuns.all().flatMap(({ dismissedBy, alarmFor, ...run }): FlowRun[] => {
+    if (run.steps[run.stepIndex]?.type !== 'alarm') return [run];
+    const { left, everyone } = alarmAudience({ ...run, dismissedBy, alarmFor });
+    if (left.length === 0) return []; // none left (the kids left the config): off screen until the next tick moves it on
+    // Empty means everyone, and only while nobody has dismissed it
+    return [{ ...run, userIds: everyone && !dismissedBy?.length ? [] : left }];
+  });
 }
 
 /**
  * The kids an alarm is for: those of the routines the steps after it start, through
- * sub-flows, up to the next alarm (it has its own), in config order. Empty: everyone.
+ * sub-flows, up to the next alarm (it has its own), as ids, whether or not the kid is still in the config.
+ * Empty: it names nobody, so it is for everyone.
  */
-function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
-  const { users, kidRoutines, flows } = config();
+function alarmUserIds(steps: readonly FlowStep[], from: number): Set<string> {
+  const { kidRoutines, flows } = config();
   const kids = new Set<string>();
   const seen = new Set<string>(); // sub-flows walked, so a flow that starts itself ends
   const walk = (steps: readonly FlowStep[], from: number): void => {
@@ -488,7 +533,7 @@ function alarmUserIds(steps: readonly FlowStep[], from: number): string[] {
     }
   };
   walk(steps, from);
-  return users.map(u => u.id).filter(id => kids.has(id));
+  return kids;
 }
 
 /**

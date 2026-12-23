@@ -215,6 +215,8 @@ test('an answer must be there (any JSON value), and the other bodies name what t
   await refused('POST', '/api/help/reset', '{"userId":5}');
   await refused('POST', '/api/hooks/push', '{"id":""}');
   await refused('POST', '/api/routine-runs/x/close', '{"by":"teacher"}');
+  await refused('POST', '/api/flow-runs/x/steps/0/dismiss', '{"userId":5}', 400, /^body\/userId must be string$/);
+  await refused('POST', '/api/flow-runs/x/steps/0/dismiss', '{"userId":""}');
   await refused('POST', '/api/admin/validate-cron', '{"cron":5}', 400, /^body\/cron must be string$/);
   // «Δείξε μου» on a problem names the step on screen (#68)
   await refused('POST', `/api/exercise-assignments/${ASSIGNMENT}/reveal`, '{"step":"1"}', 400, /^body\/step must be integer$/);
@@ -268,6 +270,9 @@ test('every body the screens send still passes (api.ts), and unknown fields are 
   await ok('POST', '/api/routine-runs/x/close', {}); // the kids' ✕ (no such run here: a no-op)
   await ok('POST', '/api/routine-runs/x/close'); // no body at all: the same
   await ok('POST', '/api/routine-runs/x/close', { by: 'parent' }); // a parent's close from Σήμερα (#63)
+  await ok('POST', '/api/flow-runs/x/steps/0/dismiss'); // no body: an alarm ends for everyone, as before (#181; no such run: a no-op)
+  await ok('POST', '/api/flow-runs/x/steps/0/dismiss', {});
+  await ok('POST', '/api/flow-runs/x/steps/0/dismiss', { userId: 'u1' }); // her own device's
   assert.deepEqual(await ok('POST', '/api/admin/validate-cron', { cron: '0 7 * * 1-5' }), { error: null }); // the forms' raw cron field (#89)
 });
 
