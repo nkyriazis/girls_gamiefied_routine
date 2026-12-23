@@ -105,7 +105,7 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
                 <motion.span key={k + (wiggle?.key === k ? `-${wiggle.n}` : '')} className="words-chip" style={{ '--kc': colorOf(f.by) } as React.CSSProperties}
                   initial={{ scale: 0.3, opacity: 0 }} animate={wiggle?.key === k ? { scale: 1, opacity: 1, x: [0, -8, 8, -8, 8, 0] } : { scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 380, damping: 18 }}>
-                  {many && p && <SmartIcon size={Math.round(size * 7)} value={p.avatar || '👧'} />}
+                  {many && p && total <= 20 && <SmartIcon size={Math.round(size * 7)} value={p.avatar || '👧'} />}
                   {f.w}
                 </motion.span>
               );
@@ -123,7 +123,7 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
           {cheer && (
             <motion.div key={cheer.n} className={`words-cheer c${cheer.size}`} initial={{ scale: 0.3, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ opacity: 0, y: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }}>
-              <span>{cheer.size === 3 ? '🎆 ' : cheer.size === 2 ? '✨ ' : ''}{cheer.w.toUpperCase()}</span>
+              <span>{cheer.size === 3 ? '🎆 ' : cheer.size === 2 ? '✨ ' : ''}{cheer.w}</span>
               <small>{CHEERS[cheer.size - 1]}</small>
             </motion.div>
           )}
@@ -180,6 +180,9 @@ const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, deliver
         .words-board.n2 .words-list { grid-column: 2; grid-row: 1; }
         .words-board.n2 .words-slot.s0 { grid-column: 1; grid-row: 1; }
         .words-board.n2 .words-slot.s1 { grid-column: 3; grid-row: 1; }
+        /* The owl's button floats at the bottom left: leave it room, below on tall screens and beside on short ones */
+        @container (max-aspect-ratio: 1/1) { .words-board { padding-bottom: 78px; } }
+        @container (min-aspect-ratio: 1/1) and (max-height: 560px) { .words-board { padding-left: 84px; } }
         .words-slot { container-type: inline-size; display: flex; align-items: flex-end; justify-content: center; min-width: 0; }
         .words-board.n1 .words-slot, .words-board.n0 .words-slot { grid-column: 1; }
         .words-board.n2 .words-slot { width: clamp(210px, 27cqw, 340px); align-items: center; }
