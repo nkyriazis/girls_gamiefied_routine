@@ -18,12 +18,12 @@ import { kidRoutineSteps } from './configMigrations';
 // hear about it (sync.ts).
 // ============================================================================
 
-// Schema migrations, applied in order and tracked with PRAGMA user_version.
-// Never edit a released entry — append a new one. An entry is SQL, or a function for a change SQL can't say
-// plainly (JSON rewritten in place), run in the same transaction.
 /** A flow run as stored: what clients get (FlowRun, whose `userIds` is computed) plus who already dismissed its alarm and whom it is for (the kids its flow named when it began; absent: everyone). */
 export type StoredFlowRun = Omit<FlowRun, 'userIds'> & { dismissedBy?: string[]; alarmFor?: string[] };
 
+// Schema migrations, applied in order and tracked with PRAGMA user_version.
+// Never edit a released entry — append a new one. An entry is SQL, or a function for a change SQL can't say
+// plainly (JSON rewritten in place), run in the same transaction.
 const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
