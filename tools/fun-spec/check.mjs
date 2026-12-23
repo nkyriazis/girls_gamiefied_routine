@@ -13,6 +13,11 @@ let failed = false;
 const inv = quint('inv', k.samples);
 if (inv.status === 0) console.log(`ok    ${kind}: inv holds over ${k.samples} runs of ${k.steps} steps`);
 else { failed = true; console.error(`FAIL  ${kind}: inv violated\n${inv.stdout}${inv.stderr}`); }
+for (const x of k.extraInv ?? []) {
+  const r = quint(x, (k.extraSamples ?? 100));
+  if (r.status === 0) console.log(`ok    ${kind}: ${x} holds over ${(k.extraSamples ?? 100)} runs`);
+  else { failed = true; console.error(`FAIL  ${kind}: ${x} violated\n${r.stdout}${r.stderr}`); }
+}
 for (const w of k.witnesses) {
   const r = quint(w, k.samples);
   if (r.status !== 0 && /violated/i.test(r.stdout + r.stderr)) console.log(`ok    ${kind}: ${w} is reachable`);

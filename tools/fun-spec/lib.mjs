@@ -33,3 +33,15 @@ export const kidIds = (n) => Array.from({ length: n }, (_, i) => kid(i));
 
 /** The rules' module: the repo's shared/fun/<kind>.ts, or (RULES_DIR) a copy of it taken from a branch by run.sh */
 export const rulesModule = (kind) => import(process.env.RULES_DIR ? `${process.env.RULES_DIR}/${kind}.ts` : `../../shared/fun/${kind}.ts`);
+
+/** The rules' module with a constant changed (the spec's small sizes): a copy of the file under OUT, never the repo's */
+export async function patchedRules(kind, from, to) {
+  const { readFileSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const src = process.env.RULES_DIR ? `${process.env.RULES_DIR}/${kind}.ts` : new URL(`../../shared/fun/${kind}.ts`, import.meta.url).pathname;
+  const text = readFileSync(src, 'utf8');
+  if (!text.includes(from)) throw new Error(`${kind}.ts no longer has «${from}»: update the replay`);
+  const dir = `${process.env.OUT ?? '/tmp/fun-spec-out'}/patched`;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/${kind}.ts`, text.replace(from, to));
+  return import(`${dir}/${kind}.ts`);
+}

@@ -40,5 +40,55 @@
    "neverRejectedOffBoard",
    "neverAgain"
   ]
+ },
+ "maze": {
+  "steps": 60,
+  "samples": 400,
+  "depth": 10,
+  "inductive": false,
+  "extraInv": [
+   "invWin"
+  ],
+  "witnesses": [
+   "neverMoved",
+   "neverFruit",
+   "neverAllFruit",
+   "neverDone",
+   "neverDoneAlone",
+   "neverDoneTogether",
+   "neverTwoFruit",
+   "neverStale",
+   "neverWrongKid",
+   "neverBump",
+   "neverShutDoorStops",
+   "neverStopsAtFruit",
+   "neverLongSlide",
+   "neverAgain"
+  ],
+  "extraSamples": 100
+ },
+ "echo": {
+  "steps": 60,
+  "samples": 3000,
+  "depth": 12,
+  "inductive": false,
+  "witnesses": [
+   "neverRight",
+   "neverWrong",
+   "neverAdd",
+   "neverTwoHearts",
+   "neverNoHearts",
+   "neverWon",
+   "neverWonAlone",
+   "neverWonTogether",
+   "neverLostTogether",
+   "neverRejectedStale",
+   "neverRejectedIncomplete",
+   "neverRejectedPhase",
+   "neverRejectedWrongKid",
+   "neverRejectedBadNote",
+   "neverAgain",
+   "neverAfterOver"
+  ]
  }
 }

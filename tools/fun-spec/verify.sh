@@ -23,6 +23,13 @@ if [ $rc = 0 ]; then echo "ok    $kind: inv holds for every run up to ${BOUND:-$
 elif [ $rc = 124 ]; then echo "TIMEOUT $kind: bounded inv (${BOUND:-$DEPTH} steps) not finished in 30 min"
 elif grep -q counterexample out.log; then failed=1; echo "FAIL  $kind: inv violated within ${BOUND:-$DEPTH} steps"; tail -30 out.log; cp -r _apalache-out /out/$kind-apalache 2>/dev/null
 else echo "ERROR $kind: bounded run ($rc)"; tail -15 out.log; failed=1; fi
+for x in $(cfg extraInv); do
+  run "$kind.qnt" --invariant "$x" --max-steps "${BOUND:-$DEPTH}"
+  if [ $rc = 0 ]; then echo "ok    $kind: $x holds for every run up to ${BOUND:-$DEPTH} steps (bounded, ${t} s)"
+  elif [ $rc = 124 ]; then echo "TIMEOUT $kind: $x (${BOUND:-$DEPTH} steps) not finished in 30 min"
+  elif grep -q counterexample out.log; then failed=1; echo "FAIL  $kind: $x violated within ${BOUND:-$DEPTH} steps"; tail -30 out.log
+  else echo "ERROR $kind: $x ($rc)"; tail -15 out.log; failed=1; fi
+done
 for w in $WITNESSES; do
   [ -n "${ONLY:-}" ] && [ "$ONLY" != "$w" ] && continue
   run "$kind.qnt" --invariant "$w" --max-steps "$DEPTH"
