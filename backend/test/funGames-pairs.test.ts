@@ -12,7 +12,7 @@ const partner = (s: PairsState, i: number) => s.cards.findIndex((c, j) => j !== 
 const other = (s: PairsState, i: number) => s.cards.findIndex((c, j) => c !== s.cards[i] && j !== i);
 
 test('the list has about 60 distinct pictures', () => {
-  assert.ok(PAIRS_PICTURES.length >= 58);
+  assert.ok(PAIRS_PICTURES.length >= 30);
   assert.equal(new Set(PAIRS_PICTURES).size, PAIRS_PICTURES.length);
 });
 

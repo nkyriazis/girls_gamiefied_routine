@@ -4,10 +4,9 @@ import type { FunLevel, FunRules, Random } from './types';
 
 /** The pictures a deal draws from, all clearly different; a card holds an index into this list */
 export const PAIRS_PICTURES: readonly string[] = [
-  '🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧',
-  '🐢', '🐙', '🐬', '🐳', '🦋', '🐞', '🐝', '🦀', '🦄', '🐘', '🦒', '🦉', '🍎', '🍌', '🍇', '🍓',
-  '🍉', '🍕', '🍩', '🍦', '🚗', '🚀', '🚲', '⛵', '🚁', '🚂', '⚽', '🎈', '🎸', '🎨', '🎁', '🔔',
-  '⭐', '🌙', '☀️', '🌈', '🔥', '🌸', '🌵', '🍄', '🏠', '🎩', '👑', '🧩'
+  'fox', 'kite', 'snail', 'lemon', 'whale', 'octopus', 'balloon', 'icecream', 'hedgehog', 'mushroom', 'boat', 'cactus',
+  'owl', 'key', 'rainbow', 'watermelon', 'dinosaur', 'strawberry', 'penguin', 'bicycle', 'pumpkin', 'duck', 'butterfly',
+  'telescope', 'guitar', 'pig', 'teapot', 'rocket', 'sunflower', 'crab', 'cupcake', 'umbrella',
 ];
 
 export const PAIRS_BY_LEVEL: Record<FunLevel, number> = { 1: 6, 2: 10, 3: 15 };

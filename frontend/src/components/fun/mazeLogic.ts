@@ -2,8 +2,8 @@ import { MAZE_DIRS, hasWall, type MazeDir, type MazeState } from '@shared/fun/ma
 
 // Maze for two: what the board works out from the state, apart from drawing it
 
-export const FRUIT_EMOJI = ['🍓', '🍒', '🍊', '🍇', '🍎'];
-export const fruitOf = (cell: number) => FRUIT_EMOJI[cell % FRUIT_EMOJI.length];
+export const FRUIT_PICTURES = ['strawberry', 'cherries', 'orange', 'grapes', 'apple'];
+export const fruitOf = (cell: number) => FRUIT_PICTURES[cell % FRUIT_PICTURES.length];
 export const ARROW: Record<MazeDir, string> = { up: '▲', down: '▼', left: '◀', right: '▶' };
 export const KEY_DIR: Record<string, MazeDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 

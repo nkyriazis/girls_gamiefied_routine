@@ -73,7 +73,7 @@ export default defineConfig({
       },
       workbox: {
         // mp3: the owl's voice (public/help-voice), wav: the screens' sounds (public/sfx), there before she needs them
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mp3,wav}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2,mp3,wav}'],
         // Monaco (the parent's JSON editors, ~5 MB, #35) comes from the Pi when a JSON panel opens, not on
         // every device's install: the kiosk never opens it, and saving needs the Pi anyway. Its chunks are
         // named after JsonEditor (lazy in AdvancedView); scripts/check-bundle.mjs fails the build if one

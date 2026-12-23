@@ -7,7 +7,6 @@ import { SmartIcon } from '../SmartIcon';
 import type { FunBoardProps } from './board';
 import { ARROW, fruitOf, KEY_DIR, ownedBy, padOf, slideMs, wallPath } from './mazeLogic';
 
-const CREATURE = '#ffd166';
 
 const Pad: React.FC<{
   user: User; state: MazeState; mine: boolean; faceSize: number; press: (id: string, d: MazeDir) => void;
@@ -104,6 +103,8 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
   const walls = useMemo(() => wallPath(s), [s]);
   const doorOpen = s.fruit.length === 0;
   const door = xy(s.door);
+  // The snail is drawn facing right; it turns with its last sideways slide
+  const facing = s.path.length > 1 && xy(s.path[s.path.length - 1]).x < xy(s.path[0]).x ? 'scale(-1 1)' : undefined;
   const open = s.fruitTotal - s.fruit.length;
 
   const real = players.filter(p => here.includes(p.id));
@@ -124,10 +125,10 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
         <div className="maze-hud" aria-label={`Φρούτα ${open} από ${s.fruitTotal}`}>
           {Array.from({ length: s.fruitTotal }, (_, i) => (
             <motion.span key={i} className={i < open ? 'got' : ''} animate={i < open ? { scale: [1, 1.5, 1] } : { scale: 1 }}>
-              {i < open ? '✅' : '🍓'}
+              <img src="/fun/piece-strawberry.webp" alt="" />
             </motion.span>
           ))}
-          <span className="maze-door-note">{doorOpen ? ' 🚪 Η πόρτα άνοιξε!' : ' 🔒'}</span>
+          <span className="maze-door-note"><img src={`/fun/piece-door-${doorOpen ? 'open' : 'shut'}.webp`} alt="" />{doorOpen && 'Η πόρτα άνοιξε!'}</span>
         </div>
         <div className="maze-svg-box">
           <svg viewBox={`-0.15 -0.15 ${s.w + 0.3} ${s.h + 0.3}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Λαβύρινθος">
@@ -140,14 +141,11 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
             <motion.g animate={doorOpen ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ repeat: doorOpen ? Infinity : 0, duration: 1.4 }}
               style={{ originX: `${door.x}px`, originY: `${door.y}px`, transformBox: 'view-box' }}>
               <circle cx={door.x} cy={door.y} r="0.46" fill={doorOpen ? 'rgba(120,255,160,0.35)' : 'rgba(255,255,255,0.08)'} />
-              <text x={door.x} y={door.y} fontSize="0.7" textAnchor="middle" dominantBaseline="central" opacity={doorOpen ? 1 : 0.5}>🚪</text>
-              {!doorOpen && <text x={door.x + 0.22} y={door.y + 0.22} fontSize="0.38" textAnchor="middle" dominantBaseline="central">🔒</text>}
+              <image href={`/fun/piece-door-${doorOpen ? 'open' : 'shut'}.webp`} x={door.x - 0.42} y={door.y - 0.42} width="0.84" height="0.84" />
             </motion.g>
             {s.fruit.map(c => (
-              <motion.text key={c} x={xy(c).x} y={xy(c).y} fontSize="0.6" textAnchor="middle" dominantBaseline="central"
-                initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
-                {fruitOf(c)}
-              </motion.text>
+              <motion.image key={c} href={`/fun/piece-${fruitOf(c)}.webp`} x={xy(c).x - 0.36} y={xy(c).y - 0.36} width="0.72" height="0.72"
+                initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
             ))}
             <motion.g initial={false} animate={kf} transition={{ duration: slideMs(s.path.length) / 1000, ease: 'easeInOut', times: kf.times }}>
               <motion.g key={bump.n}
@@ -157,12 +155,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
                 <motion.g animate={s.done ? { y: [0, -0.3, 0], scaleY: [1, 1.15, 0.9, 1] } : { y: [0, -0.04, 0] }}
                   transition={{ repeat: Infinity, duration: s.done ? 0.8 : 1.6 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
                   <ellipse cx="0" cy="0.32" rx="0.3" ry="0.08" fill="rgba(0,0,0,0.35)" />
-                  <circle cx="0" cy="0" r="0.33" fill={CREATURE} stroke="#fff3c4" strokeWidth="0.04" />
-                  <circle cx="-0.12" cy="-0.06" r="0.075" fill="#1a1a3a" />
-                  <circle cx="0.12" cy="-0.06" r="0.075" fill="#1a1a3a" />
-                  <circle cx="-0.1" cy="-0.08" r="0.025" fill="#fff" />
-                  <circle cx="0.14" cy="-0.08" r="0.025" fill="#fff" />
-                  <path d="M-0.1 0.1 Q0 0.2 0.1 0.1" stroke="#1a1a3a" strokeWidth="0.04" fill="none" strokeLinecap="round" />
+                  <image href="/fun/piece-snail.webp" x="-0.42" y="-0.44" width="0.84" height="0.84" transform={facing} />
                 </motion.g>
               </motion.g>
             </motion.g>
@@ -188,6 +181,8 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
           padding: 0.5rem; border-radius: 1rem; background: rgba(255,255,255,0.08); font-size: 0.95rem; color: #d8d8f0; }
         .maze-ghost-dirs { font-size: 1.3rem; letter-spacing: 0.2em; opacity: 0.8; }
         .maze-hud { flex: none; min-height: 2rem; display: flex; align-items: center; justify-content: center; gap: 0.25rem; font-size: clamp(1.1rem, 3.4cqmin, 1.6rem); }
+        .maze-hud img { width: 1.9rem; height: 1.9rem; vertical-align: middle; }
+        .maze-hud span:not(.got):not(.maze-door-note) img { filter: grayscale(1) opacity(0.45); }
         .maze-door-note { font-weight: 700; color: #b9ffcf; margin-left: 0.3rem; }
         .maze-svg-box { flex: 1; min-height: 0; position: relative; }
         .maze-svg-box svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 6px rgba(120,130,255,0.35)); }

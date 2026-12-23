@@ -3,12 +3,12 @@
 /** C D E G A C, low to high; a level with fewer pads uses the first ones */
 const FREQS = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
 export const PAD_LOOKS = [
-  { animal: '🐸', color: '#7ee08a' },
-  { animal: '🐱', color: '#ffb347' },
-  { animal: '🐥', color: '#ffe066' },
-  { animal: '🐶', color: '#ff8f8f' },
-  { animal: '🦉', color: '#6ec6ff' },
-  { animal: '🐻', color: '#c58cff' },
+  { animal: 'frog', color: '#7ee08a' },
+  { animal: 'cat', color: '#ffb347' },
+  { animal: 'chick', color: '#ffe066' },
+  { animal: 'dog', color: '#ff8f8f' },
+  { animal: 'owl', color: '#6ec6ff' },
+  { animal: 'bear', color: '#c58cff' },
 ];
 
 /** The pause between two notes, a little shorter as the melody grows */

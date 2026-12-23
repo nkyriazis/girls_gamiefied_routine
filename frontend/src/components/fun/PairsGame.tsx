@@ -101,12 +101,12 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
             const owner = s.found[i];
             return (
               <div key={i} className="pairs-slot">
-                <button className="pairs-card" aria-label={up ? PAIRS_PICTURES[c] : 'Κάρτα'} {...sound('none')} onClick={() => tap(i)}>
+                <button className="pairs-card" aria-label={up ? `Κάρτα ${PAIRS_PICTURES[c]}` : 'Κάρτα'} {...sound('none')} onClick={() => tap(i)}>
                   <motion.div className="pairs-inner" initial={false} animate={{ rotateY: up ? 180 : 0, scale: owner ? [1, 1.12, 1] : 1 }}
                     transition={{ rotateY: { type: 'spring', stiffness: 220, damping: 20 }, scale: { duration: 0.4 } }}>
                     <div className="pairs-face pairs-back"><span>✦</span></div>
                     <div className="pairs-face pairs-front" style={owner ? { ['--kid' as string]: colorOf(owner) } : undefined} data-found={owner ? '1' : '0'}>
-                      <span style={{ fontSize: grid.size * 0.58 }}>{PAIRS_PICTURES[c]}</span>
+                      <img className="pairs-picture" src={`/fun/card-${PAIRS_PICTURES[c]}.webp`} alt="" draggable={false} />
                     </div>
                   </motion.div>
                 </button>
@@ -132,7 +132,9 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
         .pairs-back { background: linear-gradient(135deg, #5a4bd6, #2fb5c9); color: rgba(255,255,255,0.7); font-size: 1.6rem; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.25), 0 3px 6px rgba(0,0,0,0.4); }
         .pairs-front { transform: rotateY(180deg); background: #fdf6e3; box-shadow: 0 3px 6px rgba(0,0,0,0.4); line-height: 1; }
         .pairs-front[data-found='1'] { background: color-mix(in srgb, var(--kid) 40%, #fdf6e3); box-shadow: inset 0 0 0 4px var(--kid), 0 3px 6px rgba(0,0,0,0.4); }
-        .pairs-front span { display: block; line-height: 1; }
+        .pairs-front { overflow: hidden; }
+        .pairs-picture { width: 100%; height: 100%; object-fit: cover; }
+        .pairs-front[data-found='1'] .pairs-picture { width: 88%; height: 88%; border-radius: 12%; }
       `}</style>
     </div>
   );

@@ -137,7 +137,7 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
                 whileTap={actor && !playing ? { scale: 0.92 } : undefined}
                 transition={{ type: 'spring', stiffness: 500, damping: 18 }}
                 onClick={() => tap(i)}>
-                <span className="echo-animal">{look.animal}</span>
+                <img className="echo-animal" src={`/fun/piece-${look.animal}.webp`} alt="" draggable={false} />
               </motion.button>
             </div>
           );
@@ -169,7 +169,7 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
         .echo-pad { position: absolute; left: 0; top: 0; translate: -50% -50%; --s: clamp(46px, min(calc(86cqw / var(--n)), 27cqh), 150px);
           width: var(--s); height: var(--s); padding: 0; border: 0.5cqmin solid rgba(255,255,255,0.7); border-radius: 46% 46% 50% 50%; cursor: pointer; display: grid; place-items: center; }
         .echo-pad::before { content: ''; position: absolute; left: 50%; top: -22%; width: 3px; height: 22%; background: #d9c3a5; translate: -50% 0; }
-        .echo-animal { font-size: calc(var(--s) * 0.55); line-height: 1; pointer-events: none; }
+        .echo-animal { width: 76%; height: 76%; object-fit: contain; pointer-events: none; }
         .echo-bottom { flex: none; display: flex; align-items: center; justify-content: center; gap: 2cqw; flex-wrap: wrap; width: 100%; min-height: 48px; }
         .echo-dots { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; justify-content: center; max-width: 60cqw; }
         .echo-dots i { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: rgba(255,255,255,0.2); display: block; font-style: normal; }

@@ -66,7 +66,7 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
     <HelpScreen tour={funGameTour(game.kind)}>
       <motion.div className="fun-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
         <div className="fun-bar">
-          <h2>{FUN_WORDS[game.kind].icon} <span>{FUN_WORDS[game.kind].title}</span></h2>
+          <h2><img src={`/fun/badge-${game.kind}.webp`} alt="" /> <span>{FUN_WORDS[game.kind].title}</span></h2>
           {players.length > 1 && (
             <div className="fun-here" {...help('fun.here')}>
               <span className="fun-here-label">Εδώ παίζει:</span>
@@ -93,6 +93,7 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
             background: radial-gradient(circle at 50% 30%, #34346a 0%, #16162f 100%); user-select: none; -webkit-user-select: none; }
           .fun-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.7rem; flex: none; }
           .fun-bar h2 { margin: 0; flex: 1; font-size: clamp(1rem, 3dvh, 1.5rem); white-space: nowrap; }
+          .fun-bar h2 img { width: 44px; height: 44px; vertical-align: middle; }
           .fun-here { display: flex; align-items: center; gap: 0.4rem; }
           .fun-here button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; overflow: hidden; border-radius: 50%;
             border: 3px solid transparent; background: rgba(255,255,255,0.1); color: white; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
