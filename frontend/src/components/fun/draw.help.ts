@@ -4,7 +4,6 @@ import type { FunGameWords } from './board';
 
 export const drawWords: FunGameWords<'draw'> = {
   ready: true,
-  icon: '🎨',
   title: 'Ζωγραφιές',
   blurb: 'Ένα παιδί ζωγραφίζει μια λέξη, τα άλλα μαντεύουν.',
   howTo: { text: 'Ένα παιδί διαλέγει μια λέξη και τη ζωγραφίζει με το δάχτυλο. Τα άλλα βρίσκουν ποια είναι ανάμεσα σε έξι.' },

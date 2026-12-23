@@ -4,7 +4,8 @@ import { cheerOf, WORD_PUZZLES, wordFor, wordKey, wordTyped, type WordsState } f
 import type { User } from '@shared/types';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actsHere } from './delivery';
 import { isFound, reshuffle, toggleTile, typedText } from './wordsLogic';
 
 type Say = 'again' | 'unknown' | 'short';
@@ -131,10 +132,10 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
     );
   };
 
-export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, here, move }) => {
+const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, delivery, move }) => {
   const { state } = game;
   const over = !!game.completedAt || state.over;
-  const trays = players.filter(p => here.includes(p.id));
+  const trays = players.filter(p => actsHere(delivery, p.id)); // her own: one tray; shared: one for each kid
   const [wiggle, setWiggle] = useState<{ key: string; n: number } | null>(null);
   // A word new in the state, from any screen, is cheered until its time is up; a page loaded mid-game cheers nothing
   const gameKey = game.id + state.puzzle;
@@ -160,7 +161,7 @@ export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, her
     if (!wordFor(state.puzzle, key)) { sfx('nope'); return 'unknown'; }
     return (await move(userId, { type: 'word', letters: key })) ? null : again();
   };
-  const actor = trays[0]?.id ?? here[0];
+  const actor = trays[0]?.id;
 
   return (
     <div className={`words-board n${Math.min(trays.length, 2)}`}>
@@ -233,3 +234,6 @@ export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, her
     </div>
   );
 };
+
+export const WordsShared: React.FC<SharedBoardProps<'words'>> = ({ kids, ...rest }) => <WordsBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const WordsOwn: React.FC<OwnBoardProps<'words'>> = ({ kid, others, ...rest }) => <WordsBoard {...rest} delivery={{ kind: 'own', kid, others }} />;

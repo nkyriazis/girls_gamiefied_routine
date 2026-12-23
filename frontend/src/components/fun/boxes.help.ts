@@ -5,7 +5,6 @@ import type { FunGameWords } from './board';
 
 export const boxesWords: FunGameWords<'boxes'> = {
   ready: true,
-  icon: '🟦',
   title: 'Κουτάκια',
   blurb: 'Κλείστε τα περισσότερα κουτάκια.',
   howTo: { text: 'Πάτα κοντά σε μια γραμμή και σήκωσε το δάχτυλο για να τη ζωγραφίσεις. Όποιο παιδί κλείσει κουτάκι, το κάνει δικό του και παίζει ξανά.' },

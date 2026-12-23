@@ -4,7 +4,6 @@ import type { FunGameWords } from './board';
 
 export const wordsWords: FunGameWords<'words'> = {
   ready: true,
-  icon: '🔤',
   title: 'Λέξεις',
   blurb: 'Φτιάξτε λέξεις από τα ίδια γράμματα.',
   howTo: { text: 'Πάτα γράμματα για να φτιάξεις μια λέξη και μετά «Βάλ\' τη!». Ψάχνετε μαζί, στην ίδια λίστα.' },

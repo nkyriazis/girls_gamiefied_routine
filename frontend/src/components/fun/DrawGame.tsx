@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { DRAW_CANVAS, DRAW_TRIES, type DrawStroke } from '@shared/fun/draw';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actingIds, actsHere } from './delivery';
 import { DRAW_PALETTE, DRAW_WIDTHS, pathOf, simplifyStroke } from './drawLogic';
 
 const CARD_DOTS = ['🔴', '🟢', '🔵'];
@@ -23,12 +24,13 @@ const StrokeLine: React.FC<{ stroke: DrawStroke; fresh: boolean }> = ({ stroke, 
  * Ζωγραφιές: the drawer draws, the others pick the word from six. Everything is drawn from `game.state`; the drawer's own
  * line is also kept here while it is on its way to the server.
  */
-const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move }) => {
+const DrawBoard: React.FC<InnerBoardProps<'draw'>> = ({ game, players, delivery, move }) => {
   const s = game.state;
   const drawer = players.find(p => p.id === s.drawer);
-  const drawerHere = here.includes(s.drawer);
-  const guessersHere = here.filter(id => id !== s.drawer && players.some(p => p.id === id));
-  const shared = drawerHere && guessersHere.length > 0;
+  const drawerHere = actsHere(delivery, s.drawer);
+  const guessersHere = actingIds(delivery).filter(id => id !== s.drawer && players.some(p => p.id === id));
+  // Shared: the drawer and the guessers hold one screen, so what is secret is covered until a tap, and the screen goes to the guessers on «Έτοιμο»
+  const shared = delivery.kind === 'shared' && drawerHere && guessersHere.length > 0;
   const drawing = s.phase === 'draw';
   const locked = shared && s.ready; // the device has gone to the guessers
   const canDraw = drawing && drawerHere && !locked;
@@ -119,12 +121,11 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
     const ok = await move(who, { t: 'guess', word });
     if (ok && guessersHere.length > 1) setPick(guessersHere[(guessersHere.indexOf(who) + 1) % guessersHere.length]);
   };
-  const next = () => { if (here[0]) { sfx('open'); void move(here[0], { t: 'next', round: s.round }); } };
+  const next = () => { const first = actingIds(delivery)[0];
+    if (first) { sfx('open'); void move(first, { t: 'next', round: s.round }); } };
 
-  const holdPeek = {
-    onPointerDown: () => setPeekAt(s.phase), onPointerUp: () => setPeekAt(null), onPointerCancel: () => setPeekAt(null),
-    onPointerLeave: () => setPeekAt(null), onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  };
+  // One tap uncovers the secret, another covers it; a new phase covers it again, so nothing secret outlasts its step
+  const togglePeek = () => setPeekAt(p => (p === s.phase ? null : s.phase));
   const nameOf = (id: string) => players.find(p => p.id === id)?.name ?? 'παιδί';
   const tries = Array.from({ length: DRAW_TRIES }, (_, i) => (i < DRAW_TRIES - s.wrong.length ? '●' : '○')).join(' ');
   const solver = s.solvedBy ? nameOf(s.solvedBy) : '';
@@ -176,13 +177,14 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
           )}
           {s.phase === 'choose' && shared && (
             <div className="draw-choices">
-              <strong className="draw-secret">🤫 Κρυφό! Μόνο για {drawer?.name}</strong>
+              {peek && <strong className="draw-secret">🤫 Κρυφό! Μόνο για {drawer?.name}</strong>}
               {s.choices.map((w, i) => (
-                <motion.button key={w} className="draw-word" whileTap={{ scale: 0.94 }} {...sound('none')} onClick={() => choose(w)}>
+                <motion.button key={w} className="draw-word" whileTap={{ scale: 0.94 }} {...sound('none')}
+                  onClick={() => { if (peek) choose(w); else { sfx('select'); togglePeek(); } }}>
                   {peek ? w : CARD_DOTS[i]}
                 </motion.button>
               ))}
-              <button className="draw-peek" {...sound('tap')} {...holdPeek}>👁 Κράτα πατημένο για να δεις</button>
+              {!peek && <button className="draw-peek" {...sound('tap')} onClick={togglePeek}>👁 Πάτα για να δεις</button>}
             </div>
           )}
           {s.phase === 'choose' && !drawerHere && (
@@ -193,8 +195,8 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
             <div className="draw-tools">
               {!shared && <div className="draw-target">Ζωγράφισε: <strong>{s.word}</strong></div>}
               {shared && (
-                <button className={`draw-peek ${peek ? 'on' : ''}`} {...sound('tap')} {...holdPeek}>
-                  {peek ? <strong>{s.word}</strong> : '👁 Κράτα πατημένο για να δεις'}
+                <button className={`draw-peek ${peek ? 'on' : ''}`} {...sound('tap')} onClick={togglePeek}>
+                  {peek ? <strong>{s.word}</strong> : '👁 Πάτα για να δεις'}
                 </button>
               )}
               <div className="draw-colors">
@@ -302,7 +304,6 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
           .draw-panel { width: clamp(230px, 36cqw, 380px); }
         }
         @container (max-aspect-ratio: 5/4) {
-          .draw-root { padding-bottom: 84px; } /* the owl sits in the bottom corner */
           .draw-options { grid-template-columns: repeat(3, 1fr); }
           .draw-choices { flex-direction: row; flex-wrap: wrap; }
           .draw-choices > * { flex: 1 1 30%; }
@@ -314,6 +315,9 @@ const DrawBoard: React.FC<FunBoardProps<'draw'>> = ({ game, players, here, move 
 };
 
 /** A new round, or a game started again under the same id, starts the board afresh: nothing of the old line is left */
-export const DrawGame: React.FC<FunBoardProps<'draw'>> = props => (
+const DrawFresh: React.FC<InnerBoardProps<'draw'>> = props => (
   <DrawBoard key={`${props.game.id}:${props.game.startedAt}:${props.game.state.round}`} {...props} />
 );
+
+export const DrawShared: React.FC<SharedBoardProps<'draw'>> = ({ kids, ...rest }) => <DrawFresh {...rest} delivery={{ kind: 'shared', kids }} />;
+export const DrawOwn: React.FC<OwnBoardProps<'draw'>> = ({ kid, others, ...rest }) => <DrawFresh {...rest} delivery={{ kind: 'own', kid, others }} />;

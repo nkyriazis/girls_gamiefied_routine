@@ -4,7 +4,6 @@ import type { FunGameWords } from './board';
 
 export const mazeWords: FunGameWords<'maze'> = {
   ready: true,
-  icon: '🌀',
   title: 'Λαβύρινθος',
   blurb: 'Ένα πλασματάκι, δύο παιδιά, κάθε παιδί τα δικά του βελάκια.',
   howTo: {

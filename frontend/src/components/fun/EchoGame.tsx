@@ -3,18 +3,19 @@ import { motion } from 'framer-motion';
 import { ECHO_HEARTS } from '@shared/fun/echo';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actsHere } from './delivery';
 import { branchY, PAD_LOOKS, padSpot, playNote, stepMs, vineSpot } from './echoLogic';
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here, move }) => {
+const EchoBoard: React.FC<InnerBoardProps<'echo'>> = ({ game, players, delivery, move }) => {
   const s = game.state;
   const turnId = s.order[s.turn];
   const turnKid = players.find(p => p.id === turnId);
-  const actor = here.includes(turnId);
-  const hereRef = useRef(here);
-  useEffect(() => { hereRef.current = here; });
+  const actor = actsHere(delivery, turnId);
+  const deliveryRef = useRef(delivery);
+  useEffect(() => { deliveryRef.current = delivery; });
 
   const [lit, setLit] = useState<{ pad: number; soft: boolean } | null>(null);
   const [replay, setReplay] = useState(0);
@@ -35,7 +36,7 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
     const prev = prevSeq.current;
     prevSeq.current = `${game.id}:${s.seq}`;
     const fresh = prev !== null && prev !== `${game.id}:${s.seq}`;
-    const mine = hereRef.current.includes(s.order[s.turn]);
+    const mine = actsHere(deliveryRef.current, s.order[s.turn]);
     const speed = stepMs(s.melody.length);
     const show = async (notes: number[], soft: boolean) => {
       for (const n of notes) {
@@ -53,7 +54,7 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
       if (stop) return;
       if (fresh && s.last) {
         if (s.last.kind === 'wrong') sfx('wrong', { volume: 0.6 });
-        if (!hereRef.current.includes(s.last.by)) {
+        if (!actsHere(deliveryRef.current, s.last.by)) {
           await show(s.last.notes, true);
           if (s.last.kind === 'wrong') await sleep(500);
         } else if (s.last.kind === 'wrong') await sleep(700);
@@ -189,3 +190,6 @@ export const EchoGame: React.FC<FunBoardProps<'echo'>> = ({ game, players, here,
     </div>
   );
 };
+
+export const EchoShared: React.FC<SharedBoardProps<'echo'>> = ({ kids, ...rest }) => <EchoBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const EchoOwn: React.FC<OwnBoardProps<'echo'>> = ({ kid, others, ...rest }) => <EchoBoard {...rest} delivery={{ kind: 'own', kid, others }} />;

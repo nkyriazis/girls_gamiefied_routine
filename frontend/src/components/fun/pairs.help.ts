@@ -4,7 +4,6 @@ import type { FunGameWords } from './board';
 
 export const pairsWords: FunGameWords<'pairs'> = {
   ready: true,
-  icon: '🃏',
   title: 'Ζευγάρια',
   blurb: 'Βρείτε τις ίδιες κάρτες.',
   howTo: { text: 'Γύρνα δύο κάρτες. Αν έχουν την ίδια εικόνα, είναι δικές σου και παίζεις ξανά!' },

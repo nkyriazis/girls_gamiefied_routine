@@ -4,7 +4,6 @@ import type { FunGameWords } from './board';
 
 export const echoWords: FunGameWords<'echo'> = {
   ready: true,
-  icon: '🎵',
   title: 'Ηχώ',
   blurb: 'Θυμηθείτε τη μελωδία που μεγαλώνει.',
   howTo: { text: 'Άκου τη μελωδία και παίξ’ την ίδια. Μετά πρόσθεσε μία νότα δική σου, και το επόμενο παιδί συνεχίζει!' },

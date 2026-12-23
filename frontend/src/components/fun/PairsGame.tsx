@@ -3,12 +3,13 @@ import { motion } from 'framer-motion';
 import { PAIRS_PICTURES } from '@shared/fun/pairs';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actsHere } from './delivery';
 import { pairsGrid } from './pairsLogic';
 
 const MISS_MS = 1100;
 
-export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, here, move }) => {
+const PairsBoard: React.FC<InnerBoardProps<'pairs'>> = ({ game, players, delivery, move }) => {
   const s = game.state;
   const n = s.cards.length;
   const turnKid = players.find(p => p.id === s.turn);
@@ -55,7 +56,7 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
     prev.current = { flips: s.flips, found, over: game.completedAt };
   }, [s.flips, s.found, s.open.length, game.completedAt]);
 
-  const canAct = here.includes(s.turn) && !missShown && !game.completedAt;
+  const canAct = actsHere(delivery, s.turn) && !missShown && !game.completedAt;
   const tap = (i: number) => {
     if (game.completedAt) return;
     if (!canAct || s.found[i] !== null || (s.open.length === 1 && s.open[0] === i) || pendingIndex !== null) {
@@ -89,7 +90,7 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
               animate={{ scale: on ? 1.08 : 1 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }}>
               <SmartIcon size={34} value={p.avatar || '👧'} />
               <b>{pairsOf(id)}</b>
-              {on && !here.includes(id) && <span className="pairs-playing">Παίζει: {p.name}</span>}
+              {on && !actsHere(delivery, id) && <span className="pairs-playing">Παίζει: {p.name}</span>}
             </motion.div>
           );
         })}
@@ -139,3 +140,6 @@ export const PairsGame: React.FC<FunBoardProps<'pairs'>> = ({ game, players, her
     </div>
   );
 };
+
+export const PairsShared: React.FC<SharedBoardProps<'pairs'>> = ({ kids, ...rest }) => <PairsBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const PairsOwn: React.FC<OwnBoardProps<'pairs'>> = ({ kid, others, ...rest }) => <PairsBoard {...rest} delivery={{ kind: 'own', kid, others }} />;
