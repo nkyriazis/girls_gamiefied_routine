@@ -26,6 +26,10 @@ a long one). `kit.mjs` gives it `open()` (the kids' screen, past the start overl
 the video what is shown), `listen` (waits for a clip to end), `shot` and `finish`. Write the "before"
 scenario first, against master, and play the same one after the fix: the two videos then compare.
 
+`scenarios/fun-games.mjs` plays every fun game (🎲) both ways (shared, and one kid's own in two browsers) at 1280×800, 800×480 and 390×844, and exits 1
+on a failure (a kid's move not shown on the other screen, a page error, scroll, a button under 44 px or covered; a game it has no moves for fails too).
+Run it on a dev stack: `APP=http://localhost:5173 API=http://localhost:3000 tools/evidence/record.sh tools/evidence/scenarios/fun-games.mjs .evidence/fun-games` (`ONLY=maze`, `SIZES=390` narrow it; about 15 minutes in full).
+
 `scenarios/reveal-fit.mjs` measures what the held «Η σωστή απάντηση» card fits at 1280×800, 800×480 and
 390×844 (`reveal-fit.json`, and a screenshot of the card holding a run and a match at the caps at each size):
 the numbers behind tools/problem-gen's `REVEAL_*` caps (#72). Its header sets the scene; rerun it after any

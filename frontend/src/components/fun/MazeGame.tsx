@@ -4,7 +4,8 @@ import { slide, type MazeDir, type MazeState } from '@shared/fun/maze';
 import type { User } from '@shared/types';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actingIds, actsHere } from './delivery';
 import { ARROW, fruitOf, KEY_DIR, ownedBy, padOf, slideMs, wallPath } from './mazeLogic';
 
 
@@ -37,12 +38,12 @@ const Pad: React.FC<{
   );
 };
 
-export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here, move }) => {
+const MazeBoard: React.FC<InnerBoardProps<'maze'>> = ({ game, players, delivery, move }) => {
   const s = game.state;
   const stateRef = useRef(s);
   stateRef.current = s;
-  const hereRef = useRef(here);
-  hereRef.current = here;
+  const deliveryRef = useRef(delivery);
+  deliveryRef.current = delivery;
   const busyUntil = useRef(0);
   const queued = useRef<{ id: string; dir: MazeDir } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -50,7 +51,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
 
   const press = useCallback((id: string, dir: MazeDir) => {
     const cur = stateRef.current;
-    if (cur.done || !hereRef.current.includes(id)) return;
+    if (cur.done || !actsHere(deliveryRef.current, id)) return;
     const path = slide(cur, dir);
     if (!path) { sfx('nope'); setBump(b => ({ n: b.n + 1, dir })); return; }
     const now = performance.now();
@@ -73,7 +74,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
       const dir = KEY_DIR[e.key];
       if (!dir) return;
       e.preventDefault();
-      const id = hereRef.current.find(p => stateRef.current.owners[dir].includes(p));
+      const id = actingIds(deliveryRef.current).find(p => stateRef.current.owners[dir].includes(p));
       if (id) press(id, dir);
       else sfx('nope');
     };
@@ -107,18 +108,18 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
   const facing = s.path.length > 1 && xy(s.path[s.path.length - 1]).x < xy(s.path[0]).x ? 'scale(-1 1)' : undefined;
   const open = s.fruitTotal - s.fruit.length;
 
-  const real = players.filter(p => here.includes(p.id));
+  const real = players.filter(p => actsHere(delivery, p.id));
   const faceSize = players.length > 4 ? 36 : 44;
   const sides: User[][] = [[], []];
   players.forEach((p, i) => sides[i % 2].push(p));
-  const colsOf = (ps: User[]) => ps.reduce((n, p) => n + (here.includes(p.id) ? padOf(ownedBy(s, p.id)).cols : 1), 0);
+  const colsOf = (ps: User[]) => ps.reduce((n, p) => n + (actsHere(delivery, p.id) ? padOf(ownedBy(s, p.id)).cols : 1), 0);
   const solo = real.length <= 1;
 
   return (
     <div className={`maze-root ${solo ? 'solo' : ''}`} style={{ '--cols': colsOf(sides[0]) + colsOf(sides[1]) } as React.CSSProperties}>
       {[0, 1].map(i => (
         <div key={i} className={`maze-side side-${i}`}>
-          {sides[i].map(p => <Pad key={p.id} user={p} state={s} mine={here.includes(p.id)} faceSize={faceSize} press={press} />)}
+          {sides[i].map(p => <Pad key={p.id} user={p} state={s} mine={actsHere(delivery, p.id)} faceSize={faceSize} press={press} />)}
         </div>
       ))}
       <div className="maze-stage">
@@ -167,7 +168,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
           gap: clamp(0.3rem, 1.5cqw, 1rem); padding: 0.2rem clamp(0.3rem, 1.5cqw, 1rem) 0.4rem;
           --btn: clamp(56px, 17cqh, 96px); }
         .maze-root.solo { --btn: clamp(64px, 22cqh, 120px); }
-        .maze-side.side-0 { grid-column: 1; grid-row: 1; padding-bottom: 84px; } /* the owl sits at the bottom left */
+        .maze-side.side-0 { grid-column: 1; grid-row: 1; }
         .maze-side.side-1 { grid-column: 3; grid-row: 1; }
         .maze-stage { grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
         .maze-side { display: flex; flex-direction: column; justify-content: center; gap: clamp(0.4rem, 2cqh, 1rem); }
@@ -191,7 +192,7 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
             --btn: clamp(48px, min(15cqh, (92cqw - 96px) / (var(--cols) + 0.7)), 96px); }
           .maze-root.solo { --btn: clamp(64px, min(17cqh, (92cqw - 96px) / (var(--cols) + 0.7)), 120px); }
           .maze-stage { grid-column: 1 / -1; grid-row: 1; }
-          .maze-side.side-0 { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; padding: 0 0 0 96px; }
+          .maze-side.side-0 { grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; padding: 0; }
           .maze-side.side-1 { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; }
           .maze-ghost { max-width: 7rem; font-size: 0.8rem; }
         }
@@ -200,3 +201,5 @@ export const MazeGame: React.FC<FunBoardProps<'maze'>> = ({ game, players, here,
   );
 };
 
+export const MazeShared: React.FC<SharedBoardProps<'maze'>> = ({ kids, ...rest }) => <MazeBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const MazeOwn: React.FC<OwnBoardProps<'maze'>> = ({ kid, others, ...rest }) => <MazeBoard {...rest} delivery={{ kind: 'own', kid, others }} />;

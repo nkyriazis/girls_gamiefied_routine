@@ -3,12 +3,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { scores } from '@shared/fun/boxes';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actsHere } from './delivery';
 import { CELL, PAD, dotAt, edgeEnds, nearestFree, shouldTurn, type Pt } from './boxesLogic';
 
 const REACH_PX = 52; // a finger finds a line this far away
 
-export const BoxesGame: React.FC<FunBoardProps<'boxes'>> = ({ game, players, here, move }) => {
+const BoxesBoard: React.FC<InnerBoardProps<'boxes'>> = ({ game, players, delivery, move }) => {
   const s = game.state;
   const area = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -29,7 +30,7 @@ export const BoxesGame: React.FC<FunBoardProps<'boxes'>> = ({ game, players, her
 
   const byId = (id: string) => players.find(p => p.id === id);
   const turnId = s.ids[s.turn];
-  const myTurn = !s.over && here.includes(turnId) && !!byId(turnId);
+  const myTurn = !s.over && actsHere(delivery, turnId) && !!byId(turnId);
   const sc = scores(s);
   const total = sc.reduce((a, b) => a + b, 0);
 
@@ -183,3 +184,6 @@ export const BoxesGame: React.FC<FunBoardProps<'boxes'>> = ({ game, players, her
     </div>
   );
 };
+
+export const BoxesShared: React.FC<SharedBoardProps<'boxes'>> = ({ kids, ...rest }) => <BoxesBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const BoxesOwn: React.FC<OwnBoardProps<'boxes'>> = ({ kid, others, ...rest }) => <BoxesBoard {...rest} delivery={{ kind: 'own', kid, others }} />;

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cheerOf, WORD_PUZZLES, wordFor, wordKey, wordTyped, type WordsState } from '@shared/fun/words';
 import type { User } from '@shared/types';
 import { sfx, sound } from '../../sound/sfx';
 import { SmartIcon } from '../SmartIcon';
-import type { FunBoardProps } from './board';
+import type { InnerBoardProps, OwnBoardProps, SharedBoardProps } from './board';
+import { actsHere } from './delivery';
 import { isFound, reshuffle, toggleTile, typedText } from './wordsLogic';
 
 type Say = 'again' | 'unknown' | 'short';
@@ -79,6 +80,10 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
     const total = puzzle.words.length;
     const left = over ? puzzle.words.filter(w => !isFound(state, wordKey(w))).sort((a, b) => a.length - b.length) : [];
     const size = state.found.length + left.length > 24 ? 2.2 : state.found.length + left.length > 14 ? 2.7 : 3.3;
+    // The newest word stays in sight when the list outgrows its box
+    const chips = useRef<HTMLDivElement>(null);
+    const count = state.found.length;
+    useEffect(() => { const el = chips.current; if (el) el.scrollTop = el.scrollHeight; }, [count]);
     const pct = Math.min(100, Math.round((state.found.length / state.goal) * 100));
     return (
       <div className="words-list" style={{ '--wfs': size } as React.CSSProperties}>
@@ -95,7 +100,7 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
             </span>
           )}
         </div>
-        <div className="words-chips">
+        <div className="words-chips" ref={chips}>
           <AnimatePresence initial={false}>
             {state.found.map(f => {
               const k = wordKey(f.w);
@@ -131,10 +136,10 @@ const List: React.FC<{ state: WordsState; players: User[]; wiggle: { key: string
     );
   };
 
-export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, here, move }) => {
+const WordsBoard: React.FC<InnerBoardProps<'words'>> = ({ game, players, delivery, move }) => {
   const { state } = game;
   const over = !!game.completedAt || state.over;
-  const trays = players.filter(p => here.includes(p.id));
+  const trays = players.filter(p => actsHere(delivery, p.id)); // her own: one tray; shared: one for each kid
   const [wiggle, setWiggle] = useState<{ key: string; n: number } | null>(null);
   // A word new in the state, from any screen, is cheered until its time is up; a page loaded mid-game cheers nothing
   const gameKey = game.id + state.puzzle;
@@ -160,7 +165,7 @@ export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, her
     if (!wordFor(state.puzzle, key)) { sfx('nope'); return 'unknown'; }
     return (await move(userId, { type: 'word', letters: key })) ? null : again();
   };
-  const actor = trays[0]?.id ?? here[0];
+  const actor = trays[0]?.id;
 
   return (
     <div className={`words-board n${Math.min(trays.length, 2)}`}>
@@ -199,7 +204,7 @@ export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, her
         .words-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5ad2ff, #8cf08c); border-radius: 1rem; transition: width 0.4s; }
         .words-reached { color: #ffe27a; }
         .words-head-buttons { display: flex; gap: 0.5rem; }
-        .words-chips { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.35rem 0.4rem; overflow: hidden; }
+        .words-chips { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.35rem 0.4rem; overflow-y: auto; overscroll-behavior: contain; }
         .words-chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.15em 0.7em; border-radius: 2em; font-weight: 700;
           font-size: max(0.72rem, calc(var(--wfs, 3) * 1cqmin)); color: #fff; background: color-mix(in srgb, var(--kc, #8ad) 38%, #1b1b3a); border: 2px solid var(--kc, #8ad); }
         .words-chip.ghost { border-style: dashed; background: rgba(255,255,255,0.1); border-color: #ffe27a; color: #ffe27a; letter-spacing: 0.08em; }
@@ -236,3 +241,6 @@ export const WordsGame: React.FC<FunBoardProps<'words'>> = ({ game, players, her
     </div>
   );
 };
+
+export const WordsShared: React.FC<SharedBoardProps<'words'>> = ({ kids, ...rest }) => <WordsBoard {...rest} delivery={{ kind: 'shared', kids }} />;
+export const WordsOwn: React.FC<OwnBoardProps<'words'>> = ({ kid, others, ...rest }) => <WordsBoard {...rest} delivery={{ kind: 'own', kid, others }} />;
