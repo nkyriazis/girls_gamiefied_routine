@@ -747,7 +747,8 @@ server.post<{ Params: Id }>('/api/fun-games/:id/again', async (request, reply) =
   }
 });
 
-server.delete<{ Params: Id }>('/api/fun-games/:id', async request => ({ closed: closeFunGame(request.params.id) }));
+server.delete<{ Params: Id; Querystring: { stop?: string } }>('/api/fun-games/:id', async request =>
+  ({ closed: closeFunGame(request.params.id, request.query.stop === '1') }));
 
 // ============================================
 // DAILY EXERCISE ASSIGNMENTS (per-user)

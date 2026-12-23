@@ -176,7 +176,7 @@ export const api = {
   moveFunGame: (gameId: string, userId: string, move: unknown) =>
     post<{ played: boolean }>(`/fun-games/${gameId}/move`, { userId, move }, 'Failed to send the move'),
   restartFunGame: (gameId: string) => post<{ played: boolean }>(`/fun-games/${gameId}/again`, undefined, 'Failed to start again'),
-  closeFunGame: (gameId: string) => request<{ closed: boolean }>('DELETE', `/fun-games/${gameId}`, undefined, 'Failed to close the game'),
+  closeFunGame: (gameId: string, stop = false) => request<{ closed: boolean }>('DELETE', `/fun-games/${gameId}${stop ? '?stop=1' : ''}`, undefined, 'Failed to close the game'),
   startExtraProblem: (userId: string) =>
     post<ExerciseAssignmentWithExercise>('/exercise-assignments/extra', { userId }, 'Failed to start a problem'),
   // Help tours played (the owl stops offering them), and letting it offer again
