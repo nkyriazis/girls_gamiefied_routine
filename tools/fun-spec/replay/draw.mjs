@@ -116,9 +116,9 @@ export default {
       && m.pts.every((v, i) => Number.isInteger(v) && v >= 0 && v <= (i % 2 ? 750 : 1000));
     let accepted = 0, refused = 0;
     for (let i = 0; i < 4000; i++) {
-      const len = pick([0, 1, 2, 3, 4, 100, 240, 241, 242, 'x']);
-      const pts = typeof len === 'string' ? len : Array.from({ length: len }, (_, j) => pick([0, 1, 500, j % 2 ? 750 : 1000, j % 2 ? 751 : 1001, -1, 2.5, '5', null, NaN]));
-      const m = { t: 'stroke', n: base.seq, color: pick([0, 3, 7, 8, -1, 1.5, '1', null]), size: pick([0, 1, 2, -1, null]), pts };
+      const len = pick([0, 1, 2, 2, 4, 4, 6, 100, 100, 240, 240, 241, 242, 'x']);
+      const pts = typeof len === 'string' ? len : Array.from({ length: len }, (_, j) => pick(i % 3 ? [0, 1, 500, 250, j % 2 ? 750 : 1000, 33] : [0, 1, 500, j % 2 ? 750 : 1000, j % 2 ? 751 : 1001, -1, 2.5, '5', null, NaN]));
+      const m = { t: 'stroke', n: base.seq, color: pick(i % 3 ? [0, 3, 7] : [0, 3, 7, 8, -1, 1.5, '1', null]), size: pick(i % 3 ? [0, 1] : [0, 1, 2, -1, null]), pts };
       const got = real.drawRules.move(base, 'k0', m, r);
       assert.equal(got !== null, wellFormed(m), `stroke ${JSON.stringify(m).slice(0, 200)}`);
       got ? accepted++ : refused++;

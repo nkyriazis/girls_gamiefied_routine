@@ -117,7 +117,7 @@
   ]
  },
  "draw": {
-  "steps": 80,
+  "steps": 160,
   "samples": 1500,
   "depth": 10,
   "inductive": false,

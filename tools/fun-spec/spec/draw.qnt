@@ -44,7 +44,9 @@ module draw {
 
   pure def allWords = 0.to(WORDS - 1)
   pure def rounds(n: int): int = 2 * n
-  pure def triples(avoid: Set[int]): Set[Set[int]] = allWords.powerset().filter(s => s.size() == CHOICES and s.intersect(avoid).size() == 0)
+  pure val threes: Set[Set[int]] = allWords.powerset().filter(s => s.size() == CHOICES)
+  pure val sixes: Set[Set[int]] = allWords.powerset().filter(s => s.size() == OPTIONS)
+  pure def triples(avoid: Set[int]): Set[Set[int]] = threes.filter(s => s.intersect(avoid).size() == 0)
   pure def setOf(l: List[int]): Set[int] = l.indices().map(i => l[i])
   pure def listOf(s: Set[int]): List[int] = s.fold(List(), (l, x) => l.append(x))
   def over: bool = phase == Shown and round >= rounds(players) - 1
@@ -65,7 +67,7 @@ module draw {
     val m = MChoose({ user: user, pick: pick })
     if (not(over) and inGame(user) and phase == Choose and user == drawer and 0 <= pick and pick < CHOICES) {
       val w = choices[pick]
-      nondet os = allWords.powerset().filter(s => s.size() == OPTIONS and s.contains(w)).oneOf()
+      nondet os = sixes.filter(s => s.contains(w)).oneOf()
       edit(m, Drawing, w, os, List(), strokes, seq, ready, wrong, found, solvedBy, used.union(Set(w)), failed)
     } else keep(m)
   }
