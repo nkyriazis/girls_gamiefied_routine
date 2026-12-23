@@ -94,7 +94,8 @@ export const FunGameScreen: React.FC<{ game: FunGame; onClose: () => void }> = (
           .fun-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.7rem 0.4rem 66px; flex: none; }
           /* The owl sits in the bar here, not in the corner: a board uses every corner, and a phone has none to spare */
           body:has(.fun-screen) .help-anchor.floating { top: 8px; left: 10px; bottom: auto; right: auto; }
-          body:has(.fun-screen) .help-anchor.floating .help-btn { width: 44px; height: 44px; }
+          body:has(.fun-screen) .help-anchor.floating .help-btn { width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; }
+          body:has(.fun-screen) .help-anchor.floating .help-offer { display: none; }
           body:has(.fun-screen) .help-anchor.floating .help-btn-owl { font-size: 1.5rem; }
           .fun-bar h2 { margin: 0; flex: 1; font-size: clamp(1rem, 3dvh, 1.5rem); white-space: nowrap; }
           .fun-bar h2 img { width: 44px; height: 44px; vertical-align: middle; }
