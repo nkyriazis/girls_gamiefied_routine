@@ -30,7 +30,7 @@ import { BackupJob, scheduleBackups } from './backupSchedule';
 import { check, dataSchema, exercisesSchema, stateSchema } from './schemas';
 import { cronError, nextCronRun } from './cron';
 import {
-  answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
+  answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, dismissBody, DismissBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
   helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
   userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody,
@@ -455,9 +455,12 @@ server.post<{ Body: CloseBody }>('/api/routine-runs/:runId/close', {
   return { success: closeRoutine(runId, request.body.by) };
 });
 
-server.post('/api/flow-runs/:runId/steps/:stepIndex/dismiss', async (request) => {
+server.post<{ Body: DismissBody }>('/api/flow-runs/:runId/steps/:stepIndex/dismiss', {
+  schema: { body: dismissBody },
+  preValidation: async (request) => { request.body ??= {}; }, // no body at all: ends for everyone, as before
+}, async (request) => {
   const { runId, stepIndex } = request.params as { runId: string, stepIndex: string };
-  return { success: dismissAlarm(runId, Number(stepIndex)) };
+  return { success: dismissAlarm(runId, Number(stepIndex), request.body.userId) };
 });
 
 // Debug endpoint to simulate time

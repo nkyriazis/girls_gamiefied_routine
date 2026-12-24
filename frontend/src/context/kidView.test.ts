@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventShown, kidsOf, narrow, viewOf, type Narrowable, type ViewInput } from './kidView.ts';
+import { dismissAs, eventShown, kidsOf, narrow, viewOf, type Narrowable, type ViewInput } from './kidView.ts';
 
 const device = (id: string, kind: 'kid' | 'shared' | 'parent', userId?: string) =>
   ({ id, kind, userId, label: 'android', createdAt: 'a', lastSeenAt: 'a' });
@@ -92,4 +92,12 @@ test('toasts and the closed-routine notice on her device are hers only', () => {
   assert.equal(eventShown(mine, closed('u2')), false);
   assert.equal(eventShown(mine, closed('u1')), true);
   assert.equal(eventShown(viewOf({ ...base, deviceId: 'd2' }), toast('u2')), true, 'a shared screen hears them all');
+});
+
+test('an alarm is dismissed as her on her own device, and for everyone on every other screen (#181 part 2)', () => {
+  assert.equal(dismissAs(viewOf(base)), 'u1');
+  assert.equal(dismissAs(viewOf({ ...base, deviceId: 'd2' })), undefined);
+  assert.equal(dismissAs(viewOf({ ...base, deviceId: 'd3' })), undefined);
+  assert.equal(dismissAs(viewOf({ ...base, pins: undefined })), undefined, 'the PINs off: as before');
+  assert.equal(dismissAs({ mode: 'wait' }), undefined);
 });

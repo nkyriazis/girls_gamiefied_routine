@@ -80,3 +80,8 @@ export function eventShown(view: View, event: ServerEvent): boolean {
   // An event that names no kid is for every screen; one that names a kid, for hers
   return !payload?.userId || payload.userId === view.userId;
 }
+
+/** Whose dismissal an alarm button sends: hers on her own device (it ends for her alone, #181), none on every other screen (for everyone). */
+export function dismissAs(view: View): string | undefined {
+  return view.mode === 'kid' ? view.userId : undefined;
+}

@@ -58,7 +58,8 @@ with the tasks done in it. _Avoid_: execution.
 **Task**: one item of a routine, with its minutes and its stars (fewer when late). UI: «εργασία».
 _Avoid_: «δουλειά» (that is a chore).
 
-**Alarm**: a card that rings until a kid dismisses it, a step of a flow. UI: «⏰ Ξυπνητήρι», «Εντάξει!».
+**Alarm**: a card that rings until a kid dismisses it (each kid for herself on her own device; the flow goes on when
+every kid it is for has), a step of a flow. UI: «⏰ Ξυπνητήρι», «Εντάξει!».
 _Avoid_: «Ειδοποίηση» (kept for a notice of something that happened elsewhere).
 
 **Flow**: a sequence of alarms and routine starts. Parents only. UI: «ροή».

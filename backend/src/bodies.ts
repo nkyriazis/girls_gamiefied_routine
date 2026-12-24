@@ -70,6 +70,10 @@ export type HelpSeenBody = { tourIds: string[] };
 export const closeBody = object({ by: { enum: ['kid', 'parent'] } }, []);
 export type CloseBody = { by?: 'kid' | 'parent' };
 
+/** Who dismisses an alarm: her device sends her id and it ends for her alone (#181); no body, or none: for everyone. */
+export const dismissBody = object({ userId: id }, []);
+export type DismissBody = { userId?: string };
+
 /** No userId (or no body at all): every tour. */
 export const helpResetBody = object({ userId: { type: 'string' } }, []);
 export type HelpResetBody = { userId?: string };

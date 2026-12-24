@@ -494,3 +494,117 @@ test('a kid has one routine on screen: the database refuses a second place for h
   store.routineRunPlaces.put({ id: mine.id, taskIndex: 1, taskStartedAt: mine.taskStartedAt });
   assert.equal(routineRun('u1').taskIndex, 1, 'and her own place moves');
 });
+
+// #181 part 2: each kid stops her own alarm
+const alarmLeft = async (flowId: string) => (await db.appState()).flowRuns.find(r => r.flowId === flowId)?.userIds;
+const dismissals = () => store.recentLogs(50).filter(l => l.type === 'ALARM_DISMISSED').map(l => l.details);
+
+test('#181: one alarm for two kids ends for each on her own device; the flow waits for both, in either order', async () => {
+  for (const [first, second] of [['u1', 'u2'], ['u2', 'u1']]) {
+    reset();
+    db.triggerAction('together');
+    const run = flowRun('together').id;
+    assert.deepEqual(await alarmLeft('together'), ['u1', 'u2'], 'nobody dismissed: as before');
+    assert.equal(db.dismissAlarm(run, 0, first), true);
+    assert.deepEqual(await alarmLeft('together'), [second], 'the card names the other');
+    assert.equal(flowRun('together').stepIndex, 0, 'the next step waits');
+    assert.equal(store.routineRunPlaces.count(), 0, 'no early start of one kid\'s part');
+    assert.equal(db.dismissAlarm(run, 0, first), false, 'a repeat is a no-op');
+    assert.equal(db.dismissAlarm(run, 0, second), true);
+    assert.ok(routineRun('u1') && routineRun('u2'), 'both routines start together');
+    assert.equal(flowRun('together').stepIndex, 1);
+    assert.equal(flowRun('together').dismissedBy, undefined, 'cleared on entering the step');
+    assert.equal(flowRun('together').alarmFor, undefined);
+  }
+});
+
+test('#181: no userId ends the alarm for everyone, also after one kid dismissed it', async () => {
+  reset();
+  db.triggerAction('together');
+  const run = flowRun('together').id;
+  assert.equal(db.dismissAlarm(run, 0), true);
+  assert.ok(routineRun('u1') && routineRun('u2'));
+  reset();
+  db.triggerAction('together');
+  const again = flowRun('together').id;
+  db.dismissAlarm(again, 0, 'u1');
+  assert.equal(db.dismissAlarm(again, 0), true, 'a shared screen ends what is left');
+  assert.equal(flowRun('together').stepIndex, 1);
+});
+
+test('#181: a kid the alarm is not for changes nothing', async () => {
+  reset();
+  db.triggerAction('f1');
+  const run = flowRun('f1').id;
+  assert.equal(db.dismissAlarm(run, 0, 'u2'), false);
+  assert.equal(db.dismissAlarm(run, 0, 'nobody'), false);
+  assert.equal(flowRun('f1').stepIndex, 0);
+  assert.equal(flowRun('f1').dismissedBy, undefined);
+  assert.equal(db.dismissAlarm(run, 0, 'u1'), true, 'her own alarm, alone: it moves on at once');
+  assert.ok(routineRun('u1'));
+});
+
+test('#181: an alarm that names nobody is for every kid, and says so only until one dismissed it', async () => {
+  reset();
+  db.triggerAction('alarm');
+  const run = (await db.appState()).flowRuns[0];
+  assert.deepEqual(run.userIds, []);
+  assert.equal(db.dismissAlarm(run.id, 0, 'u1'), true);
+  assert.deepEqual(await alarmLeft('alarm'), ['u2'], 'empty would read as everyone');
+  assert.equal(store.flowRuns.count(), 1);
+  assert.equal(db.dismissAlarm(run.id, 0, 'u2'), true);
+  assert.equal(store.flowRuns.count(), 0);
+});
+
+test('#181: the log says whose dismissal it was, and the state carries no dismissedBy', async () => {
+  reset();
+  db.triggerAction('together');
+  const run = flowRun('together').id;
+  db.dismissAlarm(run, 0, 'u2');
+  assert.ok(!JSON.stringify((await db.appState()).flowRuns).includes('dismissedBy'));
+  assert.ok(!JSON.stringify(store.snapshot()).includes('dismissedBy'));
+  db.dismissAlarm(run, 0);
+  const [shared, hers] = dismissals();
+  assert.deepEqual(shared, { runId: run, flowId: 'together', stepIndex: 0 }, 'a shared screen: the fields as before');
+  assert.deepEqual(hers, { runId: run, flowId: 'together', stepIndex: 0, userId: 'u2' });
+});
+
+test('#181: the alarm expires as before, whoever dismissed it', async () => {
+  reset();
+  db.triggerAction('together');
+  db.dismissAlarm(flowRun('together').id, 0, 'u1');
+  assert.equal(db.expireAlarms(new Date(Date.now() + 61 * 60_000)), 1);
+  assert.equal(store.flowRuns.count(), 0);
+  assert.equal(store.routineRunPlaces.count(), 0);
+});
+
+test('#181: a restart of the server in between keeps who dismissed', async () => {
+  reset();
+  db.triggerAction('together');
+  const run = flowRun('together').id;
+  db.dismissAlarm(run, 0, 'u1');
+  const raw = new Store(path.join(dir, 'routine.db')); // a second connection reads what is on disk
+  assert.deepEqual(raw.flowRuns.get(run)?.dismissedBy, ['u1']);
+  raw.close();
+  assert.equal(db.dismissAlarm(run, 0, 'u1'), false);
+  assert.equal(db.dismissAlarm(run, 0, 'u2'), true);
+});
+
+test('#181: a kid who left the config while the alarm waited for her alone: never everyone, the tick moves it on', async () => {
+  reset();
+  db.triggerAction('f2'); // for u2 only
+  const only = JSON.parse(JSON.stringify(cfg)) as DataConfig;
+  only.users = only.users.filter(u => u.id !== 'u2');
+  only.kidRoutines = only.kidRoutines.filter(k => k.userId !== 'u2');
+  writeFileSync(path.join(dir, 'data.json'), JSON.stringify(only));
+  try {
+    assert.equal(reloadConfig()?.type, 'updated');
+    assert.deepEqual((await db.appState()).flowRuns.filter(r => r.flowId === 'f2'), [], 'left out of STATE, not shown to everyone');
+    assert.equal(db.dismissAlarm(flowRun('f2').id, 0, 'u1'), false);
+    db.expireAlarms();
+    assert.equal(flowRun('f2'), undefined, 'moved on');
+  } finally {
+    writeFileSync(path.join(dir, 'data.json'), JSON.stringify(cfg));
+    reloadConfig();
+  }
+});

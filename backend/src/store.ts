@@ -18,6 +18,9 @@ import { kidRoutineSteps } from './configMigrations';
 // hear about it (sync.ts).
 // ============================================================================
 
+/** A flow run as stored: what clients get (FlowRun, whose `userIds` is computed) plus who already dismissed its alarm and whom it is for (the kids its flow named when it began; absent: everyone). */
+export type StoredFlowRun = Omit<FlowRun, 'userIds'> & { dismissedBy?: string[]; alarmFor?: string[] };
+
 // Schema migrations, applied in order and tracked with PRAGMA user_version.
 // Never edit a released entry — append a new one. An entry is SQL, or a function for a change SQL can't say
 // plainly (JSON rewritten in place), run in the same transaction.
@@ -255,6 +258,11 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   );
   CREATE TABLE pins (id TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL);
   `,
+  // Each kid stops her own alarm (#181 part 2): the kids who already dismissed the alarm a run waits at (JSON list of
+  // ids), and whom it was for when it began (`alarmFor`, a list; absent: everyone), so a kid who leaves the config
+  // can't turn it into an alarm for everyone. Both cleared whenever the run enters a step. Additive; flow_runs is
+  // not in the snapshot.
+  `ALTER TABLE flow_runs ADD COLUMN dismissedBy TEXT; ALTER TABLE flow_runs ADD COLUMN alarmFor TEXT;`,
 ];
 
 // A device as stored (#181): the public Device and the sha256 of its cookie's token. A PIN as stored: its salt and scrypt hash.
@@ -362,7 +370,7 @@ export class Store {
   readonly groupGames: Table<GroupGame>;
   readonly exerciseAssignments: Table<ExerciseAssignment>;
   readonly logs: Table<ActionLog>;
-  readonly flowRuns: Table<Omit<FlowRun, 'userIds'>>;
+  readonly flowRuns: Table<StoredFlowRun>;
   readonly routineRunPlaces: Table<RoutineRunPlace>;
   readonly helpSeen: Table<HelpSeen>;
   readonly lessonRuns: Table<LessonRun>;
@@ -402,8 +410,9 @@ export class Store {
       assignedAt: 'text', completedAt: 'text', starsAwarded: 'int', stepIndex: 'int', mistakes: 'json', extra: 'bool', shown: 'json',
       retryOf: 'text'
     });
-    this.flowRuns = new Table<Omit<FlowRun, 'userIds'>>(db, 'flow_runs', onChange, {
-      id: 'text', flowId: 'text', steps: 'json', stepIndex: 'int', parentRunId: 'text', startedAt: 'text', stepStartedAt: 'text'
+    this.flowRuns = new Table<StoredFlowRun>(db, 'flow_runs', onChange, {
+      id: 'text', flowId: 'text', steps: 'json', stepIndex: 'int', parentRunId: 'text', startedAt: 'text', stepStartedAt: 'text',
+      dismissedBy: 'json', alarmFor: 'json'
     });
     this.routineRunPlaces = new Table<RoutineRunPlace>(db, 'routine_run_places', onChange, {
       id: 'text', taskIndex: 'int', taskStartedAt: 'text', flowRunId: 'text'
