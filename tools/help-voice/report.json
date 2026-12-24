@@ -3153,10 +3153,10 @@
   "peak": 0.577,
   "rate": 14.3,
   "clean": {
-   "pesq": 4.05,
-   "stoi": 0.996,
-   "si_sdr": 30.6,
-   "outlier": false
+   "pesq": 3.75,
+   "stoi": 0.987,
+   "si_sdr": 19.3,
+   "outlier": true
   },
   "same_voice": 0.948,
   "clip": "help-voice/93fef38807ac.mp3",
@@ -3511,6 +3511,102 @@
   "shipped_cer": 0.0,
   "shipped_heard": "Κλείσιμο. Με το Χ σταματάει το παιχνίδι για όλα τα παιδιά.",
   "kb": 30.5,
+  "lufs": -16.2
+ },
+ {
+  "say": "Ποιο παιδί παίζει; Φωτίζεται το παιδί που απαντάει τώρα.",
+  "where": [
+   "game-wait/game.turn"
+  ],
+  "id": "14b4dd355252",
+  "ok": true,
+  "takes": 3,
+  "tried": 3,
+  "seed": 3,
+  "heard": "Ποιο παιδί παίζει? Φωτίζεται το παιδί που απαντάει τώρα.",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.9937,
+  "f0": 282,
+  "lively": 5.46,
+  "secs": 3.22,
+  "peak": 0.483,
+  "rate": 17.4,
+  "clean": {
+   "pesq": 4.13,
+   "stoi": 0.997,
+   "si_sdr": 30.8,
+   "outlier": false
+  },
+  "same_voice": 0.918,
+  "clip": "help-voice/14b4dd355252.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Ποιο παιδί παίζει? Φωτίζεται το παιδί που απαντάει τώρα.",
+  "kb": 25.8,
+  "lufs": -16.2
+ },
+ {
+  "say": "Η σειρά σου. Εδώ γράφει το όνομα του παιδιού που παίζει. Όταν έρθει η σειρά σου, θα ακούσεις έναν ήχο και θα απαντήσεις.",
+  "where": [
+   "game-wait/game.waiting"
+  ],
+  "id": "6ca5bb03ddbf",
+  "ok": true,
+  "takes": 4,
+  "tried": 4,
+  "seed": 4,
+  "heard": "Η σειρά σου. Εδώ γράφει το όνομα του παιδιού που παίζει. Όταν έρθει η σειρά σου, θα ακούσεις έναν ήχο και θα απαντήσεις.",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.9897,
+  "f0": 236,
+  "lively": 5.14,
+  "secs": 6.62,
+  "peak": 0.581,
+  "rate": 18.1,
+  "clean": {
+   "pesq": 3.83,
+   "stoi": 0.995,
+   "si_sdr": 26.1,
+   "outlier": false
+  },
+  "same_voice": 0.944,
+  "clip": "help-voice/6ca5bb03ddbf.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Η σειρά σου. Εδώ γράφει το όνομα του παιδιού που παίζει. Όταν έρθει η σειρά σου, θα ακούσεις έναν ήχο και θα απαντήσεις.",
+  "kb": 52.3,
+  "lufs": -16.3
+ },
+ {
+  "say": "Η ερώτηση. Μπορείς να τη διαβάσεις όσο περιμένεις.",
+  "where": [
+   "game-wait/game.question"
+  ],
+  "id": "95d93e018d09",
+  "ok": true,
+  "takes": 3,
+  "tried": 3,
+  "seed": 2,
+  "heard": "Η ερώτηση. Μπορείς να τη διαβάσεις όσο περιμένεις.",
+  "cer": 0.0,
+  "language": "el",
+  "greek": 0.9966,
+  "f0": 232,
+  "lively": 4.99,
+  "secs": 3.05,
+  "peak": 0.547,
+  "rate": 16.4,
+  "clean": {
+   "pesq": 4.17,
+   "stoi": 0.994,
+   "si_sdr": 29.7,
+   "outlier": false
+  },
+  "same_voice": 0.935,
+  "clip": "help-voice/95d93e018d09.mp3",
+  "shipped_cer": 0.0,
+  "shipped_heard": "Η ερώτηση. Μπορείς να τη διαβάσεις όσο περιμένεις.",
+  "kb": 24.3,
   "lufs": -16.2
  },
  {

@@ -17,6 +17,17 @@ export const gameTour = (type: Exercise['type'] | undefined): Tour => ({
   ],
 });
 
+// On her own device while another kid plays (#181): what she can't press isn't explained, only who is playing and
+// that her turn comes
+export const gameWaitTour = (): Tour => ({
+  id: 'game-wait',
+  steps: [
+    { el: 'game.turn', title: 'Ποιο παιδί παίζει;', text: 'Φωτίζεται το παιδί που απαντάει τώρα.', side: 'bottom' },
+    { el: 'game.waiting', title: 'Η σειρά σου', text: 'Εδώ γράφει το όνομα του παιδιού που παίζει. Όταν έρθει η σειρά σου, θα ακούσεις έναν ήχο και θα απαντήσεις.', side: 'top' },
+    { el: 'game.question', title: 'Η ερώτηση', text: 'Μπορείς να τη διαβάσεις όσο περιμένεις.', side: 'right' },
+  ],
+});
+
 export const gameResultsTour = (): Tour => ({
   id: 'game-results',
   steps: [

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGame } from '../context/GameContext';
 import { api } from '../api';
@@ -7,7 +7,7 @@ import { useAppSounds } from '../hooks/useAppSounds';
 import { SmartIcon } from './SmartIcon';
 import { help } from '../help/anchors';
 import { HelpScreen } from '../help/HelpProvider';
-import { gameResultsTour, gameTour } from './GroupGameScreen.help';
+import { gameResultsTour, gameTour, gameWaitTour } from './GroupGameScreen.help';
 
 // Sub-components for exercise types
 import { MultipleChoiceRenderer } from './exercises/MultipleChoiceRenderer';
@@ -18,6 +18,7 @@ import { FillBlankRenderer } from './exercises/FillBlankRenderer';
 import { NumberInputRenderer } from './exercises/NumberInputRenderer';
 import { sfx, sound } from '../sound/sfx';
 import { currentQuestion, playerOnTurn } from '@shared/groupGame';
+import { mayAnswer, turnLine, turnSoundDue } from '../context/groupTurn';
 
 interface GroupGameScreenProps {
   game: GroupGame;
@@ -25,7 +26,7 @@ interface GroupGameScreenProps {
 }
 
 export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose }) => {
-  const { users, groupGames } = useGame();
+  const { users, groupGames, view } = useGame();
   const { playSuccess, playError, playComplete } = useAppSounds();
   
   // The game as the latest STATE has it
@@ -69,8 +70,20 @@ export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose 
   // The server takes an answer only from this player (shared/groupGame.ts)
   const nextPlayerId = playerOnTurn(currentGame, players.map(p => p.id)) ?? currentGame.playerIds[0];
 
+  // On her own device only she answers, and only on her turn (#181); every other screen answers for whoever is on turn
+  const may = mayAnswer(view, currentGame.completedAt ? undefined : nextPlayerId);
+  const line = currentGame.completedAt ? null : turnLine(view, nextPlayerId, players.find(p => p.id === nextPlayerId)?.name);
+
+  // The turn coming to her sounds once (the first turn this page sees doesn't: `before` starts as the turn it found)
+  const before = useRef<string | undefined>(currentGame.completedAt ? undefined : nextPlayerId);
+  const turnNow = currentGame.completedAt ? undefined : nextPlayerId;
+  useEffect(() => {
+    if (turnSoundDue(view, before.current, turnNow)) sfx('done');
+    before.current = turnNow;
+  }, [view, turnNow]);
+
   const handleAnswer = async (answer: unknown) => {
-    if (submittingUser || feedback) return;
+    if (submittingUser || feedback || !may) return;
     
     setSubmittingUser(nextPlayerId);
     try {
@@ -154,24 +167,24 @@ export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose 
   const renderExercise = () => {
     switch (currentExercise.type) {
       case 'multiple-choice':
-        return <MultipleChoiceRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <MultipleChoiceRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       case 'true-false':
-        return <TrueFalseRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <TrueFalseRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       case 'match-pairs':
-        return <MatchPairsRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <MatchPairsRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       case 'ordering':
-        return <OrderingRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <OrderingRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       case 'fill-blank':
-        return <FillBlankRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <FillBlankRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       case 'number-input':
-        return <NumberInputRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser} />;
+        return <NumberInputRenderer key={turnKey} exercise={currentExercise} onAnswer={handleAnswer} disabled={!!submittingUser || !may} />;
       default:
         return <div>Τύπος άσκησης μη διαθέσιμος</div>;
     }
   };
 
   return (
-    <HelpScreen tour={gameTour(currentExercise?.type)}>
+    <HelpScreen tour={line?.waiting ? gameWaitTour() : gameTour(currentExercise?.type)}>
     <div className="game-container">
       {/* Header Info */}
       <div className="game-header">
@@ -218,7 +231,14 @@ export const GroupGameScreen: React.FC<GroupGameScreenProps> = ({ game, onClose 
               </div>
             )}
 
-            <div className="renderer-container" {...help('game.answer')}>
+            {line && (
+              <div className={`turn-line ${line.waiting ? 'waiting' : 'mine'}`} role="status" {...(line.waiting ? help('game.waiting') : {})}>
+                {line.text}
+              </div>
+            )}
+
+            {/* Not her turn: the answers can be read but nothing in them can be pressed (inert: no tap, no focus) */}
+            <div className={`renderer-container ${may ? '' : 'not-yours'}`} {...help('game.answer')} inert={!may}>
                {renderExercise()}
             </div>
           </div>
@@ -361,9 +381,11 @@ const styles = `
 
         .exercise-stage {
           flex: 1;
+          min-height: 0;
+          overflow-y: auto; /* what doesn't fit scrolls inside the stage, the header stays */
           display: flex;
           justify-content: center;
-          align-items: center;
+          align-items: safe center;
           padding: 2rem;
           max-width: 1000px;
           margin: 0 auto;
@@ -422,10 +444,32 @@ const styles = `
           color: #a0a0ff;
         }
 
+        .turn-line {
+          font-size: clamp(1rem, 3.2dvh, 1.4rem);
+          font-weight: bold;
+          padding: 0.4rem 1.2rem;
+          border-radius: 2rem;
+          max-width: 100%;
+        }
+        .turn-line.mine { color: #1a1a2e; background: gold; }
+        .turn-line.waiting { color: #fff; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.3); }
+        .renderer-container.not-yours { filter: grayscale(0.6); } /* disabled already dims them; still readable */
+
         .renderer-container {
           width: 100%;
           max-width: 800px;
           min-height: 200px;
+        }
+
+        /* A short screen (800x480): the question, the turn line and the first answers fit above the fold */
+        @media (max-height: 560px) {
+          .game-header { padding: 0.5rem 1.5rem; }
+          .exercise-stage { padding: 0.5rem 1.5rem; }
+          .exercise-content { gap: 0.5rem; }
+          .exercise-reward { font-size: 1rem; padding: 0.15rem 0.8rem; }
+          .exercise-title { font-size: 1.6rem; }
+          .exercise-question { font-size: 1.4rem; margin: 0.25rem 0; }
+          .renderer-container { min-height: 0; }
         }
 
         /* Results Screen */
