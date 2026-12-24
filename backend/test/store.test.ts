@@ -178,7 +178,7 @@ test('a database from before #136 gains retryOf: its rows read as no retry', () 
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; DROP TABLE exam_sheets; PRAGMA user_version = ${version - 9}`);
+  raw.exec(`ALTER TABLE exercise_assignments DROP COLUMN retryOf; DROP TABLE lesson_runs; DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 10}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -200,7 +200,7 @@ test('a database from before the lessons gains lesson_runs, and its rows stay', 
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE lesson_runs; DROP TABLE exam_sheets; PRAGMA user_version = ${version - 8}`);
+  raw.exec(`DROP TABLE lesson_runs; DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 9}`);
   raw.close();
 
   const reopened = new Store(file);
@@ -224,7 +224,7 @@ test('a database from before #146 moves its deeds to deed_instances row by row, 
   beforeRuns(raw);
   beforeStore(raw);
   beforeDeeds(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 7}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 8}`);
   const rowids = OLD_DEEDS.write(raw);
   raw.close();
 
@@ -261,7 +261,7 @@ test('a database from before the store slice moves its purchases and gifts row b
   beforeGames(raw);
   beforeRuns(raw);
   beforeStore(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 6}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 7}`);
   const rowids = OLD_STORE.write(raw);
   raw.close();
 
@@ -347,7 +347,7 @@ test('a database from before the routines slice moves each run to one row of rou
   beforeLessons(raw);
   beforeGames(raw);
   beforeRuns(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 5}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 6}`);
   const rowids = OLD_RUNS.write(raw);
   raw.close();
 
@@ -431,7 +431,7 @@ test('a database from before the group game slice moves each game to group_games
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeLessons(raw);
   beforeGames(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 3}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 4}`);
   const rowids = OLD_GAMES.write(raw);
   raw.close();
 
@@ -500,7 +500,7 @@ test('a database from before the lessons slice keeps each lesson place row by ro
   const raw = new DatabaseSync(file);
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeLessons(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 2}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 3}`);
   const rowids = OLD_LESSONS.write(raw);
   raw.close();
 
@@ -643,7 +643,7 @@ test('a flow on screen from before the kids\' routines slice, at its alarm: its 
   const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
   beforeLessons(raw);
   beforeGames(raw);
-  raw.exec(`DROP TABLE exam_sheets; PRAGMA user_version = ${version - 4}`);
+  raw.exec(`DROP TABLE exam_sheets; DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 5}`);
   OLD_FLOW_RUN.write(raw);
   raw.close();
   const { alarm } = OLD_FLOW_RUN;
@@ -678,4 +678,30 @@ test('a flow on screen from before the kids\' routines slice, at its alarm: its 
     { file: 'data.json', source: 'form', route: '/api/admin/data', changed: ['routines', 'kidRoutines'] },
     { assignmentId: 'an exercise\'s' }, // not about a kid's routine: as it was
   ]);
+});
+
+test('a database from before #181 gains devices and pins, and its rows stay', () => {
+  const { file, store } = openStore();
+  const row: ExerciseAssignment = { id: uuid(1), userId: 'u1', exerciseId: 'p', date: '2026-10-07', status: 'completed', attempts: 1, assignedAt: 'a' };
+  store.exerciseAssignments.put(row);
+  store.setStars('u1', 42);
+  store.close();
+  const raw = new DatabaseSync(file);
+  const { user_version: version } = raw.prepare('PRAGMA user_version').get() as { user_version: number };
+  raw.exec(`DROP TABLE devices; DROP TABLE pins; PRAGMA user_version = ${version - 1}`);
+  raw.close();
+
+  const reopened = new Store(file);
+  assert.deepEqual(reopened.exerciseAssignments.get(uuid(1)), row);
+  assert.equal(reopened.getStars('u1'), 42);
+  assert.equal(reopened.devices.count(), 0);
+  reopened.pins.put({ id: 'parent', salt: 'aa', hash: 'bb' });
+  reopened.devices.put({ id: 'd', tokenHash: 't', kind: 'kid', userId: 'u1', label: 'android', createdAt: 'a', lastSeenAt: 'a' });
+  assert.equal(reopened.devices.get('d')?.userId, 'u1');
+  // Neither is in the snapshot: replacing the state leaves both
+  reopened.replaceState(reopened.snapshot());
+  assert.equal(reopened.devices.count(), 1);
+  assert.equal(reopened.pins.count(), 1);
+  assert.ok(!JSON.stringify(reopened.snapshot()).includes('tokenHash'));
+  reopened.close();
 });

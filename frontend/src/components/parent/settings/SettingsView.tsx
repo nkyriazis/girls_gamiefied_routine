@@ -1,4 +1,5 @@
 import { DeedsEditor } from './DeedsEditor';
+import { DevicesEditor } from './DevicesEditor';
 import { KidsEditor } from './KidsEditor';
 import { LessonsEditor } from './LessonsEditor';
 import { RewardsEditor } from './RewardsEditor';
@@ -23,6 +24,7 @@ export function SettingsView() {
             <KidsEditor />
             <SchoolEditor />
             <LessonsEditor />
+            <DevicesEditor />
         </div>
     );
 }

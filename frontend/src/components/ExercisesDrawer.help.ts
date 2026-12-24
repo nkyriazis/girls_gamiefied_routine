@@ -28,9 +28,9 @@ export const editionId = (base: string, revision: boolean, extra: boolean, retry
 
 // Lessons and their exams are not in the drawer (#165): nobody schedules them, so they are on her own screen
 export const exercisesTour = (revision = false, extra = false, retry = false): Tour => ({
-  id: editionId('exercises', revision, extra, retry),
+  id: editionId('exercises-2', revision, extra, retry),
   steps: [
-    { el: 'exercises.kid', title: 'Οι ασκήσεις σου', text: 'Κάθε παιδί έχει τις δικές του ασκήσεις για σήμερα.', side: 'left' },
+    { el: 'exercises.kid', title: 'Οι ασκήσεις σου', text: 'Οι ασκήσεις που έχεις για σήμερα.', side: 'left' },
     { el: 'exercises.card', title: 'Μια άσκηση', text: 'Πάτα την για να την ξεκινήσεις. Δεξιά βλέπεις πόσα αστέρια δίνει.', side: 'left', demo: 'tap' },
     ...(revision ? [REVISION] : []),
     ...(retry ? [RETRY] : []),

@@ -33,8 +33,13 @@ import {
   answerBody, AnswerBody, claimBody, ClaimBody, closeBody, CloseBody, confirmBody, ConfirmBody, gameAnswerBody, GameAnswerBody, gameBody, GameBody,
   helpResetBody, HelpResetBody, helpSeenBody, HelpSeenBody, pushBody, PushBody, revealBody, RevealBody, purchaseBody, PurchaseBody, purchaseStatusBody,
   PurchaseStatusBody, starsBody, StarsBody, timeBody, TimeBody, giftActionBody, GiftActionBody, giftBody, GiftBody,
-  userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody
+  userBody, UserBody, validateCronBody, ValidateCronBody, scriptStepBody, ScriptStepBody, examAnswerBody, ExamAnswerBody,
+  loginBody, LoginBody, pinBody, PinBody
 } from './bodies';
+import {
+  DeviceError, cookieFor, deviceFrom, dropStaleDevices, firstParentPin, lock, login, logout, mayParent, parentPinMovedOutside,
+  parentPinSet, removePin, setPin, tokenFrom, touch, unlock, expireUnlocks, onUnlockChange, renewUnlock, watchPins
+} from './devices';
 import { LessonError, answerExam, deleteLesson, getLesson, importLesson, lessonFile, openExamSheet, playScriptStep, replayLesson, resetLesson } from './lessons';
 
 const pump = util.promisify(pipeline);
@@ -51,10 +56,23 @@ type InstanceId = { instanceId: string };
 
 // A body that doesn't match its schema is a 400 { error: 'body/amount must be integer' } (the shape api.ts
 // reads), before the handler runs, so it changes nothing. Every other error goes on to Fastify's own handler.
+// A refusal of the devices and PINs (devices.ts) is its status with the reason in Greek
 server.setErrorHandler((error, request, reply) => {
+  if (error instanceof DeviceError) return reply.code(error.status).send({ error: error.message });
   if ((error as { validation?: unknown }).validation) return reply.code(400).send({ error: (error as Error).message });
   throw error;
 });
+
+onUnlockChange(() => sync.changed()); // an unlock beginning or ending is in STATE
+// A parent acting from a device she unlocked keeps it unlocked (15 minutes from her last request)
+server.addHook('onRequest', async (request) => { renewUnlock(request.headers.cookie); });
+
+/** The routes only a parent may use (#181): true when the request may, else it has sent a 403. Off while no parent PIN exists. */
+function requireParent(request: { headers: { cookie?: string } }, reply: FastifyReply): boolean {
+  if (mayParent(request.headers.cookie)) return true;
+  reply.code(403).send({ error: 'Χρειάζεται ο PIN του γονιού.', needsParent: true });
+  return false;
+}
 
 // Scheduler Logic
 async function checkSchedules(date: Date) {
@@ -830,11 +848,87 @@ server.post('/api/admin/state', async (request, reply) => {
   }
 });
 
+// ---- Devices and PINs (#181, devices.ts) ----
+
+const userAgentOf = (request: { headers: Record<string, unknown> }) => request.headers['user-agent'] as string | undefined;
+const setCookie = (reply: FastifyReply, token: string) => { reply.header('Set-Cookie', cookieFor(token)); };
+
+// A page load: who is this device? Renews its cookie (Max-Age counts from here) and says when it was seen
+server.get('/api/device', async (request, reply) => {
+  const device = deviceFrom(request.headers.cookie);
+  if (!device) return { id: null };
+  touch(device);
+  setCookie(reply, tokenFrom(request.headers.cookie)!);
+  return { id: device.id };
+});
+
+server.post<{ Body: LoginBody }>('/api/device/login', { schema: { body: loginBody } }, async (request, reply) => {
+  const { device, token } = login(deviceFrom(request.headers.cookie), request.body, userAgentOf(request));
+  setCookie(reply, token);
+  return { id: device.id };
+});
+
+// /parent on a kid's or shared device: the parents' PIN opens it for a while. On a device not logged in, the same PIN
+// is a parent's login, for good (the page sends it to /api/device/login as 'parent').
+server.post<{ Body: PinBody }>('/api/device/unlock', { schema: { body: pinBody } }, async (request) => {
+  const device = deviceFrom(request.headers.cookie);
+  if (!device) throw new DeviceError(400, 'Αυτή η συσκευή δεν έχει μπει.');
+  unlock(device, request.body.pin);
+  return { success: true };
+});
+
+server.post('/api/device/lock', async (request) => {
+  const device = deviceFrom(request.headers.cookie);
+  if (device) lock(device.id);
+  return { success: true };
+});
+
+server.post<{ Params: Id }>('/api/devices/:id/logout', async (request, reply) => {
+  if (!requireParent(request, reply)) return;
+  logout(request.params.id, deviceFrom(request.headers.cookie)?.id);
+  sync.changed();
+  return { success: true };
+});
+
+// The parents' PIN: the first one is set by whoever is on /parent (it is open today), and turns the whole thing on
+server.put<{ Body: PinBody }>('/api/pins/parent', { schema: { body: pinBody } }, async (request, reply) => {
+  if (!parentPinSet()) {
+    const { device, token } = firstParentPin(deviceFrom(request.headers.cookie), request.body.pin, userAgentOf(request));
+    if (token) setCookie(reply, token);
+    return { success: true, id: device.id };
+  }
+  if (!requireParent(request, reply)) return;
+  setPin('parent', request.body.pin);
+  return { success: true };
+});
+
+// Removing it turns the whole thing off again: every device is as before
+server.delete('/api/pins/parent', async (request, reply) => {
+  if (!requireParent(request, reply)) return;
+  removePin('parent');
+  return { success: true };
+});
+
+server.put<{ Params: Id; Body: PinBody }>('/api/pins/kids/:id', { schema: { body: pinBody } }, async (request, reply) => {
+  if (!requireParent(request, reply)) return;
+  setPin(request.params.id, request.body.pin);
+  return { success: true };
+});
+
+server.delete<{ Params: Id }>('/api/pins/kids/:id', async (request, reply) => {
+  if (!requireParent(request, reply)) return;
+  removePin(request.params.id);
+  return { success: true };
+});
+
 // WebSocket for real-time events
 server.register(async (fastify) => {
-  fastify.get('/ws', { websocket: true }, async (connection) => {
+  fastify.get('/ws', { websocket: true }, async (connection, request) => {
     fastify.log.info('Client connected via WebSocket');
-    sync.connect(connection); // sends it the current state
+    const device = deviceFrom(request.headers.cookie);
+    touch(device);
+    // The DEVICE message first, to this socket alone, then the current state
+    sync.connect(connection, { type: 'DEVICE', payload: { id: device?.id ?? null } });
 
     connection.on('close', () => {
       fastify.log.info('Client disconnected');
@@ -880,6 +974,7 @@ const start = async () => {
     });
     
     setInterval(() => sync.heartbeat(), HEARTBEAT_MS);
+    watchPins();
 
     // The daily backup, in a child process (backupSchedule.ts)
     backups = scheduleBackups({ cron: BACKUP_CRON, dir: BACKUP_DIR, dbFile: DB_FILE, timeoutMs: BACKUP_TIMEOUT_MS, log: logAction });
@@ -893,6 +988,8 @@ const start = async () => {
       checkSchedules(now).catch(err => console.error('Scheduler tick failed:', err));
       // A finished game's results leave the screens when their window ends: nothing is written, so say so
       if (gameResultsLeaving(gamesCheckedAt, now).length > 0) sync.changed();
+      // Devices unseen for 400 days go; a parent PIN forgotten from the command line (forget-parent-pin) reaches the screens
+      if (dropStaleDevices() > 0 || expireUnlocks() || parentPinMovedOutside()) sync.changed();
       gamesCheckedAt = now;
       backups?.tick?.(now);
       setTimeout(tick, 60000 - (Date.now() % 60000) + 50);

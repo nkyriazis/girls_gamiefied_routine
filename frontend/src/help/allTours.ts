@@ -6,6 +6,7 @@ import { gameResultsTour, gameTour } from '../components/GroupGameScreen.help';
 import { exercisesTour } from '../components/ExercisesDrawer.help';
 import { LESSON_HELP_KINDS, lessonTour } from '../components/LessonPlayer.help';
 import { EXAM_HELP_KINDS, examTour } from '../components/ExamPlayer.help';
+import { loginTour } from '../components/login/Login.help';
 import { gameSetupTour } from '../components/GroupGameSetup.help';
 import { storeTour } from '../components/store/StoreModal.help';
 import { historyTour } from '../components/store/KidHistory.help';
@@ -31,7 +32,7 @@ const BOTH = [false, true];
 const EDITIONS = BOTH.flatMap(revision => BOTH.flatMap(retry => BOTH.map(extra => ({ revision, retry, extra }))));
 
 export const allTours = (): Tour[] => [
-  homeTour(), routineTour(),
+  homeTour(), routineTour(), loginTour(),
   // Her own screen with the «📖 Μαθήματα» button or not (lessons of her class), and its popup with an exam or not (#165)
   ...EDITIONS.flatMap(e => BOTH.map(library => storeTour('u', e.revision, e.extra, e.retry, library))), historyTour('u'), giftTour('u'),
   ...BOTH.map(exams => lessonsTour('u', exams)),

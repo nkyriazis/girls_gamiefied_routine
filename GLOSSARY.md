@@ -15,6 +15,21 @@ that says it otherwise is a bug. _Avoid_ lists words not to use for it.
 **Parent**: a grown-up who sets things up and decides what waits for a decision, at the parents' page.
 UI (kids' screens): «γονιός». _Avoid_: admin, «γονέας».
 
+**Device**: a browser that shows the app (a tablet, the kiosk, a phone), known to the server by a cookie. UI
+(parents): «συσκευή». _Avoid_: «κινητό», «tablet» in a label.
+
+**Her device**: a device logged in as one kid. It shows only her things until a parent logs it out. UI (parents):
+the kid's name on the device's row.
+
+**Shared screen**: a device that shows every kid, as before. UI: «Όλα τα παιδιά».
+
+**PIN**: four digits, one per kid and one for the parents. Off until a parent PIN exists: with none, every device
+is a shared screen and `/parent` is open. UI: «PIN».
+
+**Log in** / **log out**: a kid, or a parent, makes a device hers (or a parent's, or a shared screen); only a parent
+logs a device out. UI: «Μπες» and «Έξοδος». _Avoid_: «Σύνδεση», «Αποσύνδεση» («Συνδεδεμένο» already means the link
+to the server).
+
 **Owner**: the parent who also makes content and releases the app, on the dev machine. Never on a screen.
 
 ## Stars
@@ -199,7 +214,8 @@ takes them back by hand), and a lesson's starred script steps don't pay again. U
 |---|---|---|
 | wrong try | «Δοκίμασε ξανά!» | «Προσπάθησε ξανά!» |
 | check an answer | «Έλεγχος ✓» | |
-| close a screen | ✕, or «Κλείσιμο» as text | «Έξοδος» |
+| close a screen | ✕, or «Κλείσιμο» as text | |
+| log in, and log a device out (a parent) | «Μπες», «Έξοδος» | |
 | all done today | «Όλα έτοιμα! 🎉» | «Τα σημερινά τελείωσαν!» |
 | her exercises on her own screen (daily set, extra problems, lessons) | «✏️ Ασκήσεις» | «Κέρδισε αστέρια» |
 | daily limit | «Για σήμερα φτάνει! 🎉» | |

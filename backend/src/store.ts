@@ -1,6 +1,6 @@
 import { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
-  ActionLog, DeedInstance, ExerciseAssignment, GroupGame, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
+  ActionLog, DeedInstance, Device, ExerciseAssignment, GroupGame, FlowRun, HelpSeen, RoutineRun, RoutineRunPlace,
   RoutineRunTask, Gift, Purchase, StateSnapshot
 } from '../../shared/types';
 import type { LessonRun } from '../../shared/lessons';
@@ -246,7 +246,20 @@ const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   );
   CREATE INDEX exam_sheets_kid ON exam_sheets (userId, lessonId);
   `,
+  // Devices and PINs (#181): which browsers are a kid's, a shared screen or a parent's, and the PINs (salted scrypt
+  // hashes; the token's sha256, never the token). Additive, and not in the snapshot: replacing the state leaves both.
+  `
+  CREATE TABLE devices (
+    id TEXT PRIMARY KEY, tokenHash TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, userId TEXT, label TEXT NOT NULL,
+    createdAt TEXT NOT NULL, lastSeenAt TEXT NOT NULL
+  );
+  CREATE TABLE pins (id TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL);
+  `,
 ];
+
+// A device as stored (#181): the public Device and the sha256 of its cookie's token. A PIN as stored: its salt and scrypt hash.
+export type DeviceRow = Omit<Device, 'unlocked'> & { tokenHash: string };
+export type PinRow = { id: string; salt: string; hash: string };
 
 // How a record field maps to its column. Column names equal the field names.
 type Codec = 'text' | 'int' | 'bool' | 'json';
@@ -354,6 +367,8 @@ export class Store {
   readonly helpSeen: Table<HelpSeen>;
   readonly lessonRuns: Table<LessonRun>;
   readonly examSheets: Table<ExamSheet>;
+  readonly devices: Table<DeviceRow>;
+  readonly pins: Table<PinRow>;
 
   constructor(file: string, private readonly onChange: () => void = () => {}) {
     this.db = new DatabaseSync(file);
@@ -402,6 +417,10 @@ export class Store {
       id: 'text', userId: 'text', lessonId: 'text', questions: 'json', answers: 'json', createdAt: 'text', updatedAt: 'text',
       checkedAt: 'text', results: 'json', starsAwarded: 'int'
     });
+    this.devices = new Table<DeviceRow>(db, 'devices', onChange, {
+      id: 'text', tokenHash: 'text', kind: 'text', userId: 'text', label: 'text', createdAt: 'text', lastSeenAt: 'text'
+    });
+    this.pins = new Table<PinRow>(db, 'pins', onChange, { id: 'text', salt: 'text', hash: 'text' });
     this.logs = new Table<ActionLog>(db, 'action_logs', () => {}, {
       id: 'text', timestamp: 'text', type: 'text', details: 'json'
     }, 'timestamp, rowid');

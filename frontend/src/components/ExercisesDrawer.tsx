@@ -16,11 +16,11 @@ interface ExercisesDrawerProps {
 
 // Every kid's exercises of the day at a glance; each kid also has hers on her own screen.
 export const ExercisesDrawer: React.FC<ExercisesDrawerProps> = ({ isOpen, onClose }) => {
-    const { users, exerciseAssignments, config } = useGame();
+    const { kids, exerciseAssignments, config } = useGame();
     const extraLimit = config.settings.extraProblemsPerDay ?? 10;
     // A kid with a set today, or one who may ask for an extra problem; the empty state only when none.
     // Lessons and their exams are on each kid's own screen (#165): nobody schedules them
-    const shown = kidsShown(users, exerciseAssignments, extraLimit);
+    const shown = kidsShown(kids, exerciseAssignments, extraLimit);
     // A revision card on screen: the tour's edition that explains its pill
     const revision = exerciseAssignments.some(a => a.revision && !a.extra && shown.some(u => u.id === a.userId));
     // An extra problem left with ✕ on screen: the edition that explains its card (#67)

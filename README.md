@@ -46,6 +46,21 @@ $dc frontend npm run build        # tsc, vite build, the bundle check
 CI: the «Checks» workflow (`.github/workflows/ci.yml`) runs these on every pull request and every push to master,
 and first in every image build.
 
+## A tablet for each kid (#181)
+
+Off until a parent sets the parents' PIN (Ρυθμίσεις → Συσκευές & PIN, four digits): until then every screen shows every
+kid and `/parent` is open, as always. With it set, each kid gets her own PIN, logs in on her tablet at `/` and sees
+only hers; `/parent` asks for the parents' PIN; only a parent logs a tablet out (the same list). «Όλα τα παιδιά» on the
+login screen (the parents' PIN) makes a shared screen, like the kiosk. This keeps the kids' tablets apart; it is not a
+lock on the server (the other routes stay open on the home network).
+
+Forgot the parents' PIN? In the backend container (this turns the whole thing off again, every screen is as before):
+
+```bash
+docker compose exec backend npm run forget-parent-pin                 # the Pi, and the prod-like build
+$dc backend npm run forget-parent-pin:dev                             # the dev stack
+```
+
 ## Release and deploy to the Pi
 
 1. Once: create a GitHub token, see [GITHUB_TOKEN.md](GITHUB_TOKEN.md).

@@ -8,6 +8,8 @@ export const ANCHORS = [
   'help.owl',
   // Home screen
   'home.clock', 'home.kid', 'home.exercises', 'home.chores', 'home.achievements', 'home.game',
+  // The login screen of a kid's own device (#181)
+  'login.kids', 'login.keypad', 'login.all',
   // Routines and alarms on screen
   'routine.timeline', 'routine.task', 'routine.done', 'routine.exit', 'alarm.dismiss',
   // A kid's own screen, and its popups

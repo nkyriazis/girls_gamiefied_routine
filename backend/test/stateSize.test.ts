@@ -125,3 +125,19 @@ test('STATE’s history part from three years of busy history stays within its b
   const size = historyPart(JSON.parse(threeYears).payload);
   assert.ok(size < HISTORY_BUDGET, `users, rewards, purchases and gifts take ${kb(size)} of STATE`);
 });
+
+test('the devices and PINs in STATE (#181) stay small and never carry a token or a hash', async () => {
+  // A dozen devices (two tablets, phones, the kiosk, a few old ones): bounded by the browsers the family logs in,
+  // and a device unseen for 400 days is dropped
+  for (let i = 0; i < 12; i++) store.devices.put({ id: uuid(700000 + i), tokenHash: `secret-hash-${i}`, kind: i % 3 ? 'kid' : 'parent',
+    userId: i % 3 ? 'u1' : undefined, label: 'android', createdAt: ago(i), lastSeenAt: ago(i) });
+  store.pins.put({ id: 'parent', salt: 'secret-salt', hash: 'secret-pin-hash' });
+  const text = await message();
+  const state: AppState = JSON.parse(text).payload;
+  assert.equal(state.devices.length, 12);
+  assert.deepEqual(state.pins, { parent: true, kids: [] });
+  assert.ok(Buffer.byteLength(JSON.stringify([state.devices, state.pins])) < 4 * 1024, 'devices and pins take more than 4 KB');
+  assert.ok(!/secret-/.test(text), 'a token hash, a salt or a PIN hash is in STATE');
+  store.devices.deleteWhere('1');
+  store.pins.deleteWhere('1');
+});

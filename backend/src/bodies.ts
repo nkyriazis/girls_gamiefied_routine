@@ -84,3 +84,14 @@ export type TimeBody = { time: string };
 /** The forms' raw cron field asks whether the scheduler can read it (#89). */
 export const validateCronBody = object({ cron: { type: 'string' } }, ['cron']);
 export type ValidateCronBody = { cron: string };
+
+// Devices and PINs (#181). A PIN is four digits, a string ("0042" is not 42).
+const pin = { type: 'string', pattern: '^[0-9]{4}$' } as const;
+
+/** Log a device in: as a kid (with her id), as the shared screen or as a parent, with that one's PIN. */
+export const loginBody = object({ as: { enum: ['kid', 'shared', 'parent'] }, userId: { type: 'string' }, pin }, ['as', 'pin']);
+export type LoginBody = { as: 'kid' | 'shared' | 'parent'; userId?: string; pin: string };
+
+/** Set or change a PIN, or open /parent on this device with the parents'. */
+export const pinBody = object({ pin }, ['pin']);
+export type PinBody = { pin: string };

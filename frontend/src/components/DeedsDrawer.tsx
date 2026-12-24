@@ -67,7 +67,7 @@ const WAITING = 'Περιμένει γονιό';
 const EMPTY_ICON: Record<DeedKind, string> = { chore: '🧹', achievement: '🌟' };
 
 export const DeedsDrawer: React.FC<DeedsDrawerProps> = ({ isOpen, onClose, kind = 'chore' }) => {
-    const { users, deeds, deedInstances } = useGame();
+    const { users, kids, view, deeds, deedInstances } = useGame();
     const words = KIND_WORDS[kind];
     const isAchievement = kind === 'achievement';
 
@@ -86,8 +86,8 @@ export const DeedsDrawer: React.FC<DeedsDrawerProps> = ({ isOpen, onClose, kind 
 
             // Get eligible users for this deed
             const eligibleUsers = deed.eligibleUsers && deed.eligibleUsers.length > 0
-                ? users.filter(u => deed.eligibleUsers!.includes(u.id))
-                : users;
+                ? kids.filter(u => deed.eligibleUsers!.includes(u.id))
+                : kids;
 
             // Get the user who claimed it (if any)
             const claimedByUser = instance.claimedBy
@@ -109,7 +109,7 @@ export const DeedsDrawer: React.FC<DeedsDrawerProps> = ({ isOpen, onClose, kind 
         return result.sort((a, b) =>
             (statusOrder[a.instance.status] ?? 99) - (statusOrder[b.instance.status] ?? 99)
         );
-    }, [deeds, deedInstances, users, kind]);
+    }, [deeds, deedInstances, users, kids, kind]);
 
     const handleClaim = async (instanceId: string, userId: string) => {
         try {
@@ -209,7 +209,8 @@ export const DeedsDrawer: React.FC<DeedsDrawerProps> = ({ isOpen, onClose, kind 
                                                 {/* Available: Show user buttons to claim */}
                                                 {isAvailable && (
                                                     <div className="deed-actions">
-                                                        <span className="action-label">{words.claim}</span>
+                                                        {/* On her device there is no «who?»: the one button is hers */}
+                                                        {view.mode !== 'kid' && <span className="action-label">{words.claim}</span>}
                                                         <div className="user-buttons">
                                                             {eligibleUsers.map(user => (
                                                                 <button

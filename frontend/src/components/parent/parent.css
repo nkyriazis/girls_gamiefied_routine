@@ -273,3 +273,8 @@ select.p-input { appearance: auto; }
 .p-lesson-talk summary { cursor: pointer; font-weight: 600; }
 .p-lesson-talk ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .p-lesson-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+/* Ρυθμίσεις → Συσκευές & PIN (#181) */
+.p-subtitle { margin: 14px 0 6px; font-size: 1rem; }
+.p-pin-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.p-pin-form .p-input { width: 8rem; letter-spacing: 0.3em; text-align: center; }

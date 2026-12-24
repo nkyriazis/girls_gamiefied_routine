@@ -18,6 +18,7 @@ import { summarize } from './schemas';
 import { Store, Table } from './store';
 import { examResults, examSheetsOpen, lessonRuns, lessonSummaries } from './lessons';
 import { Sync } from './sync';
+import { devicesView, pinsView } from './devices';
 
 // ============================================================================
 // Domain operations. Config comes from the in-memory cache (config.ts); all
@@ -70,7 +71,9 @@ export async function appState(): Promise<AppState> {
     lessons: lessonSummaries(),
     lessonRuns: lessonRuns(),
     examSheets: examSheetsOpen(),
-    examResults: examResults()
+    examResults: examResults(),
+    devices: devicesView(),
+    pins: pinsView()
   };
 }
 

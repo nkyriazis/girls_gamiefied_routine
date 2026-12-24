@@ -27,7 +27,9 @@ export class Sync {
 
   constructor(private readonly build: () => AppState | Promise<AppState>) {}
 
-  connect(client: Client): void {
+  /** `first` goes to this client alone, before its state (the DEVICE message, #181). */
+  connect(client: Client, first?: ServerMessage): void {
+    if (first && client.readyState === OPEN) client.send(JSON.stringify(first));
     this.clients.add(client);
     this.changed();
   }

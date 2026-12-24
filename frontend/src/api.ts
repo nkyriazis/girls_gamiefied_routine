@@ -81,6 +81,19 @@ const put = <T>(path: string, body: unknown, error?: string) => request<T>('PUT'
 const get = <T>(path: string, error?: string) => request<T>('GET', path, undefined, error);
 
 export const api = {
+  // Devices and PINs (#181, backend/src/devices.ts). A PIN is four digits; a wrong one is a 401, five in a row a 429.
+  touchDevice: () => get<{ id: string | null }>('/device'),
+  deviceLogin: (body: { as: 'kid' | 'shared' | 'parent'; userId?: string; pin: string }) =>
+    post<{ id: string }>('/device/login', body, 'Κάτι πήγε στραβά. Δοκίμασε ξανά.'),
+  deviceUnlock: (pin: string) => post('/device/unlock', { pin }, 'Κάτι πήγε στραβά. Δοκίμασε ξανά.'),
+  // keepalive: the page may be on its way out
+  deviceLock: () => fetch(`${API_URL}/device/lock`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined),
+  logoutDevice: (id: string) => post(`/devices/${id}/logout`, {}, 'Δεν βγήκε η συσκευή'),
+  setParentPin: (pin: string) => put<{ success: boolean; id?: string }>('/pins/parent', { pin }, 'Δεν αποθηκεύτηκε το PIN'),
+  removeParentPin: () => request<{ success: boolean }>('DELETE', '/pins/parent', undefined, 'Δεν αφαιρέθηκε το PIN'),
+  setKidPin: (userId: string, pin: string) => put<{ success: boolean }>(`/pins/kids/${userId}`, { pin }, 'Δεν αποθηκεύτηκε το PIN'),
+  removeKidPin: (userId: string) => request<{ success: boolean }>('DELETE', `/pins/kids/${userId}`, undefined, 'Δεν αφαιρέθηκε το PIN'),
+
   pushNow: (id: string) => post<TriggerResult>('/hooks/push', { id }, 'Failed to push'),
 
   // Running routines and flows: report what the kid did; the server moves them on.
